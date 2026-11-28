@@ -46,6 +46,35 @@ pub(super) fn bound_sheets(
     Ok(bound)
 }
 
+/// One placement as the task's item, in the target model's frame (the resolver answers in the project's).
+fn task_item(
+    p: &super::super::blueprint_resolve::Placed,
+    source: &super::super::blueprint_model::BlueprintItem,
+    to_model: &ToModel,
+) -> TaskItem {
+    let (x_mm, y_mm) = to_model.point((p.centre.x, p.centre.y));
+    let (facing_x, facing_y) = to_model.direction((p.facing.x, p.facing.y));
+    TaskItem {
+        item_id: p.item_id.clone(),
+        family_name: source.family_name.clone(),
+        type_name: p.type_name.clone(),
+        category: p.category.clone(),
+        placement_type: p.class,
+        host: source.properties.iter().find(|q| q.name == "Host").map(|q| q.value.clone()),
+        x_mm,
+        y_mm,
+        facing_x,
+        facing_y,
+        size_mm: p.size_mm,
+        properties: source.properties.clone(),
+        type_properties: source.type_properties.clone(),
+        action: None,
+        element_id: None,
+        unique_id: None,
+        reach_mm: None,
+    }
+}
+
 /// A populate task for one assignment, from the pinned revision and the room as it stands.
 pub fn populate_from_assignment(
     state: &AppState,
@@ -99,24 +128,7 @@ pub fn populate_from_assignment(
             // A room's addition is a copy: its family and properties are the item it clones.
             let source_id = p.clone_of.as_deref().unwrap_or(&p.item_id);
             let source = revision.content.items.iter().find(|i| i.id == source_id)?;
-            let (x_mm, y_mm) = to_model.point((p.centre.x, p.centre.y));
-            let (facing_x, facing_y) = to_model.direction((p.facing.x, p.facing.y));
-            let host = source.properties.iter().find(|q| q.name == "Host").map(|q| q.value.clone());
-            Some(TaskItem {
-                item_id: p.item_id.clone(),
-                family_name: source.family_name.clone(),
-                type_name: p.type_name.clone(),
-                category: p.category.clone(),
-                placement_type: p.class,
-                host,
-                x_mm,
-                y_mm,
-                facing_x,
-                facing_y,
-                size_mm: p.size_mm,
-                properties: source.properties.clone(),
-                type_properties: source.type_properties.clone(),
-            })
+            Some(task_item(p, source, &to_model))
         })
         .collect();
     let mut findings: Vec<Value> = resolution.findings.iter().filter_map(|f| serde_json::to_value(f).ok()).collect();
@@ -156,8 +168,15 @@ pub fn populate_from_assignment(
     })
 }
 
-/// An update task for one assignment: the layout as the resolver places it now, with no sheets
-/// and no tags (an update moves and changes items; it does not make a layout sheet).
+/// An update task for one assignment: what the room needs to look like the blueprint as the resolver places it now,
+/// worked out HERE and not in the session. The room is audited (`blueprint_audit`: by code, then by place) and the task
+/// holds only what the audit found to do, each with its action: a `missing` item is an `add`, a `moved` element is a
+/// `move` of that element. In `Locations` mode only the moves. Everything else the audit found (an extra, a surplus, a
+/// foreign element, a different type, a different kit) is not acted on without a ledger of what Revit placed, and is
+/// a finding saying how many.
+///
+/// Refused, naming why: a room the blueprint does not fit (nothing is placed to compare with), and a nudge held
+/// against a recipe the revision moved (a person decides it in the assign view first).
 pub fn update_from_assignment(
     state: &AppState,
     projects_dir: &std::path::Path,
@@ -165,6 +184,7 @@ pub fn update_from_assignment(
     assignment: &Assignment,
     params: &UpdateParams,
 ) -> Result<NewTask, ServiceError> {
+    use crate::service::blueprint_audit::{audit_assignment, RoomState, VerdictKind};
     let populate = PopulateParams {
         phase: params.phase.clone(),
         overwrite_layout: false,
@@ -172,6 +192,69 @@ pub fn update_from_assignment(
         overwrite_rls: false,
     };
     let mut new = populate_from_assignment(state, projects_dir, project, assignment, &populate)?;
+    if new
+        .findings
+        .iter()
+        .any(|f| f.get("kind").and_then(Value::as_str) == Some("override_stale"))
+    {
+        return refuse(
+            "a nudge is held against a recipe this revision moved: keep or drop it in the assign view first",
+        );
+    }
+    let Some(audited) = audit_assignment(state, projects_dir, project, &assignment.id)? else {
+        return refuse("the room is not in the model any more");
+    };
+    if audited.audit.state == RoomState::CannotJudge {
+        return refuse(format!(
+            "the blueprint does not fit the room ({:?}), so there is nothing to compare: map its edges by hand in the assign view first",
+            audited.fit
+        ));
+    }
+
+    let mut acted = 0usize;
+    let mut reported = 0usize;
+    let mut items = Vec::new();
+    for verdict in &audited.audit.verdicts {
+        let Some(item_id) = verdict.item_id.as_deref() else {
+            if matches!(verdict.kind, VerdictKind::Extra | VerdictKind::Surplus | VerdictKind::Foreign) {
+                reported += 1;
+            }
+            continue;
+        };
+        let action = match verdict.kind {
+            VerdictKind::Missing if params.mode == UpdateMode::Items => ItemAction::Add,
+            VerdictKind::Moved => ItemAction::Move,
+            VerdictKind::Missing | VerdictKind::InPlace | VerdictKind::PresentByCode => continue,
+            VerdictKind::NoCode | VerdictKind::UnsupportedHost => continue,
+            _ => {
+                reported += 1;
+                continue;
+            }
+        };
+        let Some(mut item) = new.items.iter().find(|i| i.item_id == item_id).cloned() else {
+            continue;
+        };
+        item.action = Some(action);
+        if action == ItemAction::Move {
+            item.element_id = verdict.element_id.clone();
+            item.unique_id = verdict.unique_id.clone();
+            item.reach_mm = Some(audited.audit.near_tolerance_mm);
+        }
+        acted += 1;
+        items.push(item);
+    }
+    new.items = items;
+    if reported > 0 {
+        new.findings.push(finding(
+            "not_acted_on",
+            format!(
+                "{reported} thing(s) differ in ways this update does not act on (extra, surplus or foreign elements, a different type or kit): they need a record of what Revit placed"
+            ),
+        ));
+    }
+    if acted == 0 {
+        return refuse("the room already looks like the blueprint: there is nothing to add or move");
+    }
     new.kind = TaskKind::UpdateRoom;
     new.update_mode = Some(params.mode);
     new.dry_run = params.dry_run;
