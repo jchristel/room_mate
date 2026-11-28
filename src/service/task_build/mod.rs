@@ -37,7 +37,7 @@ use crate::service::blueprint_model::BlueprintSheet;
 use crate::sheets::{self, SheetError, SheetRoom};
 use crate::state::AppState;
 use crate::tag_rules::{self, RuleSummary, TaskRule};
-use crate::tasks::{BlueprintRef, NewTask, TaskItem, TaskKind, TaskRoom, UpdateMode};
+use crate::tasks::{BlueprintRef, ItemAction, NewTask, TaskItem, TaskKind, TaskRoom, UpdateMode};
 
 mod populate;
 mod rls;
