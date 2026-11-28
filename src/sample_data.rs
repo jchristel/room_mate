@@ -164,6 +164,140 @@ fn test_the_audit_of_the_sample_assignment_says_what_it_cannot_tell() {
     std::fs::remove_dir_all(projects.parent().unwrap()).ok();
 }
 
+/// A room's addition is a room-local copy of a blueprint item, and it must reach everything that reads an assignment:
+/// the task a Revit session is handed (which is what places it) and the audit (which says it is missing until it is).
+#[test]
+fn test_a_rooms_addition_reaches_the_task_and_the_audit_as_a_copy_of_its_item() {
+    use crate::assignments::{AssignRequest, ItemAddition};
+    use crate::service::blueprint_audit::{audit_assignment, VerdictKind};
+    let (state, projects) = booted("additions");
+    let before = assignments::list_raw(&projects, PROJECT).unwrap().remove(0);
+    let blueprint = blueprints::load(&projects, PROJECT, &before.blueprint_id).unwrap();
+    let original = blueprint
+        .revision(before.revision)
+        .unwrap()
+        .content
+        .items
+        .iter()
+        .find(|i| !i.excluded)
+        .unwrap()
+        .clone();
+    let params = PopulateParams {
+        phase: "New Construction".into(),
+        overwrite_layout: false,
+        create_rls: false,
+        overwrite_rls: false,
+    };
+    let task_before = populate_from_assignment(&state, &projects, PROJECT, &before, &params).unwrap();
+
+    let after = assignments::assign(
+        &projects,
+        PROJECT,
+        AssignRequest {
+            blueprint_id: before.blueprint_id.clone(),
+            revision: Some(before.revision),
+            room: before.room.clone(),
+            room_name: before.room_name.clone(),
+            mapping: before.mapping.clone(),
+            overrides: None,
+            additions: Some(vec![ItemAddition {
+                id: "add-1".into(),
+                clone_of: original.id.clone(),
+                edge: 0,
+                along_mm: 600,
+                off_mm: 400,
+                facing_deg: 0,
+            }]),
+            note: None,
+        },
+    )
+    .unwrap();
+    let task = populate_from_assignment(&state, &projects, PROJECT, &after, &params).unwrap();
+    assert_eq!(task.items.len(), task_before.items.len() + 1, "one more item for the session to place");
+    let added = task.items.iter().find(|i| i.item_id == "add-1").expect("the addition is in the task");
+    assert_eq!(added.type_name, original.type_name, "a copy of the item it clones");
+    assert_eq!(added.family_name, original.family_name);
+
+    let audit = audit_assignment(&state, &projects, PROJECT, &after.id).unwrap().unwrap();
+    assert_eq!(
+        audit.audit.layout_items,
+        task.items.len(),
+        "the audit judges the same layout the task places"
+    );
+    assert!(
+        audit.audit.verdicts.iter().any(|v| v.item_id.as_deref() == Some("add-1")
+            && matches!(v.kind, VerdictKind::Missing | VerdictKind::NoCode | VerdictKind::UnsupportedHost)),
+        "the addition is a layout item like any other: not in the room until a session places it"
+    );
+    std::fs::remove_dir_all(projects.parent().unwrap()).ok();
+}
+
+/// The impact read on the sample: a pushed revision that moves one item is a dry run per room, naming the item,
+/// holding a nudge made against the old recipe and planning nothing it cannot prove. The pending revision is judged
+/// before it is accepted, and nothing is stored.
+#[test]
+fn test_the_impact_of_a_pushed_revision_names_the_item_and_holds_a_stale_nudge() {
+    use crate::assignments::{AssignRequest, ItemOverride};
+    use crate::blueprints::PushRequest;
+    use crate::service::blueprint_diff::ChangeKind;
+    use crate::service::blueprint_impact::{impact, RoomStatus, Target};
+    let (state, projects) = booted("impact");
+    let before = assignments::list_raw(&projects, PROJECT).unwrap().remove(0);
+    let blueprint = blueprints::load(&projects, PROJECT, &before.blueprint_id).unwrap();
+    let mut content = blueprint.revision(before.revision).unwrap().content.clone();
+    let moved = content.items.iter().position(|i| !i.excluded).unwrap();
+    let moved_id = content.items[moved].id.clone();
+    content.items[moved].placement.along_mm += 150.0;
+
+    // The room nudged that item against the recipe revision 1 gave it.
+    assignments::assign(
+        &projects,
+        PROJECT,
+        AssignRequest {
+            blueprint_id: before.blueprint_id.clone(),
+            revision: Some(before.revision),
+            room: before.room.clone(),
+            room_name: before.room_name.clone(),
+            mapping: before.mapping.clone(),
+            overrides: Some(vec![ItemOverride { item_id: moved_id.clone(), along_mm: 40, ..Default::default() }]),
+            additions: None,
+            note: None,
+        },
+    )
+    .unwrap();
+    blueprints::push(
+        &projects,
+        PROJECT,
+        &before.blueprint_id,
+        PushRequest { origin: None, note: None, bundle: None, content },
+    )
+    .unwrap();
+
+    let got = impact(&state, &projects, PROJECT, &before.blueprint_id, Target::Pending(1)).unwrap();
+    assert_eq!(got.target.pending_id, Some(1));
+    assert_eq!(got.target.revision, before.revision + 1, "the number it would take if accepted");
+    assert_eq!(got.rooms.len(), 1);
+    let room = &got.rooms[0];
+    assert_eq!(
+        room.held,
+        vec![moved_id.clone()],
+        "a nudge made against the old recipe is held, not carried"
+    );
+    assert_eq!(room.status, RoomStatus::NeedsDecision);
+    let change = room.item_changes.iter().find(|c| c.item_id == moved_id).expect("the moved item is named");
+    assert_eq!(change.changes, vec![ChangeKind::Moved]);
+    assert!(room.item_changes.iter().all(|c| !c.changes.is_empty()), "only what changed is listed");
+
+    // Asked of the pinned revision itself there is nothing to move and nothing held.
+    let same = impact(&state, &projects, PROJECT, &before.blueprint_id, Target::Revision(before.revision)).unwrap();
+    assert!(same.rooms[0].held.is_empty() && same.rooms[0].item_changes.is_empty());
+    assert_ne!(same.rooms[0].status, RoomStatus::NeedsDecision);
+
+    assert!(impact(&state, &projects, PROJECT, &before.blueprint_id, Target::Pending(9)).is_err());
+    assert!(impact(&state, &projects, PROJECT, "no-such-blueprint", Target::Revision(1)).is_err());
+    std::fs::remove_dir_all(projects.parent().unwrap()).ok();
+}
+
 /// A blueprint that does not fit the room places nothing, so the audit's layout cannot come from the placements:
 /// it is the blueprint's own items, compared by code. Found on a real push, where five rooms audited against their
 /// OWN blueprint came back with 0 layout items and every element "foreign".

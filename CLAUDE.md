@@ -491,6 +491,13 @@ get wrong:
   - **`no_code` and `unsupported_host` are flags and nothing else**: no match, no suggestion, no action. A project with no `tag_type_code` is refused,
     because flagging every item `no_code` would be a wrong answer dressed as a finding.
   - **`placement_type` and `unique_id` come from duHast's `get_item_facts`** (an older duHast returns neither and the extractor sends neither). **Not run in Revit.**
+- **The revision diff and the impact read are dry runs, derived on every read and stored nowhere** (`service::blueprint_diff`, `service::blueprint_impact`; `GET
+  /projects/{id}/blueprints/{blueprint}/diff` and `.../impact` with `revision` or `pending` (a pushed revision BEFORE it is accepted), MCP `diff_blueprint`, `impact_blueprint`).
+  The diff pairs items by id and then, for what is left, by family, type and nearness in the blueprint's frame (`matched: by_position`, a guess, counted); `kit_changed` is
+  said only when BOTH revisions recorded a kit. The impact read resolves the target with each assignment's own mapping, overrides and additions, audits the room against it
+  (`audit_content`, the audit read's own comparison) and plans only what needs no ledger: `add` (a missing item), `move` (the right element near its place) and `report`.
+  **No element is planned for removal, retype or replacement until the ledger exists**, and a held nudge (`override_stale`) makes the room `needs_decision`, never a silent carry.
+  The blueprints page's **"Update assigned rooms"** (`Impact.tsx`, rules in `approve.ts`) is the approve flow: it lists the impact, ticks rooms (never one with a held nudge), then accepts a pending revision, re-pins each ticked room keeping its own mapping, nudges and additions, and queues an `update_room` task per room (a dry run unless turned off). **Not driven in a browser, and the plug-in does not know `update_room`.**
 - **A blueprint is never deleted, only marked not in use** (`Blueprint::in_use`, `PUT` with `in_use`; the page's "Mark not in use"). Not in
   use: `assignments::assign` refuses it, `suggest` leaves out the sheets bound to it, and the page stops nagging about it. What is bound to it
   and every assignment already made stay as they are, and it can be marked in use again. There is no delete route; `blueprint_missing` on an
@@ -503,6 +510,18 @@ get wrong:
   `overrides` parameter (so the drawing is the server's answer), and assigning again WITHOUT `overrides` keeps the
   room's (a client written before them must not clear them); `[]` clears. Changing the mapping after nudging can leave a
   nudge that no longer fits, and that is the person's to look at.
+  - **A nudge has two spellings, and the item-frame one (`along_mm`, `off_mm`: along the edge the item stands against, and into the room) is the one
+    to write**: it follows the room when it is turned. `dx_mm`/`dy_mm` are the plan frame (what a drag on the plan gives, and everything stored before),
+    and do not turn. Both apply.
+  - **`base` is the recipe an override was made against** (`BlueprintItem::recipe_hash`: edge, along and off with their modes, facing; NOT type or size).
+    The server stamps it on save when absent and NEVER overwrites one a client sends, so assigning again without overrides keeps it and a newer
+    revision's moved recipe shows. A nudge or turn whose base differs from the item's hash is HELD and reported (`override_stale`); an exclude applies
+    regardless; an override with no base (stored before it existed) is not checked.
+  - **An addition (`ItemAddition`, `assignments.additions`, ids begin `add-`) is a room-local copy of a blueprint item** (`clone_of`) on the ROOM's own coarse
+    edge, in fixed mm: the third corner guard for a column corner. Never written back to the blueprint; it follows the blueprint if the item's type changes.
+    The resolver places it after the overrides and judges it like any item (`outside`, `overlap`); a `Placed` carries `clone_of`, and the task and the audit
+    read its family, properties, code and kit from that item, never from `item_id`. One whose item or edge is gone is `addition_unused`, not an error.
+    The assign view adds, edits and previews them (`blueprints/additions.ts`), writes nudges in the item frame, and answers a held nudge with "keep it on the new recipe" (forget `base`; the server stamps afresh) or "drop it". **Not driven in a browser.**
 - **The Blueprint tool in the main viewer lays a blueprint into a room two ways, and the BOX is the point.** Rooms are
   never perfectly the blueprint's shape, so a person moves, turns and stretches the blueprint's own outline over the room
   (`assignments::Frame`: `world = centre + R(turn) * S(sx, sy) * (p - pivot)`, stretch along the BLUEPRINT's axes so it
