@@ -72,8 +72,21 @@ class AbortRules(unittest.TestCase):
         self.assertEqual([], over["aborts"])
 
     def test_an_unknown_kind_aborts(self):
-        (v,) = tp.plan_tasks([populate(kind="update_room")], Facts())
+        (v,) = tp.plan_tasks([populate(kind="rearrange_room")], Facts())
         self.assertEqual([tp.UNKNOWN_KIND], codes(v["aborts"]))
+
+    def test_an_update_checks_the_phase_and_room_but_not_for_content_and_needs_only_the_families_it_adds(self):
+        items = [
+            {"family_name": "Bed", "type_name": "Queen", "action": "add"},
+            {"family_name": "Lamp", "type_name": "Tall", "action": "move", "element_id": "5"},
+        ]
+        task = populate(kind="update_room", items=items)
+        (v,) = tp.plan_tasks([task], Facts(content=("01.02",), families={("Bed", "Queen")}))
+        self.assertEqual(([], []), (v["aborts"], v["warnings"]), "content is the point of an update, and a moved item needs no family")
+        (v,) = tp.plan_tasks([task], Facts(families=set()))
+        self.assertEqual([tp.FAMILY_MISSING], codes(v["warnings"]), "only the added one is short")
+        (v,) = tp.plan_tasks([populate(kind="update_room", phase="Future")], Facts())
+        self.assertEqual([tp.PHASE_MISSING], codes(v["aborts"]))
 
 
 class SheetRules(unittest.TestCase):

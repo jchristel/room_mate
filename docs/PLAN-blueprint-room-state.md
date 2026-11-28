@@ -21,7 +21,7 @@ Verified in the code, not assumed:
 |---|---|---|
 | The resolver is **blueprint + room -> placements**. It never reads the FF&E already in the room. | `service::blueprint_resolve` | "What is in the room" is not a question any server code answers. |
 | The only room-content check is a **boolean per phase**, made in Revit: has content, and the task does not overwrite -> abort. | `task_plan` (`room_has_content`), `apply_facts.room_items` | Empty vs not empty. No notion of "this one is mine". |
-| `update_room` tasks exist on the server (modes `Items` / `Locations`, dry run) but are **the same resolved layout as populate**, with no comparison; the plug-in does not know the kind and aborts one. | `task_build::update_from_assignment`, `UpdateMode` | The diff step this plan describes is the missing half. |
+| `update_room` tasks hold what the audit found to do (`add`, `move`; step 5). | `task_build::update_from_assignment`, `UpdateMode`, `apply_update` | Removal, retype and replace wait for the ledger. |
 | Nothing records **which Revit element a task placed**. Plan decision 12 (a marker on each placed element) was never built, and this plan replaces it with a server-side ledger (section 3). | `PLAN-blueprints.md` decision 12, `apply_write` | Today "belongs to the blueprint" could only be guessed from type and position. |
 | The export carries the Revit `ElementId` as the item id (per document), and `IfcGUID` only as an instance property. **`UniqueId` is not exported.** | `contract::Opening::id`, `item_facts` | One field to add on the producer side (section 5.5). |
 | Overrides are **per assignment, per blueprint item**: exclude, nudge (whole mm, project plan frame), turn (whole degrees). They cannot add an item, change a type, or change a count. | `assignments::ItemOverride` | The corner-guard-in-a-column case cannot be expressed. |
@@ -380,7 +380,7 @@ resolver cannot map the edges, the audit says so rather than inventing a mapping
 | 9 | A person deleted a placed item in Revit | audit shows `removed_by_hand` | re-adding silently would undo a decision; person chooses: make it an exclude, or add again | ledger, snapshot newer than `placed_at` |
 | 10 | A person moved a placed item by hand | audit shows `drifted` | update would pull it back: default leaves it, offer "keep as nudge" or "reset" | ledger + footprint read |
 | 11 | A person moved a placed item to another room | audit shows `moved_out` | never touched, never re-added in this room until the person decides | owner room per push |
-| 12 | Plug-in cannot run the update kind | update stays queued | today: planner aborts the unknown kind | plug-in `update_room` handler |
+| 12 | Plug-in cannot run the update kind | update stays queued | built (step 5): the plug-in runs `add` and `move`; not run in Revit | plug-in `update_room` handler |
 | 13 | Revit session dies mid-task | task `in_progress` | resend (existing); a re-run finds placed elements by ledger and does not duplicate | ledger |
 | 14 | A nested family changed in the model, or a family was reloaded with other parts | host finding `kit_differs`, **report only**: family, host and differing parts named; the author reloads in Revit | the next audit reads the result; the plan never reloads | section 5.4 |
 | 15 | A nested part was edited by hand, update moves its host | the part moves with the host | `component_edited` is reported before approval; a `replace` of the host would lose it | section 5.4 |
@@ -407,9 +407,10 @@ resolver cannot map the edges, the audit says so rather than inventing a mapping
    dry run only. **The plan holds only `add`, `move` and `report`**: `retype`, `replace`, `set_properties` and removal need the ledger (step 4), so they are not planned yet.
 4. **Ledger and `UniqueId`**: the extractor exports `unique_id`; the task report returns the placed ids; the ledger store and
    adoption; the audit switches ledgered rooms to key matching. **Needs a run in Revit.**
-5. **`update_room` in the plug-in**: `Items` and `Locations` from the plan, removal only for ledgered elements, `replace`
-   for a different family. No family reload.
-6. **Built, not driven in a browser: the approve flow** (the blueprints page's "Update assigned rooms"): the impact list, per-room tick with "all not overridden", accept, re-pin and queue. It queues `update_room` tasks that the plug-in cannot run until step 5.
+5. **Built, not run in Revit: `update_room` in the plug-in** (`room_m/apply_update.py`, `apply_write._update`): `Items` (add and move) and `Locations` (move) from the plan the server
+   puts in the task, each move checked against the live element. **Removal only for ledgered elements and `replace` for a different family are not built**: they need step 4.
+   No family reload.
+6. **Built, and driven in headless Chromium on House A: the approve flow** (the blueprints page's "Update assigned rooms"): the impact list, per-room tick with "all not overridden", accept, re-pin and queue. It queues `update_room` tasks, which the plug-in now runs (step 5).
 
 Steps 1 to 3 are server and viewer only and testable on House A (`samples/house-a/`: assignments, the blueprint and a task
 already exist). 4 and 5 depend on Revit.
