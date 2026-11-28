@@ -409,7 +409,7 @@ resolver cannot map the edges, the audit says so rather than inventing a mapping
    adoption; the audit switches ledgered rooms to key matching. **Needs a run in Revit.**
 5. **`update_room` in the plug-in**: `Items` and `Locations` from the plan, removal only for ledgered elements, `replace`
    for a different family. No family reload.
-6. **Approve flow in the viewer**: the impact list per blueprint, per-room tick with "all not overridden", queues the tasks.
+6. **Built, not driven in a browser: the approve flow** (the blueprints page's "Update assigned rooms"): the impact list, per-room tick with "all not overridden", accept, re-pin and queue. It queues `update_room` tasks that the plug-in cannot run until step 5.
 
 Steps 1 to 3 are server and viewer only and testable on House A (`samples/house-a/`: assignments, the blueprint and a task
 already exist). 4 and 5 depend on Revit.
