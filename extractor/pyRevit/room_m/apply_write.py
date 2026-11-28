@@ -13,6 +13,10 @@ calls, one task per `TransactionGroup`, so a task that fails leaves the model as
   nearest wall within `WALL_REACH_MM` and flipped to face the right way. Anything else (face
   or work plane based) is reported and left out. The task's instance and type parameters are
   NOT applied yet, and the height is the level's.
+- An `update_room` task (`room_m.apply_update`): the SERVER compared the room with the layout and named, per item,
+  one to add or one element to move. Each move is checked against the live element first (still in the room, the
+  same `UniqueId`, within reach of its place) and made with `MoveElement` and `RotateElement`. Nothing is removed,
+  retyped or replaced. A dry run (`dry_run` on the task) does every check and writes nothing: it says what it would do.
 - Sheets are not made here: a `create_rls` task goes through the Tasks button (`room_m.rls_task`,
   `room_m.rls_write`); a populate task that asks for sheets is warned about and places items only.
 
@@ -20,7 +24,9 @@ calls, one task per `TransactionGroup`, so a task that fails leaves the model as
 """
 
 from Autodesk.Revit.DB import (
+    ElementTransformUtils,
     FamilyPlacementType,
+    Line,
     Transaction,
     TransactionGroup,
     TransactionStatus,
@@ -36,6 +42,7 @@ from duHast.Revit.Family.family_instance_place import (
 from duHast.Revit.Family.family_utils import load_family
 
 from room_m import apply_geometry as geo
+from room_m import apply_update
 from room_m import task_log
 from room_m import task_plan
 from room_m.utils.generic import phase_by_name
@@ -83,6 +90,8 @@ class TaskWriter(object):
             if task.get("overwrite_layout"):
                 self._clear_room(room, task["phase"], notes)
             self._place_items(task, level, phase, notes)
+        elif task.get("kind") == task_plan.UPDATE:
+            self._update(task, room, level, phase, notes)
         return notes
 
     # -- helpers ----------------------------------------------------------------------------
@@ -152,6 +161,48 @@ class TaskWriter(object):
         # The room's content now includes what was placed; the next read must see it.
         self.facts.refresh()
         return placed
+
+    def _update(self, task, room, level, phase, notes):
+        """The steps `room_m.apply_update` found, written; or only said, for a dry run."""
+        live = self.facts.live_items(room, task["phase"])
+        steps, found = apply_update.plan(task, live)
+        notes.extend(found)
+        if not steps:
+            notes.append(task_plan.info("nothing to do"))
+            return
+        if task.get("dry_run"):
+            self._capped(notes, "steps", [task_plan.info("dry run: " + apply_update.describe(s)) for s in steps])
+            notes.append(task_plan.info("dry run: {} step(s) found, nothing was changed".format(len(steps))))
+            return
+        problems = []
+        done = []
+
+        def work():
+            for step in steps:
+                try:
+                    if step["op"] == apply_update.ADD:
+                        self._place_item(step["item"], level, phase)
+                    else:
+                        self._move(step, live[step["element_id"]]["instance"])
+                    done.append(step)
+                except Exception as e:
+                    problems.append("{}: {}".format(apply_update.describe(step).replace("would ", "could not ", 1), e))
+
+        self._in_transaction("RoomMate: update items", work)
+        self._capped(notes, "steps not done", problems)
+        summary = "{} of {} step(s) done".format(len(done), len(steps))
+        notes.append(task_plan.info(summary) if len(done) == len(steps) else summary)
+        self._in_transaction("RoomMate: regenerate", self.doc.Regenerate)
+        self.facts.refresh()
+
+    def _move(self, step, instance):
+        """Move an instance by the step's offset, then turn it about its new point."""
+        ElementTransformUtils.MoveElement(
+            self.doc, instance.Id, XYZ(geo.mm_to_ft(step["dx_mm"]), geo.mm_to_ft(step["dy_mm"]), 0.0))
+        if abs(step["turn"]) > apply_update.IN_PLACE_RAD:
+            point = instance.Location.Point
+            axis = Line.CreateBound(point, XYZ(point.X, point.Y, point.Z + 1.0))
+            ElementTransformUtils.RotateElement(self.doc, instance.Id, axis, step["turn"])
 
     def _symbol(self, item):
         family = item.get("family_name")

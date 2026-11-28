@@ -59,12 +59,22 @@ pub enum TaskKind {
     PopulateRoom,
     /// Make room layout sheets from a library sheet; nothing is placed.
     CreateRls,
-    /// Update a room populated earlier from its blueprint: the task holds the layout as the
-    /// resolver now places it, and the session matches it to what is in the room by the
-    /// marker each placed item carries (blueprint id, revision, item id).
+    /// Update a room populated earlier from its blueprint. The SERVER compared the room with the layout when the task
+    /// was made (`blueprint_audit`, by code and place) and the task holds only what it found to do: an item to
+    /// add, or an element to move (`TaskItem::action`). No marker rides the elements; the session never matches.
     UpdateRoom,
     /// Make the sheets of a set of adjacent rooms, laid out in the composer (`rls_set`).
     CreateRlsSet,
+}
+
+/// What an update task asks of one item. A populate task's items carry none: they are all placed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ItemAction {
+    /// Nothing in the room is this item: place it.
+    Add,
+    /// The right element is near its place: move it (and turn it) to the item's.
+    Move,
 }
 
 /// What an update changes in a room that already holds the blueprint's items.
@@ -140,6 +150,19 @@ pub struct TaskItem {
     /// Instance and type properties as exported ("related data": elevation, mounting height ...).
     pub properties: Vec<Property>,
     pub type_properties: Vec<Property>,
+    /// An update task only: what to do with this item.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub action: Option<ItemAction>,
+    /// For `move`: the element of the room to move, as the server last read it, and its `UniqueId` when the snapshot
+    /// had one. The session CHECKS both against the live element before touching it: the snapshot may be old.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub element_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unique_id: Option<String>,
+    /// For `move`: how far from its place the element may stand now and still be the one meant (the audit's
+    /// `near_tolerance_mm`). Further than that and the snapshot no longer describes the room, so nothing is moved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reach_mm: Option<f64>,
 }
 
 /// One go at a task by a Revit session.

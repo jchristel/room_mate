@@ -19,6 +19,7 @@ for the whole list, with two choices: abort those tasks, or ignore the warnings 
 """
 
 POPULATE = "populate_room"
+UPDATE = "update_room"
 CREATE_RLS = "create_rls"
 
 # What a finding is: `code` is what a test or a report reader matches, `message` is for people.
@@ -47,7 +48,7 @@ def _check_one(task, facts):
     kind = task.get("kind")
     label = _room_label(task)
 
-    if kind not in (POPULATE, CREATE_RLS):
+    if kind not in (POPULATE, UPDATE, CREATE_RLS):
         return [finding(UNKNOWN_KIND, "room {}: this plug-in does not know a task of kind '{}'".format(label, kind))], []
 
     phase = task.get("phase")
@@ -79,9 +80,12 @@ def _check_one(task, facts):
             finding(SHEETS_ELSEWHERE, "room {}: this task asks for sheets too; this button places items only, so make the sheets with a create_rls task".format(label))
         )
 
-    if kind == POPULATE:
+    if kind in (POPULATE, UPDATE):
         seen = set()
         for item in task.get("items") or []:
+            # an update moves the elements it names: only an item it adds needs its family
+            if kind == UPDATE and item.get("action") != "add":
+                continue
             key = (item.get("family_name"), item.get("type_name"))
             if key in seen:
                 continue

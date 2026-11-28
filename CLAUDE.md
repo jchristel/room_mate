@@ -497,7 +497,7 @@ get wrong:
   said only when BOTH revisions recorded a kit. The impact read resolves the target with each assignment's own mapping, overrides and additions, audits the room against it
   (`audit_content`, the audit read's own comparison) and plans only what needs no ledger: `add` (a missing item), `move` (the right element near its place) and `report`.
   **No element is planned for removal, retype or replacement until the ledger exists**, and a held nudge (`override_stale`) makes the room `needs_decision`, never a silent carry.
-  The blueprints page's **"Update assigned rooms"** (`Impact.tsx`, rules in `approve.ts`) is the approve flow: it lists the impact, ticks rooms (never one with a held nudge), then accepts a pending revision, re-pins each ticked room keeping its own mapping, nudges and additions, and queues an `update_room` task per room (a dry run unless turned off). **Not driven in a browser, and the plug-in does not know `update_room`.**
+  The blueprints page's **"Update assigned rooms"** (`Impact.tsx`, rules in `approve.ts`) is the approve flow: it lists the impact, ticks rooms (never one with a held nudge), then accepts a pending revision, re-pins each ticked room keeping its own mapping, nudges and additions, and queues an `update_room` task per room (a dry run unless turned off). **Driven in headless Chromium on House A (2026-11-29; not by a person).** The plug-in runs the task it queues (`update_room`, below).
 - **A blueprint is never deleted, only marked not in use** (`Blueprint::in_use`, `PUT` with `in_use`; the page's "Mark not in use"). Not in
   use: `assignments::assign` refuses it, `suggest` leaves out the sheets bound to it, and the page stops nagging about it. What is bound to it
   and every assignment already made stay as they are, and it can be marked in use again. There is no delete route; `blueprint_missing` on an
@@ -589,9 +589,14 @@ warnings; pure, tested on CPython in `extractor/tests`) and its transport (`post
 is written (`tasks_entry`, below): `apply_run` is the sequence (claim, check, ask once, report aborts before any work,
 write and report each task, report any stranded one failed; tested with fakes), `apply_facts` answers the planner from
 Revit, `apply_write` writes one task per `TransactionGroup` so a failed task leaves no trace, `apply_geometry` is the
-pure arithmetic. **The item-placing half (`apply_*`) has not been run in Revit**; the sheet handler has (below). The `update_room` kind is built on the server and the tasks page (items or
-locations only, a dry run unless turned off, made from an assignment, carrying the layout as it resolves now with no
-sheets or tags); **the plug-in does not know it yet, so the planner aborts one as an unknown kind.** The server
+pure arithmetic. **The item-placing half (`apply_*`) has not been run in Revit**; the sheet handler has (below). The `update_room` kind is built on the server, the tasks page and the plug-in (items or
+locations only, a dry run unless turned off, made from an assignment, no sheets or tags). **The SERVER compares and the session checks**:
+`update_from_assignment` audits the room (`blueprint_audit`) and the task holds only what it found to do, per item (`TaskItem::action`): `add` a `missing` item,
+or `move` the element a `moved` verdict names (`element_id`, `unique_id`, `reach_mm` = the audit's near tolerance). Nothing else is acted on without a ledger
+(extra, surplus, foreign, retype, kit) and a finding says how many. It is refused for a room the blueprint does not fit, a held nudge, and a room that already
+looks like the blueprint. The plug-in (`room_m/apply_update.py`, pure and tested on CPython; written by `apply_write._update`) re-checks each move against the
+LIVE element before touching it (still in the room, the same `UniqueId`, within reach of its place), because the server's snapshot may be older than the open
+model, and a failed check is a note, never a guess at another element. A dry run does every check and writes nothing. **Not run in Revit.** The server
 leaves an empty list out of a task, so the page reads a task back with its lists filled in. Plan decisions 21 to 26.
 
 - **A task is a record, unlike an assignment.** It holds the resolver's placements, the sheet layouts

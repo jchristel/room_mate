@@ -232,6 +232,85 @@ fn test_a_rooms_addition_reaches_the_task_and_the_audit_as_a_copy_of_its_item() 
     std::fs::remove_dir_all(projects.parent().unwrap()).ok();
 }
 
+/// An update task is what the audit found to do and nothing else: the sample's room holds none of the blueprint's items,
+/// so every item is an `add`; `Locations` mode has nothing to move and says so; and a nudge held against a moved recipe
+/// refuses the task instead of carrying it.
+#[test]
+fn test_an_update_task_holds_only_what_the_audit_found_to_do() {
+    use crate::assignments::{AssignRequest, ItemOverride};
+    use crate::blueprints::PushRequest;
+    use crate::service::task_build::{update_from_assignment, UpdateParams};
+    use crate::tasks::{ItemAction, UpdateMode};
+    let (state, projects) = booted("update-task");
+    let before = assignments::list_raw(&projects, PROJECT).unwrap().remove(0);
+    let params = |mode| UpdateParams { phase: "New Construction".into(), mode, dry_run: true };
+
+    let task = update_from_assignment(&state, &projects, PROJECT, &before, &params(UpdateMode::Items)).unwrap();
+    assert!(task.dry_run && task.items.len() > 1);
+    assert!(
+        task.items.iter().all(|i| i.action == Some(ItemAction::Add) && i.element_id.is_none()),
+        "an empty room needs every item added, and no element is named"
+    );
+    let refused = update_from_assignment(&state, &projects, PROJECT, &before, &params(UpdateMode::Locations));
+    assert!(refused.is_err(), "nothing to move, so nothing to queue");
+
+    // A nudge made against the recipe revision 1 gave the item, which the next revision moves.
+    let blueprint = blueprints::load(&projects, PROJECT, &before.blueprint_id).unwrap();
+    let mut content = blueprint.revision(before.revision).unwrap().content.clone();
+    let moved = content.items.iter().position(|i| !i.excluded).unwrap();
+    let moved_id = content.items[moved].id.clone();
+    content.items[moved].placement.along_mm += 150.0;
+    let held = assignments::assign(
+        &projects,
+        PROJECT,
+        AssignRequest {
+            blueprint_id: before.blueprint_id.clone(),
+            revision: Some(before.revision),
+            room: before.room.clone(),
+            room_name: before.room_name.clone(),
+            mapping: before.mapping.clone(),
+            overrides: Some(vec![ItemOverride { item_id: moved_id, along_mm: 40, ..Default::default() }]),
+            additions: None,
+            note: None,
+        },
+    )
+    .unwrap();
+    blueprints::push(
+        &projects,
+        PROJECT,
+        &before.blueprint_id,
+        PushRequest { origin: None, note: None, bundle: None, content },
+    )
+    .unwrap();
+    let blueprint = blueprints::load(&projects, PROJECT, &before.blueprint_id).unwrap();
+    let accepted = blueprints::accept(
+        &projects,
+        PROJECT,
+        &blueprint.id,
+        1,
+        blueprints::DecideRequest { base: blueprint.taken_at.clone() },
+    )
+    .unwrap();
+    let newer = assignments::assign(
+        &projects,
+        PROJECT,
+        AssignRequest {
+            blueprint_id: accepted.id.clone(),
+            revision: Some(accepted.current_revision),
+            room: held.room.clone(),
+            room_name: held.room_name.clone(),
+            mapping: held.mapping.clone(),
+            overrides: Some(held.overrides.clone()),
+            additions: None,
+            note: None,
+        },
+    )
+    .unwrap();
+    let err = update_from_assignment(&state, &projects, PROJECT, &newer, &params(UpdateMode::Items)).unwrap_err();
+    assert!(format!("{err:?}").contains("nudge is held"), "{err:?}");
+    std::fs::remove_dir_all(projects.parent().unwrap()).ok();
+}
+
 /// The impact read on the sample: a pushed revision that moves one item is a dry run per room, naming the item,
 /// holding a nudge made against the old recipe and planning nothing it cannot prove. The pending revision is judged
 /// before it is accepted, and nothing is stored.
