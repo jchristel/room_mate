@@ -480,7 +480,7 @@ get wrong:
     alone accepts wall-hosted and line-based ones, whose `Host` is empty; a work-plane family must name a `Levels` host. `blueprint_audit::supported` is
     the one rule, applied to a layout item and a room's element alike. The `Host` DISPLAY parameter is not used (it says "Floor" on 136
     level-based items). **Absent means cannot tell, and cannot tell is `unsupported_host`**, so a snapshot pushed before the field existed audits
-    as "nothing judged" (the House A sample does exactly that, and `sample_data` pins it).
+    as "nothing judged" (the House A sample used to, before its 2026-11-29 push, and `sample_data` now pins the judged case).
   - **A blueprint item with no recorded hosting** (`BlueprintItem::hosting`, filled at capture since 2026-11-28) is judged by its class: a wall device is
     unsupported, a free item is ASSUMED level-based and counted in `placement_assumed`.
   - **The kit check compares what a host's family brings with it, by depth, family and type, never by element id** (`KitPart`,
