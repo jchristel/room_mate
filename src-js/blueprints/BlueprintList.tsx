@@ -30,9 +30,26 @@ export function BlueprintList({ rows, selectedId, busy, onSelect, onImport, onEx
     <ListPane
       label="Blueprints"
       actions={
-        <button type="button" onClick={onImport}>
-          Import
-        </button>
+        <>
+          <button type="button" onClick={onImport}>
+            Import
+          </button>
+          {/* What acts on the chosen blueprint stands up here with Import, not under the list: a project with dozens of
+              blueprints pushes a footer off the screen, and the buttons were then not found. */}
+          {selectedId ? (
+            <>
+              <button type="button" disabled={busy} onClick={onExport}>
+                Export
+              </button>
+              <button type="button" disabled={busy} onClick={onRename}>
+                Rename
+              </button>
+              <button type="button" disabled={busy} onClick={onToggleUse} title="A blueprint is never deleted. Not in use: no new assignments, its sheets are not suggested; everything bound to it stays.">
+                {inUse ? "Mark not in use" : "Mark in use"}
+              </button>
+            </>
+          ) : null}
+        </>
       }
       search={<SearchBox value={text} onChange={setText} placeholder="Filter: name or room" label="Filter blueprints" />}
       filters={
@@ -41,21 +58,6 @@ export function BlueprintList({ rows, selectedId, busy, onSelect, onImport, onEx
             needs attention {attention}
           </Chip>
         </Chips>
-      }
-      footer={
-        selectedId ? (
-          <>
-            <button type="button" disabled={busy} onClick={onExport}>
-              Export
-            </button>
-            <button type="button" disabled={busy} onClick={onRename}>
-              Rename
-            </button>
-            <button type="button" disabled={busy} onClick={onToggleUse} title="A blueprint is never deleted. Not in use: no new assignments, its sheets are not suggested; everything bound to it stays.">
-              {inUse ? "Mark not in use" : "Mark in use"}
-            </button>
-          </>
-        ) : null
       }
     >
       {rows === null ? <p className="hint">Reading the blueprints…</p> : null}

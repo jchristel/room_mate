@@ -139,7 +139,11 @@ fn set_inputs(
 pub enum CreateBody {
     PopulateRoom {
         assignment_ids: Vec<String>,
-        phase: String,
+        /// Ignored: the task works in the phase its room's model is in on the server (`model_phase`), so a typed
+        /// phase cannot disagree with the project. Still accepted so a client written before that does not fail.
+        #[serde(default)]
+        #[allow(dead_code)]
+        phase: Option<String>,
         #[serde(default)]
         overwrite_layout: bool,
         #[serde(default)]
@@ -180,7 +184,10 @@ pub enum CreateBody {
     /// Bring rooms populated earlier back in line with their assignments' blueprints.
     UpdateRoom {
         assignment_ids: Vec<String>,
-        phase: String,
+        /// Ignored, as for `populate_room`: the room's model decides.
+        #[serde(default)]
+        #[allow(dead_code)]
+        phase: Option<String>,
         mode: UpdateMode,
         /// Defaults to true: report the difference and write nothing.
         #[serde(default = "yes")]
@@ -202,6 +209,36 @@ pub struct Made {
     pub task: Option<TaskSummary>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub refused: Option<String>,
+}
+
+/// The phase a populate or update task works in: the one the room's model is in on the server. **Never typed**, because
+/// a phase that disagrees with the project would make the plug-in read and write the wrong phase's content (an
+/// overwrite deletes it), and the server already knows the one the model's pushes agreed on. A model with no phase is
+/// a row saying so, never a guess.
+fn model_phase_of(state: &AppState, project_id: &str, model_id: &str) -> Result<String, String> {
+    let key = crate::state::ModelKey { project_id: project_id.to_string(), model_id: model_id.to_string() };
+    match state.model_phase(&key) {
+        Ok(Some(phase)) if !phase.trim().is_empty() => Ok(phase),
+        Ok(_) => Err(format!(
+            "the model {model_id} has no phase on the server: push its rooms from Revit first"
+        )),
+        Err(e) => Err(format!("the model's phase could not be read: {e}")),
+    }
+}
+
+/// The assignment an id names and the phase its room's model is in, or the row saying why there is neither.
+fn assignment_and_phase<'a>(
+    state: &AppState,
+    project_id: &str,
+    all: &'a [assignments::Assignment],
+    id: &str,
+) -> Result<(&'a assignments::Assignment, String), Box<Made>> {
+    let Some(assignment) = all.iter().find(|a| a.id == id) else {
+        return Err(Box::new(refusal(id, "", "no such assignment".to_string())));
+    };
+    let phase = model_phase_of(state, project_id, &assignment.room.model_id)
+        .map_err(|reason| Box::new(refusal(id, &assignment.room_name, reason)))?;
+    Ok((assignment, phase))
 }
 
 fn refusal(subject: &str, room_name: &str, reason: String) -> Made {
@@ -236,17 +273,20 @@ pub async fn http_create_tasks(
     let projects = projects_dir(&state)?;
     let mut out = Vec::new();
     match body {
-        CreateBody::PopulateRoom { assignment_ids, phase, overwrite_layout, create_rls, overwrite_rls } => {
+        CreateBody::PopulateRoom { assignment_ids, overwrite_layout, create_rls, overwrite_rls, .. } => {
             if assignment_ids.len() > MAX_ROOMS_PER_REQUEST {
                 return Err((StatusCode::BAD_REQUEST, format!("at most {MAX_ROOMS_PER_REQUEST} rooms at a time")));
             }
             let all = assignments::list_raw(&projects, &project_id).map_err(to_http)?;
-            let params = PopulateParams { phase, overwrite_layout, create_rls, overwrite_rls };
             for id in assignment_ids {
-                let Some(assignment) = all.iter().find(|a| a.id == id) else {
-                    out.push(refusal(&id, "", "no such assignment".to_string()));
-                    continue;
+                let (assignment, phase) = match assignment_and_phase(&state, &project_id, &all, &id) {
+                    Ok(found) => found,
+                    Err(row) => {
+                        out.push(*row);
+                        continue;
+                    }
                 };
+                let params = PopulateParams { phase, overwrite_layout, create_rls, overwrite_rls };
                 match populate_from_assignment(&state, &projects, &project_id, assignment, &params) {
                     Ok(new) => out.push(queue(&projects, &project_id, &id, new)),
                     Err(ServiceError::Invalid(reason)) => out.push(refusal(&id, &assignment.room_name, reason)),
@@ -254,17 +294,20 @@ pub async fn http_create_tasks(
                 }
             }
         }
-        CreateBody::UpdateRoom { assignment_ids, phase, mode, dry_run } => {
+        CreateBody::UpdateRoom { assignment_ids, mode, dry_run, .. } => {
             if assignment_ids.len() > MAX_ROOMS_PER_REQUEST {
                 return Err((StatusCode::BAD_REQUEST, format!("at most {MAX_ROOMS_PER_REQUEST} rooms at a time")));
             }
             let all = assignments::list_raw(&projects, &project_id).map_err(to_http)?;
-            let params = UpdateParams { phase, mode, dry_run };
             for id in assignment_ids {
-                let Some(assignment) = all.iter().find(|a| a.id == id) else {
-                    out.push(refusal(&id, "", "no such assignment".to_string()));
-                    continue;
+                let (assignment, phase) = match assignment_and_phase(&state, &project_id, &all, &id) {
+                    Ok(found) => found,
+                    Err(row) => {
+                        out.push(*row);
+                        continue;
+                    }
                 };
+                let params = UpdateParams { phase, mode, dry_run };
                 match update_from_assignment(&state, &projects, &project_id, assignment, &params) {
                     Ok(new) => out.push(queue(&projects, &project_id, &id, new)),
                     Err(ServiceError::Invalid(reason)) => out.push(refusal(&id, &assignment.room_name, reason)),
@@ -427,5 +470,17 @@ mod tests {
         let old: CreateBody =
             serde_json::from_str(r#"{"kind":"create_rls","sheet_id":"s","room_ids":["1"],"phase":"New"}"#).unwrap();
         assert!(matches!(old, CreateBody::CreateRls { phase: Some(_), .. }));
+    }
+
+    /// A populate or update request needs no phase either; an older client that sends one is still accepted.
+    #[test]
+    fn test_a_populate_or_update_request_needs_no_phase() {
+        let bare: CreateBody =
+            serde_json::from_str(r#"{"kind":"update_room","assignment_ids":["a"],"mode":"items"}"#).unwrap();
+        assert!(matches!(bare, CreateBody::UpdateRoom { phase: None, .. }));
+        let old: CreateBody =
+            serde_json::from_str(r#"{"kind":"populate_room","assignment_ids":["a"],"phase":"New Construction"}"#)
+                .unwrap();
+        assert!(matches!(old, CreateBody::PopulateRoom { phase: Some(_), .. }));
     }
 }

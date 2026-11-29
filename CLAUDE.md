@@ -600,6 +600,7 @@ LIVE element before touching it (still in the room, the same `UniqueId`, within 
 model, and a failed check is a note, never a guess at another element. A dry run does every check and writes nothing. **Not run in Revit.** The server
 leaves an empty list out of a task, so the page reads a task back with its lists filled in. Plan decisions 21 to 26.
 
+- **A populate or update task's phase is its room's model's, never typed** (`tasks_api::model_phase_of`, `AppState::model_phase`): a phase that disagrees with the project would make the session read and write another phase's content, and an overwrite deletes it. A request that still sends one is accepted and ignored; a model with no phase on the server is a row saying so.
 - **A task is a record, unlike an assignment.** It holds the resolver's placements, the sheet layouts
   and the findings as they were when it was made, so what Revit writes cannot change underneath it. The
   plugin validates and writes; it never resolves.
