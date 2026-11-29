@@ -805,6 +805,7 @@ mod tests {
             category: "Furniture".to_string(),
             footprint,
             facing: Some(f),
+            insertion: None,
             nested: false,
             hosting: None,
             kit: None,

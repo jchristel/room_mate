@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
-  "id": "bp-6615fac85de15-0",
+  "id": "bp-66160d177f4f0-0",
   "name": "Bedroom layout",
-  "taken_at": "2026-11-29T00:50:04.505611Z",
+  "taken_at": "2026-11-29T02:11:59.318229Z",
   "source": {
     "model_id": "Building_BF_Framing_detached",
     "room_id": "2620294",
@@ -13,7 +13,7 @@
   "revisions": [
     {
       "number": 1,
-      "created_at": "2026-11-29T00:50:04.505611Z",
+      "created_at": "2026-11-29T02:11:59.318229Z",
       "note": "Sample: captured from BED 01 01.06",
       "outline": {
         "coarse": [
@@ -315,7 +315,11 @@
             "placement_type": "OneLevelBased",
             "face_hosted": false
           },
-          "kit": []
+          "kit": [],
+          "origin_mm": [
+            -7.044849390800032e-13,
+            10.330062474751683
+          ]
         },
         {
           "id": "3115776",
@@ -536,7 +540,11 @@
             "host_kind": "Ceilings",
             "face_hosted": true
           },
-          "kit": []
+          "kit": [],
+          "origin_mm": [
+            -1.8189894035458492e-12,
+            2.9558577807620212e-12
+          ]
         },
         {
           "id": "3114034",
@@ -756,7 +764,11 @@
             "host_kind": "Ceilings",
             "face_hosted": true
           },
-          "kit": []
+          "kit": [],
+          "origin_mm": [
+            -1032.3036319447865,
+            0.0
+          ]
         },
         {
           "id": "3754672",
@@ -1031,7 +1043,11 @@
             "placement_type": "OneLevelBased",
             "face_hosted": false
           },
-          "kit": []
+          "kit": [],
+          "origin_mm": [
+            -24.999999999999144,
+            299.9999999999965
+          ]
         },
         {
           "id": "6087151",
@@ -1290,7 +1306,11 @@
             "placement_type": "OneLevelBased",
             "face_hosted": false
           },
-          "kit": []
+          "kit": [],
+          "origin_mm": [
+            -317.5000000000015,
+            299.9999999999965
+          ]
         },
         {
           "id": "3104391",
@@ -1712,6 +1732,10 @@
               "family_name": "Handle_Joinery_FIJO_900",
               "type_name": "250mm"
             }
+          ],
+          "origin_mm": [
+            -634.9999999999998,
+            -313.99999999999727
           ]
         },
         {
@@ -1976,7 +2000,11 @@
             "placement_type": "OneLevelBased",
             "face_hosted": false
           },
-          "kit": []
+          "kit": [],
+          "origin_mm": [
+            -635.000000000001,
+            249.99999999999977
+          ]
         },
         {
           "id": "6087678",
@@ -2240,7 +2268,11 @@
             "placement_type": "OneLevelBased",
             "face_hosted": false
           },
-          "kit": []
+          "kit": [],
+          "origin_mm": [
+            -317.5000000000015,
+            249.99999999999508
+          ]
         },
         {
           "id": "6087809",
@@ -2504,7 +2536,11 @@
             "placement_type": "OneLevelBased",
             "face_hosted": false
           },
-          "kit": []
+          "kit": [],
+          "origin_mm": [
+            -317.5000000000015,
+            249.99999999999508
+          ]
         },
         {
           "id": "6087837",
@@ -2768,7 +2804,11 @@
             "placement_type": "OneLevelBased",
             "face_hosted": false
           },
-          "kit": []
+          "kit": [],
+          "origin_mm": [
+            -317.5000000000015,
+            249.99999999999508
+          ]
         },
         {
           "id": "6087865",
@@ -3032,7 +3072,11 @@
             "placement_type": "OneLevelBased",
             "face_hosted": false
           },
-          "kit": []
+          "kit": [],
+          "origin_mm": [
+            -317.5000000000015,
+            249.99999999999508
+          ]
         },
         {
           "id": "3104393",
@@ -3291,7 +3335,11 @@
             "placement_type": "OneLevelBased",
             "face_hosted": false
           },
-          "kit": []
+          "kit": [],
+          "origin_mm": [
+            -1956.999999999925,
+            -299.9999999999896
+          ]
         },
         {
           "id": "6086828",
@@ -3555,7 +3603,11 @@
             "placement_type": "OneLevelBased",
             "face_hosted": false
           },
-          "kit": []
+          "kit": [],
+          "origin_mm": [
+            -635.0000000000011,
+            249.99999999999568
+          ]
         },
         {
           "id": "6086829",
@@ -3819,7 +3871,11 @@
             "placement_type": "OneLevelBased",
             "face_hosted": false
           },
-          "kit": []
+          "kit": [],
+          "origin_mm": [
+            -635.0000000000011,
+            249.99999999999568
+          ]
         },
         {
           "id": "6086917",
@@ -4083,7 +4139,11 @@
             "placement_type": "OneLevelBased",
             "face_hosted": false
           },
-          "kit": []
+          "kit": [],
+          "origin_mm": [
+            -635.0000000000011,
+            249.99999999999568
+          ]
         },
         {
           "id": "6086985",
@@ -4347,7 +4407,11 @@
             "placement_type": "OneLevelBased",
             "face_hosted": false
           },
-          "kit": []
+          "kit": [],
+          "origin_mm": [
+            -635.0000000000014,
+            249.9999999999961
+          ]
         },
         {
           "id": "3104390",
@@ -4769,6 +4833,10 @@
               "family_name": "Handle_Joinery_FIJO_900",
               "type_name": "250mm"
             }
+          ],
+          "origin_mm": [
+            -635.0,
+            -313.99999999999636
           ]
         },
         {
@@ -5045,7 +5113,11 @@
             "placement_type": "OneLevelBased",
             "face_hosted": false
           },
-          "kit": []
+          "kit": [],
+          "origin_mm": [
+            -634.999999999999,
+            290.99999999998954
+          ]
         },
         {
           "id": "6086825",
@@ -5321,7 +5393,11 @@
             "placement_type": "OneLevelBased",
             "face_hosted": false
           },
-          "kit": []
+          "kit": [],
+          "origin_mm": [
+            -634.999999999999,
+            290.99999999998954
+          ]
         },
         {
           "id": "6086826",
@@ -5597,7 +5673,11 @@
             "placement_type": "OneLevelBased",
             "face_hosted": false
           },
-          "kit": []
+          "kit": [],
+          "origin_mm": [
+            -634.999999999999,
+            290.99999999998954
+          ]
         },
         {
           "id": "6086827",
@@ -5873,7 +5953,11 @@
             "placement_type": "OneLevelBased",
             "face_hosted": false
           },
-          "kit": []
+          "kit": [],
+          "origin_mm": [
+            -634.999999999999,
+            290.99999999998954
+          ]
         },
         {
           "id": "6086412",
@@ -6137,7 +6221,11 @@
             "placement_type": "OneLevelBased",
             "face_hosted": false
           },
-          "kit": []
+          "kit": [],
+          "origin_mm": [
+            -300.0000000000001,
+            249.99999999999832
+          ]
         },
         {
           "id": "3104389",
@@ -6564,6 +6652,10 @@
               "family_name": "Handle_Joinery_FIJO_900",
               "type_name": "250mm"
             }
+          ],
+          "origin_mm": [
+            -635.0000000000005,
+            -313.99999999999363
           ]
         },
         {
@@ -6823,7 +6915,11 @@
             "placement_type": "OneLevelBased",
             "face_hosted": false
           },
-          "kit": []
+          "kit": [],
+          "origin_mm": [
+            -635.0000000000022,
+            299.99999999999665
+          ]
         },
         {
           "id": "6086598",
@@ -7087,7 +7183,11 @@
             "placement_type": "OneLevelBased",
             "face_hosted": false
           },
-          "kit": []
+          "kit": [],
+          "origin_mm": [
+            -635.0000000000015,
+            249.99999999999883
+          ]
         },
         {
           "id": "3754942",
@@ -7362,7 +7462,11 @@
             "placement_type": "OneLevelBased",
             "face_hosted": false
           },
-          "kit": []
+          "kit": [],
+          "origin_mm": [
+            -24.99999999999823,
+            299.99999999999466
+          ]
         },
         {
           "id": "4561486",
@@ -7641,7 +7745,11 @@
             "placement_type": "OneLevelBased",
             "face_hosted": false
           },
-          "kit": []
+          "kit": [],
+          "origin_mm": [
+            -0.4999999999928331,
+            4.000000000014539
+          ]
         },
         {
           "id": "4561487",
@@ -7928,7 +8036,11 @@
             "placement_type": "OneLevelBased",
             "face_hosted": false
           },
-          "kit": []
+          "kit": [],
+          "origin_mm": [
+            2.4813613250184164e-10,
+            4.000000000014552
+          ]
         },
         {
           "id": "5197399",
@@ -8233,6 +8345,10 @@
               "family_name": "ServicesPenoMarker",
               "type_name": "Switch"
             }
+          ],
+          "origin_mm": [
+            -0.4999999999926968,
+            -0.999999999986144
           ]
         },
         {
@@ -8520,7 +8636,11 @@
             "placement_type": "OneLevelBased",
             "face_hosted": false
           },
-          "kit": []
+          "kit": [],
+          "origin_mm": [
+            2.4896076039502306e-10,
+            4.0000000000143245
+          ]
         },
         {
           "id": "3754236",
@@ -8819,7 +8939,11 @@
             "placement_type": "OneLevelBased",
             "face_hosted": false
           },
-          "kit": []
+          "kit": [],
+          "origin_mm": [
+            -174.99999999999446,
+            175.000000000001
+          ]
         },
         {
           "id": "3754235",
@@ -9058,7 +9182,11 @@
             "placement_type": "OneLevelBased",
             "face_hosted": false
           },
-          "kit": []
+          "kit": [],
+          "origin_mm": [
+            -460.0,
+            949.9999999999992
+          ]
         },
         {
           "id": "4884408",
@@ -9446,7 +9574,11 @@
             "host_kind": "Ceilings",
             "face_hosted": false
           },
-          "kit": []
+          "kit": [],
+          "origin_mm": [
+            6.029155041345689e-13,
+            6.029155041345706e-13
+          ]
         },
         {
           "id": "4581699",
@@ -9733,7 +9865,11 @@
             "placement_type": "OneLevelBased",
             "face_hosted": false
           },
-          "kit": []
+          "kit": [],
+          "origin_mm": [
+            2.461971474726163e-10,
+            4.000000000014097
+          ]
         },
         {
           "id": "3754414",
@@ -9964,7 +10100,11 @@
             "placement_type": "OneLevelBased",
             "face_hosted": false
           },
-          "kit": []
+          "kit": [],
+          "origin_mm": [
+            -700.0000000000001,
+            375.0000000000019
+          ]
         },
         {
           "id": "4581583",
@@ -10261,6 +10401,10 @@
               "family_name": "ServicesPenoMarker",
               "type_name": "Data"
             }
+          ],
+          "origin_mm": [
+            2.4695395898431606e-10,
+            2.500000000015916
           ]
         },
         {
@@ -10548,7 +10692,11 @@
             "placement_type": "OneLevelBased",
             "face_hosted": false
           },
-          "kit": []
+          "kit": [],
+          "origin_mm": [
+            2.4668662532089077e-10,
+            4.000000000013188
+          ]
         },
         {
           "id": "4581582",
@@ -10835,7 +10983,11 @@
             "placement_type": "OneLevelBased",
             "face_hosted": false
           },
-          "kit": []
+          "kit": [],
+          "origin_mm": [
+            2.4664656575298455e-10,
+            4.000000000013642
+          ]
         }
       ],
       "doors": [
