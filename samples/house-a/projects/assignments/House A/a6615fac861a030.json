@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
-  "id": "a6609e6c7e54b70",
-  "blueprint_id": "bp-6609e6c7e173a-0",
+  "id": "a6615fac861a030",
+  "blueprint_id": "bp-6615fac85de15-0",
   "revision": 1,
   "room": {
-    "model_id": "Building_BF_Framing_jan.r.christel",
+    "model_id": "Building_BF_Framing_detached",
     "room_id": "2620712"
   },
   "room_name": "BED 02 01.02",
   "mapping": {},
   "note": "Sample: the blueprint of BED 01 01.06 placed in BED 02 01.02",
-  "taken_at": "2026-11-19T10:16:41.581756Z"
+  "taken_at": "2026-11-29T00:50:04.520975Z"
 }

@@ -77,14 +77,13 @@ fn test_every_entity_in_the_sample_reads() {
 }
 
 #[test]
-fn test_the_two_milestones_compare_the_earlier_push_with_the_current_one() {
+fn test_the_one_milestone_is_the_current_push_and_compares_with_itself() {
     let (state, copy) = booted("milestones");
     let listed = list_milestones(&state, PROJECT).unwrap();
     let names: Vec<&str> = listed.milestones.iter().map(|m| m.name.as_str()).collect();
-    assert_eq!(names.len(), 2, "{names:?}");
-    let (baseline, other) = ("Earlier push".to_string(), "Current push".to_string());
-    assert!(names.contains(&baseline.as_str()) && names.contains(&other.as_str()), "{names:?}");
-    let compared = compare_milestones(&state, PROJECT, &baseline, std::slice::from_ref(&other)).unwrap();
+    assert_eq!(names, vec!["Current push"], "the sample is one push, so one milestone");
+    let current = "Current push".to_string();
+    let compared = compare_milestones(&state, PROJECT, &current, std::slice::from_ref(&current)).unwrap();
     assert!(compared.comparison_key_configured);
     std::fs::remove_dir_all(copy.parent().unwrap()).ok();
 }
@@ -131,11 +130,11 @@ fn test_the_authored_data_loads_and_the_assignment_makes_a_task() {
     std::fs::remove_dir_all(projects.parent().unwrap()).ok();
 }
 
-/// The sample was pushed before items carried a placement type, so the audit of its assignment is the
-/// old-data case: every element of the room reads "cannot tell" and is flagged, never taken for level-based,
-/// and a blueprint captured before hosting was recorded is judged by size with the assumption counted.
+/// The sample was pushed with each item's placement type, host and UniqueId, and its blueprint records hosting, so the
+/// audit of its assignment judges the room: nothing rests on an assumed placement, and the room's elements get a mix
+/// of verdicts (a bedroom that is not the blueprint's room differs from it), each element exactly one.
 #[test]
-fn test_the_audit_of_the_sample_assignment_says_what_it_cannot_tell() {
+fn test_the_audit_of_the_sample_assignment_judges_the_room() {
     use crate::service::blueprint_audit::{audit_assignment, Unsupported, VerdictKind};
     let (state, projects) = booted("audit");
     let assignment = assignments::list_raw(&projects, PROJECT).unwrap().remove(0);
@@ -143,19 +142,18 @@ fn test_the_audit_of_the_sample_assignment_says_what_it_cannot_tell() {
         .expect("the sample assignment audits")
         .expect("its room is in the sample");
     assert_eq!(got.assignment_id, assignment.id);
-    assert_eq!(got.type_code_parameter, "Assembly Code");
+    assert_eq!(got.type_code_parameter, "ItemCode");
     assert!(got.audit.layout_items > 0, "the blueprint places items in the room");
-    assert!(
-        got.audit.placement_assumed > 0,
-        "a blueprint captured before hosting was recorded rests on an assumption"
-    );
+    assert_eq!(got.audit.placement_assumed, 0, "the blueprint records each item's hosting");
     let in_room: Vec<_> = got.audit.verdicts.iter().filter(|v| v.element_id.is_some()).collect();
     assert_eq!(got.audit.elements, in_room.len(), "every element of the room has exactly one verdict");
     assert!(
-        in_room
-            .iter()
-            .all(|v| v.kind == VerdictKind::UnsupportedHost && v.unsupported == Some(Unsupported::PlacementUnknown)),
-        "no element of the old snapshot states how it is placed, so none is judged"
+        in_room.iter().any(|v| v.kind == VerdictKind::Moved),
+        "the room holds items near the places the blueprint puts them"
+    );
+    assert!(
+        in_room.iter().all(|v| v.unsupported != Some(Unsupported::PlacementUnknown)),
+        "every element states how it is placed, so none is 'cannot tell'"
     );
     assert!(
         audit_assignment(&state, &projects, PROJECT, "no-such-assignment").unwrap().is_none(),
@@ -232,9 +230,10 @@ fn test_a_rooms_addition_reaches_the_task_and_the_audit_as_a_copy_of_its_item() 
     std::fs::remove_dir_all(projects.parent().unwrap()).ok();
 }
 
-/// An update task is what the audit found to do and nothing else: the sample's room holds none of the blueprint's items,
-/// so every item is an `add`; `Locations` mode has nothing to move and says so; and a nudge held against a moved recipe
-/// refuses the task instead of carrying it.
+/// An update task is what the audit found to do and nothing else: the sample's room holds some of the blueprint's items
+/// near their places and lacks the rest, so the task is `move`s of the elements the audit named and `add`s of what is
+/// missing; `Locations` mode keeps only the moves; and a nudge held against a moved recipe refuses the task instead of
+/// carrying it.
 #[test]
 fn test_an_update_task_holds_only_what_the_audit_found_to_do() {
     use crate::assignments::{AssignRequest, ItemOverride};
@@ -247,12 +246,21 @@ fn test_an_update_task_holds_only_what_the_audit_found_to_do() {
 
     let task = update_from_assignment(&state, &projects, PROJECT, &before, &params(UpdateMode::Items)).unwrap();
     assert!(task.dry_run && task.items.len() > 1);
+    let (moves, adds): (Vec<_>, Vec<_>) = task.items.iter().partition(|i| i.action == Some(ItemAction::Move));
+    assert!(!moves.is_empty() && !adds.is_empty(), "{} moves, {} adds", moves.len(), adds.len());
     assert!(
-        task.items.iter().all(|i| i.action == Some(ItemAction::Add) && i.element_id.is_none()),
-        "an empty room needs every item added, and no element is named"
+        moves
+            .iter()
+            .all(|i| i.element_id.is_some() && i.unique_id.is_some() && i.reach_mm.is_some()),
+        "a move names the element, its UniqueId and how far it may be from its place"
     );
-    let refused = update_from_assignment(&state, &projects, PROJECT, &before, &params(UpdateMode::Locations));
-    assert!(refused.is_err(), "nothing to move, so nothing to queue");
+    assert!(
+        adds.iter().all(|i| i.action == Some(ItemAction::Add) && i.element_id.is_none()),
+        "an add names no element"
+    );
+    let located = update_from_assignment(&state, &projects, PROJECT, &before, &params(UpdateMode::Locations)).unwrap();
+    assert_eq!(located.items.len(), moves.len(), "locations mode keeps only the moves");
+    assert!(located.items.iter().all(|i| i.action == Some(ItemAction::Move)));
 
     // A nudge made against the recipe revision 1 gave the item, which the next revision moves.
     let blueprint = blueprints::load(&projects, PROJECT, &before.blueprint_id).unwrap();

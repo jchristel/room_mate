@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "id": "bp-6609e6c7e173a-0",
+  "id": "bp-6615fac85de15-0",
   "name": "Bedroom layout",
-  "taken_at": "2026-11-19T10:16:41.565998Z",
+  "taken_at": "2026-11-29T00:50:04.505611Z",
   "source": {
-    "model_id": "Building_BF_Framing_jan.r.christel",
+    "model_id": "Building_BF_Framing_detached",
     "room_id": "2620294",
     "room_name": "BED 01 01.06"
   },
@@ -13,7 +13,7 @@
   "revisions": [
     {
       "number": 1,
-      "created_at": "2026-11-19T10:16:41.565998Z",
+      "created_at": "2026-11-29T00:50:04.505611Z",
       "note": "Sample: captured from BED 01 01.06",
       "outline": {
         "coarse": [
@@ -310,7 +310,12 @@
               "name": "arms",
               "value": "-1"
             }
-          ]
+          ],
+          "hosting": {
+            "placement_type": "OneLevelBased",
+            "face_hosted": false
+          },
+          "kit": []
         },
         {
           "id": "3115776",
@@ -525,7 +530,13 @@
               "name": "Workset",
               "value": "2018"
             }
-          ]
+          ],
+          "hosting": {
+            "placement_type": "WorkPlaneBased",
+            "host_kind": "Ceilings",
+            "face_hosted": true
+          },
+          "kit": []
         },
         {
           "id": "3114034",
@@ -739,7 +750,13 @@
               "name": "Workset",
               "value": "2315"
             }
-          ]
+          ],
+          "hosting": {
+            "placement_type": "WorkPlaneBased",
+            "host_kind": "Ceilings",
+            "face_hosted": true
+          },
+          "kit": []
         },
         {
           "id": "3754672",
@@ -1009,7 +1026,12 @@
               "name": "Workset",
               "value": "5775"
             }
-          ]
+          ],
+          "hosting": {
+            "placement_type": "OneLevelBased",
+            "face_hosted": false
+          },
+          "kit": []
         },
         {
           "id": "6087151",
@@ -1263,7 +1285,12 @@
               "name": "Workset",
               "value": "8546"
             }
-          ]
+          ],
+          "hosting": {
+            "placement_type": "OneLevelBased",
+            "face_hosted": false
+          },
+          "kit": []
         },
         {
           "id": "3104391",
@@ -1669,6 +1696,22 @@
               "name": "Workset",
               "value": "8540"
             }
+          ],
+          "hosting": {
+            "placement_type": "OneLevelBased",
+            "face_hosted": false
+          },
+          "kit": [
+            {
+              "depth": 1,
+              "family_name": "Handle_Joinery_FIJO_900",
+              "type_name": "250mm"
+            },
+            {
+              "depth": 1,
+              "family_name": "Handle_Joinery_FIJO_900",
+              "type_name": "250mm"
+            }
           ]
         },
         {
@@ -1928,7 +1971,12 @@
               "name": "Workset",
               "value": "8530"
             }
-          ]
+          ],
+          "hosting": {
+            "placement_type": "OneLevelBased",
+            "face_hosted": false
+          },
+          "kit": []
         },
         {
           "id": "6087678",
@@ -2187,7 +2235,12 @@
               "name": "Workset",
               "value": "8530"
             }
-          ]
+          ],
+          "hosting": {
+            "placement_type": "OneLevelBased",
+            "face_hosted": false
+          },
+          "kit": []
         },
         {
           "id": "6087809",
@@ -2446,7 +2499,12 @@
               "name": "Workset",
               "value": "8530"
             }
-          ]
+          ],
+          "hosting": {
+            "placement_type": "OneLevelBased",
+            "face_hosted": false
+          },
+          "kit": []
         },
         {
           "id": "6087837",
@@ -2705,7 +2763,12 @@
               "name": "Workset",
               "value": "8530"
             }
-          ]
+          ],
+          "hosting": {
+            "placement_type": "OneLevelBased",
+            "face_hosted": false
+          },
+          "kit": []
         },
         {
           "id": "6087865",
@@ -2964,7 +3027,12 @@
               "name": "Workset",
               "value": "8530"
             }
-          ]
+          ],
+          "hosting": {
+            "placement_type": "OneLevelBased",
+            "face_hosted": false
+          },
+          "kit": []
         },
         {
           "id": "3104393",
@@ -3218,7 +3286,12 @@
               "name": "Workset",
               "value": "2300"
             }
-          ]
+          ],
+          "hosting": {
+            "placement_type": "OneLevelBased",
+            "face_hosted": false
+          },
+          "kit": []
         },
         {
           "id": "6086828",
@@ -3477,7 +3550,12 @@
               "name": "Workset",
               "value": "8530"
             }
-          ]
+          ],
+          "hosting": {
+            "placement_type": "OneLevelBased",
+            "face_hosted": false
+          },
+          "kit": []
         },
         {
           "id": "6086829",
@@ -3736,7 +3814,12 @@
               "name": "Workset",
               "value": "8530"
             }
-          ]
+          ],
+          "hosting": {
+            "placement_type": "OneLevelBased",
+            "face_hosted": false
+          },
+          "kit": []
         },
         {
           "id": "6086917",
@@ -3995,7 +4078,12 @@
               "name": "Workset",
               "value": "8530"
             }
-          ]
+          ],
+          "hosting": {
+            "placement_type": "OneLevelBased",
+            "face_hosted": false
+          },
+          "kit": []
         },
         {
           "id": "6086985",
@@ -4254,7 +4342,12 @@
               "name": "Workset",
               "value": "8530"
             }
-          ]
+          ],
+          "hosting": {
+            "placement_type": "OneLevelBased",
+            "face_hosted": false
+          },
+          "kit": []
         },
         {
           "id": "3104390",
@@ -4660,6 +4753,22 @@
               "name": "Workset",
               "value": "8540"
             }
+          ],
+          "hosting": {
+            "placement_type": "OneLevelBased",
+            "face_hosted": false
+          },
+          "kit": [
+            {
+              "depth": 1,
+              "family_name": "Handle_Joinery_FIJO_900",
+              "type_name": "250mm"
+            },
+            {
+              "depth": 1,
+              "family_name": "Handle_Joinery_FIJO_900",
+              "type_name": "250mm"
+            }
           ]
         },
         {
@@ -4931,7 +5040,12 @@
               "name": "Workset",
               "value": "8527"
             }
-          ]
+          ],
+          "hosting": {
+            "placement_type": "OneLevelBased",
+            "face_hosted": false
+          },
+          "kit": []
         },
         {
           "id": "6086825",
@@ -5202,7 +5316,12 @@
               "name": "Workset",
               "value": "8527"
             }
-          ]
+          ],
+          "hosting": {
+            "placement_type": "OneLevelBased",
+            "face_hosted": false
+          },
+          "kit": []
         },
         {
           "id": "6086826",
@@ -5473,7 +5592,12 @@
               "name": "Workset",
               "value": "8527"
             }
-          ]
+          ],
+          "hosting": {
+            "placement_type": "OneLevelBased",
+            "face_hosted": false
+          },
+          "kit": []
         },
         {
           "id": "6086827",
@@ -5744,7 +5868,12 @@
               "name": "Workset",
               "value": "8527"
             }
-          ]
+          ],
+          "hosting": {
+            "placement_type": "OneLevelBased",
+            "face_hosted": false
+          },
+          "kit": []
         },
         {
           "id": "6086412",
@@ -6003,7 +6132,12 @@
               "name": "Workset",
               "value": "8536"
             }
-          ]
+          ],
+          "hosting": {
+            "placement_type": "OneLevelBased",
+            "face_hosted": false
+          },
+          "kit": []
         },
         {
           "id": "3104389",
@@ -6414,6 +6548,22 @@
               "name": "Workset",
               "value": "8540"
             }
+          ],
+          "hosting": {
+            "placement_type": "OneLevelBased",
+            "face_hosted": false
+          },
+          "kit": [
+            {
+              "depth": 1,
+              "family_name": "Handle_Joinery_FIJO_900",
+              "type_name": "250mm"
+            },
+            {
+              "depth": 1,
+              "family_name": "Handle_Joinery_FIJO_900",
+              "type_name": "250mm"
+            }
           ]
         },
         {
@@ -6668,7 +6818,12 @@
               "name": "Workset",
               "value": "8546"
             }
-          ]
+          ],
+          "hosting": {
+            "placement_type": "OneLevelBased",
+            "face_hosted": false
+          },
+          "kit": []
         },
         {
           "id": "6086598",
@@ -6927,7 +7082,12 @@
               "name": "Workset",
               "value": "8530"
             }
-          ]
+          ],
+          "hosting": {
+            "placement_type": "OneLevelBased",
+            "face_hosted": false
+          },
+          "kit": []
         },
         {
           "id": "3754942",
@@ -7197,7 +7357,12 @@
               "name": "Workset",
               "value": "5775"
             }
-          ]
+          ],
+          "hosting": {
+            "placement_type": "OneLevelBased",
+            "face_hosted": false
+          },
+          "kit": []
         },
         {
           "id": "4561486",
@@ -7471,7 +7636,12 @@
               "name": "Workset",
               "value": "6628"
             }
-          ]
+          ],
+          "hosting": {
+            "placement_type": "OneLevelBased",
+            "face_hosted": false
+          },
+          "kit": []
         },
         {
           "id": "4561487",
@@ -7753,7 +7923,12 @@
               "name": "Workset",
               "value": "6875"
             }
-          ]
+          ],
+          "hosting": {
+            "placement_type": "OneLevelBased",
+            "face_hosted": false
+          },
+          "kit": []
         },
         {
           "id": "5197399",
@@ -8047,6 +8222,17 @@
               "name": "Workset",
               "value": "6682"
             }
+          ],
+          "hosting": {
+            "placement_type": "OneLevelBased",
+            "face_hosted": false
+          },
+          "kit": [
+            {
+              "depth": 1,
+              "family_name": "ServicesPenoMarker",
+              "type_name": "Switch"
+            }
           ]
         },
         {
@@ -8329,7 +8515,12 @@
               "name": "Workset",
               "value": "6875"
             }
-          ]
+          ],
+          "hosting": {
+            "placement_type": "OneLevelBased",
+            "face_hosted": false
+          },
+          "kit": []
         },
         {
           "id": "3754236",
@@ -8623,7 +8814,12 @@
               "name": "Workset",
               "value": "3451"
             }
-          ]
+          ],
+          "hosting": {
+            "placement_type": "OneLevelBased",
+            "face_hosted": false
+          },
+          "kit": []
         },
         {
           "id": "3754235",
@@ -8857,7 +9053,12 @@
               "name": "pillow offset 1",
               "value": "40.0"
             }
-          ]
+          ],
+          "hosting": {
+            "placement_type": "OneLevelBased",
+            "face_hosted": false
+          },
+          "kit": []
         },
         {
           "id": "4884408",
@@ -9239,7 +9440,13 @@
               "name": "Workset",
               "value": "6685"
             }
-          ]
+          ],
+          "hosting": {
+            "placement_type": "OneLevelBasedHosted",
+            "host_kind": "Ceilings",
+            "face_hosted": false
+          },
+          "kit": []
         },
         {
           "id": "4581699",
@@ -9521,7 +9728,12 @@
               "name": "Workset",
               "value": "6875"
             }
-          ]
+          ],
+          "hosting": {
+            "placement_type": "OneLevelBased",
+            "face_hosted": false
+          },
+          "kit": []
         },
         {
           "id": "3754414",
@@ -9747,7 +9959,12 @@
               "name": "Workset",
               "value": "3448"
             }
-          ]
+          ],
+          "hosting": {
+            "placement_type": "OneLevelBased",
+            "face_hosted": false
+          },
+          "kit": []
         },
         {
           "id": "4581583",
@@ -10033,6 +10250,17 @@
               "name": "Workset",
               "value": "5143"
             }
+          ],
+          "hosting": {
+            "placement_type": "OneLevelBased",
+            "face_hosted": false
+          },
+          "kit": [
+            {
+              "depth": 1,
+              "family_name": "ServicesPenoMarker",
+              "type_name": "Data"
+            }
           ]
         },
         {
@@ -10315,7 +10543,12 @@
               "name": "Workset",
               "value": "6875"
             }
-          ]
+          ],
+          "hosting": {
+            "placement_type": "OneLevelBased",
+            "face_hosted": false
+          },
+          "kit": []
         },
         {
           "id": "4581582",
@@ -10597,7 +10830,12 @@
               "name": "Workset",
               "value": "6875"
             }
-          ]
+          ],
+          "hosting": {
+            "placement_type": "OneLevelBased",
+            "face_hosted": false
+          },
+          "kit": []
         }
       ],
       "doors": [

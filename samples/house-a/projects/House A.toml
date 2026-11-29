@@ -13,7 +13,7 @@ hierarchy_exclusions = []
 
 # The FF&E TYPE parameter whose value identifies a kind of item. Tag rules are keyed by it (CLAUDE.md,
 # 'Tag rules'); set it to a parameter your models fill in.
-tag_type_code = "Assembly Code"
+tag_type_code = "ItemCode"
 
 [sources]
 
@@ -74,60 +74,49 @@ door_height_properties = [
 name = "Department"
 name_property = "Department"
 
-# Two milestones over the snapshots in this sample: an earlier push, and the current one. The earlier set
-# has no spaces, ceilings or floors (they were not exported yet), which the comparison reports as added.
-[[milestones]]
-name = "Earlier push"
-date = "2026-09-05"
-
-[milestones.reference_snapshots]
-
-[milestones.attachments]
-"Building_BF_Framing_jan.r.christel" = "2026-08-23T00:44:17.490000Z"
-
-[milestones.door_attachments]
-"Building_BF_Framing_jan.r.christel" = "2026-08-23T00:44:17.490000Z"
-
-[milestones.window_attachments]
-"Building_BF_Framing_jan.r.christel" = "2026-09-04T12:41:04.924000Z"
-
-[milestones.ffe_attachments]
-"Building_BF_Framing_jan.r.christel" = "2026-09-05T12:57:49.149000Z"
-
-[milestones.space_attachments]
-
-[milestones.ceiling_attachments]
-
-[milestones.floor_attachments]
+# One milestone over the snapshots in this sample: the current push.
 [[milestones]]
 name = "Current push"
-date = "2026-11-19"
+date = "2026-11-29"
 
 [milestones.reference_snapshots]
 
 [milestones.attachments]
-"Building_BF_Framing_jan.r.christel" = "2026-11-19T09:33:52.288000Z"
+"Building_BF_Framing_detached" = "2026-11-29T00:38:12.740000Z"
 
 [milestones.door_attachments]
-"Building_BF_Framing_jan.r.christel" = "2026-11-19T09:33:52.288000Z"
+"Building_BF_Framing_detached" = "2026-11-29T00:38:12.740000Z"
 
 [milestones.window_attachments]
-"Building_BF_Framing_jan.r.christel" = "2026-11-19T09:33:52.288000Z"
+"Building_BF_Framing_detached" = "2026-11-29T00:38:12.740000Z"
 
 [milestones.ffe_attachments]
-"Building_BF_Framing_jan.r.christel" = "2026-11-19T09:33:52.288000Z"
+"Building_BF_Framing_detached" = "2026-11-29T00:38:12.740000Z"
 
 [milestones.space_attachments]
-"Building_BF_Framing_jan.r.christel" = "2026-11-19T09:33:52.288000Z"
+"Building_BF_Framing_detached" = "2026-11-29T00:38:12.740000Z"
 
 [milestones.ceiling_attachments]
-"Building_BF_Framing_jan.r.christel" = "2026-11-19T09:33:52.288000Z"
+"Building_BF_Framing_detached" = "2026-11-29T00:38:12.740000Z"
 
 [milestones.floor_attachments]
-"Building_BF_Framing_jan.r.christel" = "2026-11-19T09:33:52.288000Z"
+"Building_BF_Framing_detached" = "2026-11-29T00:38:12.740000Z"
+
 [appearance.rooms]
 line = "#f0c800"
-fill = "#f60404"
+fill = "#53d5fd"
 hover = "#3649d3"
 
 [hover]
+
+[tags.ffe]
+fields = ["$type_name"]
+
+[tags.spaces]
+fields = ["$name"]
+
+[tags.ceilings]
+fields = ["$type_name"]
+
+[tags.floors]
+fields = ["$type_name"]

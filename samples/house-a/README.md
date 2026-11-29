@@ -14,9 +14,9 @@ the server writes beside what it reads.
 
 | | |
 |---|---|
-| `data/snapshots/House A/` | Two pushes of one model: an earlier one (rooms, doors, windows, FF&E, August and September) and the current one (all seven entities, pushed in one run on 2026-11-19). The project settings' two milestones, **Earlier push** and **Current push**, compare them. |
+| `data/snapshots/House A/` | One push of one model, `Building_BF_Framing_detached` (all seven entities, pushed from Revit on 2026-11-29 with each item's placement type, host and UniqueId). The project settings' one milestone, **Current push**, pins it; there is no earlier state to compare. |
 | `projects/House A.toml` | The project settings, including `tag_type_code` (the FF&E type parameter tag rules are keyed by). |
-| `projects/blueprints/`, `projects/assignments/` | A blueprint captured from **BED 01** and placed in **BED 02**. |
+| `projects/blueprints/`, `projects/assignments/` | A blueprint captured from **BED 01** and placed in **BED 02**, which holds some of its items. |
 
 It has **no room layout sheets and no tag rules yet.** Those come from Revit and are added by the script below once
 there are real ones.
