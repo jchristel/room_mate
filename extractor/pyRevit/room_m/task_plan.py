@@ -125,6 +125,18 @@ def info(text):
     return Info(text)
 
 
+def capped(messages, limit, kind):
+    """The first `limit` of `messages`, then a count of the rest. **The count says what the messages it stands for say**:
+    a run of `Info` notes ("dry run: would add ...") is followed by an `Info` count, never a plain one, because a plain
+    note is a warning and a clean dry run of more than `limit` steps was reported "completed with warnings" for the
+    count alone."""
+    out = list(messages[:limit])
+    if len(messages) > limit:
+        text = "... and {} more {}".format(len(messages) - limit, kind)
+        out.append(info(text) if all(isinstance(m, Info) for m in messages) else text)
+    return out
+
+
 def _messages(findings):
     return [f["message"] for f in findings]
 
