@@ -238,7 +238,11 @@ pub fn update_from_assignment(
         if action == ItemAction::Move {
             item.element_id = verdict.element_id.clone();
             item.unique_id = verdict.unique_id.clone();
-            item.reach_mm = Some(audited.audit.near_tolerance_mm);
+            // How far from the item's place the live element may be. For a pair made by place that is the near
+            // tolerance. For one made by count the element is already further than that, so the slack is added to the
+            // distance the server saw: the session still refuses an element that has since gone somewhere else.
+            let near = audited.audit.near_tolerance_mm;
+            item.reach_mm = Some(verdict.distance_mm.filter(|d| *d > near).map_or(near, |d| d + near));
         }
         acted += 1;
         items.push(item);

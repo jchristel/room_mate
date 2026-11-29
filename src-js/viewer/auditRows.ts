@@ -37,6 +37,8 @@ export interface Verdict {
   unsupported?: string;
   kit?: "same" | "differs" | "unknown";
   kit_diff?: { missing: KitPart[]; extra: KitPart[] };
+  /** Set when the pair is further apart than the near tolerance and was made because each side has only one of the code. */
+  paired_by?: "count";
 }
 
 export interface AssignmentAudit {
@@ -128,6 +130,7 @@ export function note(v: Verdict): string {
     if (v.kit_diff.extra.length) parts.push(`also has ${v.kit_diff.extra.map(name).join(", ")}`);
   }
   if (v.kind === "in_place" && v.kit === "unknown") parts.push("parts not compared");
+  if (v.paired_by === "count") parts.push("paired by type only: the one of its type on each side, so an inference");
   return parts.filter(Boolean).join("; ");
 }
 

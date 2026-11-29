@@ -83,6 +83,7 @@ describe("the audit panel's rows", () => {
       note(v("kit_differs", "Wardrobe", { kit_diff: { missing: [{ type_name: "Rail" }], extra: [{ family_name: "Shelf" }] } })),
     ).toBe("lacks Rail; also has Shelf");
     expect(note(v("moved", "A"))).toBe("");
+    expect(note(v("moved", "Desk", { paired_by: "count" }))).toContain("paired by type only");
     expect(note(v("in_place", "A", { kit: "unknown" }))).toBe("parts not compared");
   });
 });
