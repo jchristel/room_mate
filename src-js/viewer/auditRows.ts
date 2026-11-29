@@ -1,0 +1,176 @@
+// What the audit panel says about an assignment's room, as plain rows. The server judges (`service::blueprint_audit`);
+// this file only orders, words and groups its answer, so the page has no rule of its own about what a verdict means.
+//
+// The wording is the point: "extra" and "missing" of one type side by side look like a bug until it is said that
+// "extra" means "too far from every blueprint item of its type to be one of them", so every group says what its verdict
+// is and what the update task does about it (only `moved` and `missing` are acted on; the rest are reported).
+
+export type VerdictKind =
+  | "in_place"
+  | "kit_differs"
+  | "moved"
+  | "present_by_code"
+  | "missing"
+  | "extra"
+  | "surplus"
+  | "foreign"
+  | "substituted"
+  | "no_code"
+  | "unsupported_host";
+
+export interface KitPart {
+  depth?: number;
+  family_name?: string | null;
+  type_name?: string | null;
+}
+
+export interface Verdict {
+  kind: VerdictKind;
+  item_id?: string;
+  element_id?: string;
+  unique_id?: string;
+  code?: string;
+  type_name: string;
+  distance_mm?: number;
+  turn_deg?: number;
+  side?: "layout" | "room";
+  unsupported?: string;
+  kit?: "same" | "differs" | "unknown";
+  kit_diff?: { missing: KitPart[]; extra: KitPart[] };
+}
+
+export interface AssignmentAudit {
+  assignment_id: string;
+  blueprint_id: string;
+  blueprint_name: string | null;
+  revision: number;
+  room_name: string;
+  fit: string;
+  type_code_parameter: string;
+  state: "empty" | "untracked" | "cannot_judge";
+  place_tolerance_mm: number;
+  near_tolerance_mm: number;
+  turn_tolerance_deg: number;
+  layout_items: number;
+  elements: number;
+  placement_assumed: number;
+  kit_unknown: number;
+  counts: Partial<Record<VerdictKind, number>>;
+  verdicts: Verdict[];
+}
+
+/** What the update task does about a verdict: nothing is removed, retyped or replaced without a ledger. */
+export type Action = "adds it" | "moves it" | "reported only";
+
+interface Copy {
+  title: string;
+  says: string;
+  action: Action;
+}
+
+/** Groups in the order a person reads them: what an update would change first, then what needs a look, then what is fine. */
+export const KIND_ORDER: readonly VerdictKind[] = [
+  "moved",
+  "missing",
+  "extra",
+  "surplus",
+  "foreign",
+  "substituted",
+  "kit_differs",
+  "present_by_code",
+  "no_code",
+  "unsupported_host",
+  "in_place",
+];
+
+export const COPY: Record<VerdictKind, Copy> = {
+  moved: { title: "Moved", says: "The right item, near its place but not in it (or facing another way).", action: "moves it" },
+  missing: { title: "Missing", says: "A blueprint item that nothing in the room is.", action: "adds it" },
+  extra: {
+    title: "Extra",
+    says: "The right type, but too far from every blueprint item of that type to be one of them.",
+    action: "reported only",
+  },
+  surplus: { title: "Surplus", says: "More of this type than the blueprint has.", action: "reported only" },
+  foreign: { title: "Not the blueprint's", says: "A type the blueprint does not have at all.", action: "reported only" },
+  substituted: { title: "Substituted", says: "Something else stands where a blueprint item should.", action: "reported only" },
+  kit_differs: { title: "Parts differ", says: "Right place, but the family brings different nested parts.", action: "reported only" },
+  present_by_code: {
+    title: "Present, place unknown",
+    says: "The right type is in the room, but the blueprint does not fit the room, so its place cannot be judged.",
+    action: "reported only",
+  },
+  no_code: { title: "No type code", says: "Nothing can be matched without the project's type code.", action: "reported only" },
+  unsupported_host: {
+    title: "Not judged",
+    says: "Hosted on a wall, a face or something else the plan point cannot judge.",
+    action: "reported only",
+  },
+  in_place: { title: "In place", says: "The right item, in its place and facing.", action: "reported only" },
+};
+
+const UNSUPPORTED: Record<string, string> = {
+  placement_unknown: "the model did not say how it is placed",
+  placement: "hosted on a wall, a line or another element",
+  face_hosted: "hosted on a face",
+  work_plane_not_on_level: "a work-plane family that names no level",
+  wall_device: "a wall device",
+};
+
+/** One short line per row, for what the number columns cannot say. */
+export function note(v: Verdict): string {
+  const parts: string[] = [];
+  if (v.kind === "unsupported_host") parts.push(UNSUPPORTED[v.unsupported ?? ""] ?? v.unsupported ?? "");
+  if ((v.kind === "no_code" || v.kind === "unsupported_host") && v.side) parts.push(v.side === "layout" ? "blueprint item" : "in the room");
+  if (v.kit_diff) {
+    const name = (p: KitPart) => p.type_name ?? p.family_name ?? "part";
+    if (v.kit_diff.missing.length) parts.push(`lacks ${v.kit_diff.missing.map(name).join(", ")}`);
+    if (v.kit_diff.extra.length) parts.push(`also has ${v.kit_diff.extra.map(name).join(", ")}`);
+  }
+  if (v.kind === "in_place" && v.kit === "unknown") parts.push("parts not compared");
+  return parts.filter(Boolean).join("; ");
+}
+
+/** Whole millimetres, or a dash when the verdict is not about a pair. */
+export const mm = (v: number | undefined): string => (v === undefined ? "" : `${Math.round(v)} mm`);
+
+/** Degrees, left out under half a degree (a turn that small is arithmetic noise, and the update task ignores it too). */
+export const turn = (v: number | undefined): string => (v === undefined || Math.abs(v) < 0.5 ? "" : `${Math.round(v * 10) / 10}°`);
+
+export interface Group {
+  kind: VerdictKind;
+  title: string;
+  says: string;
+  action: Action;
+  rows: Verdict[];
+}
+
+/** The verdicts grouped by kind in reading order, each group's rows by type then element, a kind with none left out. */
+export function groups(audit: AssignmentAudit): Group[] {
+  return KIND_ORDER.flatMap((kind) => {
+    const rows = audit.verdicts
+      .filter((v) => v.kind === kind)
+      .sort((a, b) => a.type_name.localeCompare(b.type_name) || (a.element_id ?? a.item_id ?? "").localeCompare(b.element_id ?? b.item_id ?? "", undefined, { numeric: true }));
+    return rows.length ? [{ kind, ...COPY[kind], rows }] : [];
+  });
+}
+
+const STATE: Record<AssignmentAudit["state"], string> = {
+  empty: "The room holds nothing, so every blueprint item is missing.",
+  untracked:
+    "Nothing records what a RoomMate task placed, so each verdict is an inference from type code and place, not a proof.",
+  cannot_judge: "The blueprint does not fit this room, so there are no expected places: only which types are present.",
+};
+
+/** The sentence that says how far to trust the verdicts. */
+export const stateLine = (audit: AssignmentAudit): string => STATE[audit.state];
+
+/** What an update of this room would do, in one line. */
+export function updateLine(audit: AssignmentAudit): string {
+  const moves = audit.counts.moved ?? 0;
+  const adds = audit.counts.missing ?? 0;
+  if (audit.state === "cannot_judge") return "An update would be refused: the blueprint does not fit this room.";
+  if (moves + adds === 0) return "An update would be refused: the room already looks like the blueprint.";
+  const said = [adds ? `add ${adds}` : "", moves ? `move ${moves}` : ""].filter(Boolean).join(" and ");
+  return `An update would ${said}, and only report the rest.`;
+}

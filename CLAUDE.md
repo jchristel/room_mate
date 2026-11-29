@@ -490,7 +490,8 @@ get wrong:
     (exported before nesting was read) reads `None`, and an unknown kit is `kit: unknown`, never agreement.
   - **`no_code` and `unsupported_host` are flags and nothing else**: no match, no suggestion, no action. A project with no `tag_type_code` is refused,
     because flagging every item `no_code` would be a wrong answer dressed as a finding.
-  - **`placement_type` and `unique_id` come from duHast's `get_item_facts`** (an older duHast returns neither and the extractor sends neither). **Not run in Revit.**
+  - **The viewer's Blueprint tool has an **Audit** chip for a room that has an assignment (`AuditPanel`, rows and wording in `viewer/auditRows.ts`): the verdicts grouped, each group saying what an update does about it (only `moved` and `missing` are acted on). It reads on open and on Refresh, never on a timer. A row with an element id selects that element (the plan marks it, the inspector names it, the zone goes to the room's storey and pans to it); a missing item is not in the room, so its row does nothing. **Driven in headless Chromium on House A (2026-11-29; not by a person).**
+  - `placement_type` and `unique_id` come from duHast's `get_item_facts`** (an older duHast returns neither and the extractor sends neither). **Not run in Revit.**
 - **The revision diff and the impact read are dry runs, derived on every read and stored nowhere** (`service::blueprint_diff`, `service::blueprint_impact`; `GET
   /projects/{id}/blueprints/{blueprint}/diff` and `.../impact` with `revision` or `pending` (a pushed revision BEFORE it is accepted), MCP `diff_blueprint`, `impact_blueprint`).
   The diff pairs items by id and then, for what is left, by family, type and nearness in the blueprint's frame (`matched: by_position`, a guess, counted); `kit_changed` is
