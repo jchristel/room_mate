@@ -63,6 +63,8 @@ pub struct SourceItem {
     pub category: String,
     pub footprint: Vec<Pt>,
     pub facing: Option<Pt>,
+    /// The instance's origin (its insertion point), when the source states one, in the same frame as the footprint.
+    pub insertion: Option<Pt>,
     pub nested: bool,
     pub properties: Vec<Property>,
     pub type_properties: Vec<Property>,
@@ -231,6 +233,7 @@ pub fn capture_shaped(
         .map(|mut s| {
             s.footprint = s.footprint.iter().map(|&p| local(p)).collect();
             s.facing = s.facing.map(|f| rotate(f, turn));
+            s.insertion = s.insertion.map(local);
             s
         })
         .collect();
@@ -302,6 +305,12 @@ pub(super) fn place_item(s: SourceItem, origin: Pt, coarse: &[Pt], es: &[Edge]) 
     let c = centroid(&pts);
     let f = s.facing.map_or((1.0, 0.0), unit);
     let v = (-f.1, f.0);
+    // Where the family's origin is from the middle, in the item's own frame. Only with a stated facing: without one the
+    // frame is a guess, and a guessed offset would move an item by the wrong amount.
+    let origin_mm = s.facing.zip(s.insertion).map(|(_, ins)| {
+        let d = sub(translate(ins, origin), c);
+        [dot(d, f), dot(d, (-f.1, f.0))]
+    });
     let hu = pts.iter().map(|&p| dot(sub(p, c), f).abs()).fold(0.0, f64::max);
     let hv = pts.iter().map(|&p| dot(sub(p, c), v).abs()).fold(0.0, f64::max);
 
@@ -371,6 +380,7 @@ pub(super) fn place_item(s: SourceItem, origin: Pt, coarse: &[Pt], es: &[Edge]) 
             type_properties: s.type_properties,
             hosting: s.hosting,
             kit: s.kit,
+            origin_mm,
         },
         Measured { ht, hn, corners: box_corners(c, f, hu, hv), area: 4.0 * hu * hv },
     )
@@ -459,6 +469,7 @@ mod tests {
             category: "Furniture".to_string(),
             footprint,
             facing: Some(f),
+            insertion: None,
             nested: false,
             hosting: None,
             kit: None,
@@ -641,5 +652,28 @@ mod tests {
         assert!((d.along_mm - 1000.0).abs() < 1.0, "{}", d.along_mm);
         assert!((d.width_mm - 900.0).abs() < 1.0, "{}", d.width_mm);
         assert!((d.edge_len_mm - 6000.0).abs() < 1.0);
+    }
+
+    /// The family's origin is not the middle of its footprint (a bed's is at one end): capture records the offset in the
+    /// item's own frame, so it survives the item being turned, and the room being turned too.
+    #[test]
+    fn test_the_origin_offset_is_recorded_in_the_items_own_frame() {
+        let ring = rect(4000.0, 3000.0);
+        // Centre (1000, 1000), facing +y; the origin is 300 mm ahead of the middle and 100 mm to its left (-x).
+        let mut bed = item("bed", (1000.0, 1000.0), 800.0, 400.0, (0.0, 1.0));
+        bed.insertion = Some((900.0, 1300.0));
+        let got = capture(&ring, vec![bed.clone()]).unwrap().content.items[0].origin_mm.unwrap();
+        assert!((got[0] - 300.0).abs() < 1e-6 && (got[1] - 100.0).abs() < 1e-6, "{got:?}");
+        // The same item turned a quarter: the offset in ITS frame is unchanged.
+        let mut turned = item("bed", (1000.0, 1000.0), 800.0, 400.0, (1.0, 0.0));
+        turned.insertion = Some((1300.0, 1100.0));
+        let again = capture(&ring, vec![turned]).unwrap().content.items[0].origin_mm.unwrap();
+        assert!((again[0] - got[0]).abs() < 1e-6 && (again[1] - got[1]).abs() < 1e-6, "{again:?}");
+        // No stated origin, or no stated facing: not recorded, never zero.
+        bed.insertion = None;
+        assert_eq!(None, capture(&ring, vec![bed.clone()]).unwrap().content.items[0].origin_mm);
+        bed.insertion = Some((900.0, 1300.0));
+        bed.facing = None;
+        assert_eq!(None, capture(&ring, vec![bed]).unwrap().content.items[0].origin_mm);
     }
 }

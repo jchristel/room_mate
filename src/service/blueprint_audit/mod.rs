@@ -136,6 +136,8 @@ pub struct Element {
     /// The middle of its footprint, else its insertion point; project plan frame, millimetres. `None` when the
     /// model gave it neither.
     pub centre: Option<Pt>,
+    /// The instance's origin (the point Revit moves), same frame. `None` when the model gave none.
+    pub insertion: Option<Pt>,
     pub facing: Option<Pt>,
     pub hosting: Hosting,
     /// What its family brings with it; `None` when the snapshot cannot say (see `blueprint_capture::kit_of`).
@@ -214,6 +216,28 @@ pub struct Verdict {
     /// For a pair whose kits differ: the parts.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub kit_diff: Option<KitDiff>,
+    /// Set when the pair is further apart than the near tolerance and was made because it is the only one of its code
+    /// on each side. Left out for a pair made by place.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub paired_by: Option<PairedBy>,
+    /// For a matched pair: where the element's origin is in the project's plan frame, millimetres, as the server read it.
+    /// What a session checks the live element against before moving it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub seen_mm: Option<Pt>,
+    /// For a matched pair: where the element's origin is from the middle of its footprint, in its own frame (along its
+    /// facing, then to its left), millimetres. The same offset any instance of the family has, so it is what turns the
+    /// item's middle into the point to move the origin to.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub origin_mm: Option<[f64; 2]>,
+}
+
+/// How a pair beyond the near tolerance was made.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PairedBy {
+    /// One item and one element of the code, so nothing else either could be. An inference, never a proof: a person
+    /// may have deleted the original and placed another on purpose.
+    Count,
 }
 
 /// Whether a matched host carries the blueprint's parts.
@@ -395,7 +419,22 @@ fn verdict_for_element(kind: VerdictKind, e: &Element) -> Verdict {
         unsupported: None,
         kit: None,
         kit_diff: None,
+        paired_by: None,
+        seen_mm: None,
+        origin_mm: None,
     }
+}
+
+/// An element's origin from the middle of its footprint, in its own frame; `None` without all three of centre, origin and facing.
+fn origin_of(e: &Element) -> Option<[f64; 2]> {
+    let (c, i, f) = (e.centre?, e.insertion?, e.facing?);
+    let len = f.0.hypot(f.1);
+    if len < 1e-9 {
+        return None;
+    }
+    let f = (f.0 / len, f.1 / len);
+    let d = (i.0 - c.0, i.1 - c.1);
+    Some([d.0 * f.0 + d.1 * f.1, -d.0 * f.1 + d.1 * f.0])
 }
 
 fn verdict_for_item(kind: VerdictKind, l: &Layout) -> Verdict {
@@ -412,6 +451,9 @@ fn verdict_for_item(kind: VerdictKind, l: &Layout) -> Verdict {
         unsupported: None,
         kit: None,
         kit_diff: None,
+        paired_by: None,
+        seen_mm: None,
+        origin_mm: None,
     }
 }
 
@@ -517,7 +559,8 @@ pub fn audit(layout: &[Layout], elements: &[Element], judge_location: bool, poli
 }
 
 /// The by-place match: within one code, pair items and elements by smallest total distance (not greedy nearest,
-/// so two same-code items swap correctly); a pair beyond the near tolerance is not a pair.
+/// so two same-code items swap correctly); a pair beyond the near tolerance is not a pair, **unless it is the only
+/// item and the only element of its code** (`PairedBy::Count`).
 fn match_by_place(items: &[&Layout], found: &[&Element], policy: &BlueprintAuditPolicy, out: &mut Vec<Verdict>) {
     let codes_in_layout: BTreeSet<&str> = items.iter().filter_map(|l| l.code.as_deref()).collect();
     let codes: BTreeSet<&str> = codes_in_layout
@@ -538,6 +581,10 @@ fn match_by_place(items: &[&Layout], found: &[&Element], policy: &BlueprintAudit
         let distance = |l: &Layout, e: &Element| e.centre.map_or(f64::INFINITY, |c| dist(l.centre, c));
         let cost: Vec<Vec<f64>> = ls.iter().map(|l| es.iter().map(|e| distance(l, e).min(cap)).collect()).collect();
         let pairing = assign(&cost, ls.len(), es.len());
+        // One of the code on each side: no other pairing exists, so the element is the item however far it has
+        // gone (it is in the room, and so is the item). With several of a code the near tolerance stays, because
+        // there a far element may be a different one placed on purpose, and pairing it would move it.
+        let by_count = ls.len() == 1 && es.len() == 1 && es[0].centre.is_some();
         let mut taken = vec![false; es.len()];
         for (i, l) in ls.iter().enumerate() {
             let Some(j) = pairing[i] else {
@@ -545,7 +592,7 @@ fn match_by_place(items: &[&Layout], found: &[&Element], policy: &BlueprintAudit
                 continue;
             };
             let d = distance(l, es[j]);
-            if d > policy.near_tolerance_mm {
+            if d > policy.near_tolerance_mm && !by_count {
                 loose_items.push(l);
                 continue;
             }
@@ -570,6 +617,9 @@ fn match_by_place(items: &[&Layout], found: &[&Element], policy: &BlueprintAudit
             v.turn_deg = turn;
             v.kit = Some(kit);
             v.kit_diff = kit_diff;
+            v.paired_by = (by_count && d > policy.near_tolerance_mm).then_some(PairedBy::Count);
+            v.seen_mm = es[j].insertion;
+            v.origin_mm = origin_of(es[j]);
             out.push(v);
         }
         for (j, e) in es.iter().enumerate() {

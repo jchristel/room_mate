@@ -475,12 +475,13 @@ get wrong:
   nearest), judged by `[blueprint_audit]` (5 mm in place, 600 mm same item, 5 degrees). **Nothing records what Revit placed**, so every room
   is `empty`, `untracked` or `cannot_judge` and a verdict is an inference, never a proof; the ledger-only verdicts, a nested instance's
   own properties (`component_edited`) and height are not built. What is expensive to get wrong:
+  - **The only item and the only element of a code pair at any distance** (`Verdict::paired_by` = `count`), so a bed moved across the room is `moved`, not `missing` plus `extra`; with several of a code the near tolerance stays. It is an inference and the panel says so. **Pairing by element id is NOT built** and waits for the ledger: when it is, it applies to the blueprint's own source room only (an item's id is the element id in the room it was captured from).
   - **"Level-based or work-plane on a level" needs BOTH facts, measured on a real model (822 instances): the family's `FamilyPlacementType`
     (`Item::placement_type`) AND the host (`Item::host`).** The placement type alone accepts about 90 face-hosted work-plane items; `host`
     alone accepts wall-hosted and line-based ones, whose `Host` is empty; a work-plane family must name a `Levels` host. `blueprint_audit::supported` is
     the one rule, applied to a layout item and a room's element alike. The `Host` DISPLAY parameter is not used (it says "Floor" on 136
     level-based items). **Absent means cannot tell, and cannot tell is `unsupported_host`**, so a snapshot pushed before the field existed audits
-    as "nothing judged" (the House A sample does exactly that, and `sample_data` pins it).
+    as "nothing judged" (the House A sample used to, before its 2026-11-29 push, and `sample_data` now pins the judged case).
   - **A blueprint item with no recorded hosting** (`BlueprintItem::hosting`, filled at capture since 2026-11-28) is judged by its class: a wall device is
     unsupported, a free item is ASSUMED level-based and counted in `placement_assumed`.
   - **The kit check compares what a host's family brings with it, by depth, family and type, never by element id** (`KitPart`,
@@ -490,7 +491,8 @@ get wrong:
     (exported before nesting was read) reads `None`, and an unknown kit is `kit: unknown`, never agreement.
   - **`no_code` and `unsupported_host` are flags and nothing else**: no match, no suggestion, no action. A project with no `tag_type_code` is refused,
     because flagging every item `no_code` would be a wrong answer dressed as a finding.
-  - **`placement_type` and `unique_id` come from duHast's `get_item_facts`** (an older duHast returns neither and the extractor sends neither). **Not run in Revit.**
+  - **The viewer's Blueprint tool has an **Audit** chip for a room that has an assignment (`AuditPanel`, rows and wording in `viewer/auditRows.ts`): the verdicts grouped, each group saying what an update does about it (only `moved` and `missing` are acted on). It reads on open and on Refresh, never on a timer. A row with an element id selects that element (the plan marks it, the inspector names it, the zone goes to the room's storey and pans to it); a missing item is not in the room, so its row does nothing. **Driven in headless Chromium on House A (2026-11-29; not by a person).**
+  - `placement_type` and `unique_id` come from duHast's `get_item_facts`** (an older duHast returns neither and the extractor sends neither). **Not run in Revit.**
 - **The revision diff and the impact read are dry runs, derived on every read and stored nowhere** (`service::blueprint_diff`, `service::blueprint_impact`; `GET
   /projects/{id}/blueprints/{blueprint}/diff` and `.../impact` with `revision` or `pending` (a pushed revision BEFORE it is accepted), MCP `diff_blueprint`, `impact_blueprint`).
   The diff pairs items by id and then, for what is left, by family, type and nearness in the blueprint's frame (`matched: by_position`, a guess, counted); `kit_changed` is
@@ -599,6 +601,8 @@ LIVE element before touching it (still in the room, the same `UniqueId`, within 
 model, and a failed check is a note, never a guess at another element. A dry run does every check and writes nothing. **Not run in Revit.** The server
 leaves an empty list out of a task, so the page reads a task back with its lists filled in. Plan decisions 21 to 26.
 
+- **A populate or update task's phase is its room's model's, never typed** (`tasks_api::model_phase_of`, `AppState::model_phase`): a phase that disagrees with the project would make the session read and write another phase's content, and an overwrite deletes it. A request that still sends one is accepted and ignored; a model with no phase on the server is a row saying so.
+- **A task item's `x_mm`/`y_mm` is where the family's ORIGIN goes, never the middle of its footprint** (2026-11-29, found when a dry run measured a bed 427 mm from its place where the audit said 1,246). The resolver and the audit work in the MIDDLE of the footprint (what a recipe was captured from); Revit places and moves the ORIGIN, and for a bed or a desk they are a metre apart, so placing the origin on the middle put the item off by that offset (a socket, whose origin is its middle, hid it). `BlueprintItem::origin_mm` (captured: origin minus middle, in the item's own frame, along its facing then to its left) turns the middle into the origin (`task_build::origin_point`); a blueprint captured before it has none, so its items are placed by the middle and the task says `origin_unknown` (push the blueprint again). A MOVE prefers the audited element's own measured offset (`Verdict::origin_mm`) and carries where the server read its origin (`seen_x_mm`, `seen_y_mm`): the session moves it only if it is still within `SEEN_TOLERANCE_MM` of that, which replaces the old distance reach. The session moves the origin and turns about the new origin, so the footprint's middle ends on the item's middle. **Not run in Revit.**
 - **A task is a record, unlike an assignment.** It holds the resolver's placements, the sheet layouts
   and the findings as they were when it was made, so what Revit writes cannot change underneath it. The
   plugin validates and writes; it never resolves.

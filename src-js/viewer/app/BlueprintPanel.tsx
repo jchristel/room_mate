@@ -14,11 +14,15 @@ import { useEffect, useState } from "react";
 import { MAX_SCALE, MIN_SCALE, chooseBlueprint, describeTool, initialFrame, stepRotation, type BoxFrame } from "../blueprintTool.js";
 import { roomRingMm } from "./BlueprintOverlay.js";
 import { abortResolve, assignTool, currentTool, listAssignments, listBlueprints, loadOutline, resolveTool, type AssignmentLite, type BlueprintRow } from "./blueprintData.js";
-import { patchZoneBlueprint, setZoneBlueprintMode, type ZoneRow } from "./store.js";
+import { AuditPanel } from "./AuditPanel.js";
+import { UNKNOWN_LEVEL } from "../levels.js";
+import { findElement } from "./layers.js";
+import { patchZoneBlueprint, select, setZoneBlueprintMode, setZoneLevel, type ZoneRow } from "./store.js";
+import { panToElement } from "./zoneRegistry.js";
 import { useViewer } from "./useViewer.js";
 
 export function BlueprintPanel({ zone }: { zone: ZoneRow }) {
-  const { scope, payload, toolFocus } = useViewer();
+  const { scope, payload, toolFocus, selection } = useViewer();
   const tool = zone.blueprint;
   const zoneId = zone.id;
   const active = tool !== null;
@@ -27,6 +31,7 @@ export function BlueprintPanel({ zone }: { zone: ZoneRow }) {
   const [assignments, setAssignments] = useState<AssignmentLite[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [auditOpen, setAuditOpen] = useState(false);
 
   // The project's blueprints and assignments, read while the tool is on.
   useEffect(() => {
@@ -98,6 +103,22 @@ export function BlueprintPanel({ zone }: { zone: ZoneRow }) {
     setNotice(refused ?? `Assigned ${blueprints?.find((b) => b.id === now.blueprintId)?.name ?? "the blueprint"} to ${room?.name ?? "the room"}.`);
     if (!refused) listAssignments(project).then(setAssignments).catch(() => undefined);
   };
+  // Show an element of the audited room: the zone goes to the room's storey, the element is selected (the plan marks it and
+  // the inspector names it) and the plan pans to it. Moving to another storey asks the element read for that storey, so
+  // the pan waits for the element to arrive; a few tries, then it says so, never silently nothing.
+  const showElement = (id: string): string | null => {
+    const storey = room?.level_id || UNKNOWN_LEVEL;
+    if (zone.levelId !== storey) setZoneLevel(zoneId, storey);
+    select("item", id);
+    let tries = 0;
+    const pan = () => {
+      const found = findElement("ffe", id);
+      if (found) return panToElement(found.element, storey);
+      if (++tries < 12) window.setTimeout(pan, 250);
+    };
+    pan();
+    return findElement("ffe", id) || zone.levelId !== storey ? null : "That element is not on the plan: turn the FF&E layer on, or it is on a model this zone leaves out.";
+  };
   const canRotate = !!done && !tool.frame && done.candidates.length > 1;
   const ring = roomRingMm(room);
   const layByHand = (shift: number | null) => {
@@ -116,6 +137,7 @@ export function BlueprintPanel({ zone }: { zone: ZoneRow }) {
   };
 
   return (
+    <>
     <div className="routeBar blueprintBar">
       <strong>Blueprint</strong>
       <select
@@ -172,6 +194,14 @@ export function BlueprintPanel({ zone }: { zone: ZoneRow }) {
       <button className="chip on" disabled={!done || saving || done.placements.length === 0} title="Keep this blueprint, at this rotation, as the room's assignment" onClick={() => void assign()}>
         {saving ? "Saving…" : here && here.blueprint_id === tool.blueprintId ? "Re-assign" : "Assign to this room"}
       </button>
+      <button
+        className={`chip${auditOpen ? " on" : ""}`}
+        disabled={!here}
+        title={here ? "What this room holds against what its blueprint says: moved, missing, extra and the rest" : "Assign a blueprint to this room first"}
+        onClick={() => setAuditOpen(!auditOpen)}
+      >
+        Audit
+      </button>
       {here ? <span className="meta">now assigned: {here.blueprint_name ?? "a deleted blueprint"} r{here.revision}</span> : null}
       {notice ? <span className="meta">{notice}</span> : null}
       <a className="chip" href={`/blueprints/?project=${encodeURIComponent(project ?? "")}`} title="Edit blueprints, map edges by hand, or change an item in this room">
@@ -181,5 +211,7 @@ export function BlueprintPanel({ zone }: { zone: ZoneRow }) {
         Close
       </button>
     </div>
+    {auditOpen && here && project ? <AuditPanel project={project} assignmentId={here.id} onShow={showElement} selectedId={selection?.kind === "item" ? selection.id : null} onClose={() => setAuditOpen(false)} /> : null}
+    </>
   );
 }

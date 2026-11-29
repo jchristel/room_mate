@@ -346,6 +346,7 @@ mod tests {
                         (c.0 - 250.0, c.1 + 250.0),
                     ],
                     facing: Some((0.0, 1.0)),
+                    insertion: None,
                     nested: false,
                     hosting: None,
                     kit: None,

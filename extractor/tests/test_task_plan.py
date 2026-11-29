@@ -167,6 +167,22 @@ class Reporting(unittest.TestCase):
         self.assertEqual("completed_with_warnings", mixed["status"])
         self.assertEqual(3, len(mixed["messages"]))
 
+    def test_a_long_clean_dry_run_is_not_a_warning_for_its_count(self):
+        v = {"task": {"id": "t"}, "warnings": [], "aborts": []}
+        steps = [tp.info("dry run: step {}".format(i)) for i in range(8)]
+        notes = tp.capped(steps, 5, "steps") + [tp.info("dry run: 8 step(s) found, nothing was changed")]
+        self.assertEqual("... and 3 more steps", notes[5])
+        self.assertIsInstance(notes[5], tp.Info)
+        self.assertEqual("completed", tp.result_report(v, notes=notes)["status"])
+
+    def test_a_cap_over_warnings_ends_in_a_plain_count_and_stays_a_warning(self):
+        problems = ["could not add {}".format(i) for i in range(7)]
+        out = tp.capped(problems, 5, "steps not done")
+        self.assertEqual("... and 2 more steps not done", out[-1])
+        self.assertNotIsInstance(out[-1], tp.Info)
+        self.assertEqual(["a"], tp.capped(["a"], 5, "steps"))
+
 
 if __name__ == "__main__":
     unittest.main()
+

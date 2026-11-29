@@ -621,6 +621,7 @@ mod tests {
             category: "Generic Models".to_string(),
             footprint: vec![(100.0, 100.0), (300.0, 100.0), (300.0, 300.0), (100.0, 300.0)],
             facing: Some((1.0, 0.0)),
+            insertion: None,
             nested: false,
             hosting: None,
             kit: None,
