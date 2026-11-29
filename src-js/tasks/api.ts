@@ -35,7 +35,6 @@ export const moveViewports = (project: string, id: string, body: ViewportMovesBo
 
 export interface PopulateRequest {
   assignment_ids: string[];
-  phase: string;
   overwrite_layout: boolean;
   create_rls: boolean;
   overwrite_rls: boolean;
@@ -44,11 +43,10 @@ export interface PopulateRequest {
 export const makePopulate = (project: string, r: PopulateRequest) =>
   send<Made[]>("POST", `${base(project)}/tasks`, { kind: "populate_room", ...r });
 
-export const makeUpdate = (project: string, assignmentIds: string[], phase: string, mode: UpdateMode, dryRun: boolean) =>
+export const makeUpdate = (project: string, assignmentIds: string[], mode: UpdateMode, dryRun: boolean) =>
   send<Made[]>("POST", `${base(project)}/tasks`, {
     kind: "update_room",
     assignment_ids: assignmentIds,
-    phase,
     mode,
     dry_run: dryRun,
   });

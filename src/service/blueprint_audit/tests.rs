@@ -34,6 +34,7 @@ fn element(id: &str, code: Option<&str>, at: Pt) -> Element {
         type_name: format!("type-{id}"),
         family_name: None,
         centre: Some(at),
+        insertion: None,
         facing: Some((1.0, 0.0)),
         hosting: level_hosting(),
         kit: None,
@@ -100,10 +101,15 @@ fn the_tolerances_are_the_projects_not_constants() {
     let loose = BlueprintAuditPolicy { place_tolerance_mm: 50.0, ..BlueprintAuditPolicy::default() };
     assert_eq!(VerdictKind::InPlace, audit(&layout, &found, true, &loose).verdicts[0].kind);
     let tight = BlueprintAuditPolicy { near_tolerance_mm: 30.0, ..BlueprintAuditPolicy::default() };
+    let crowded = [
+        element("e", Some("BED"), (40.0, 0.0)),
+        element("other", Some("BED"), (9000.0, 0.0)),
+    ];
+    let a = audit(&layout, &crowded, true, &tight);
     assert_eq!(
-        2,
-        kinds(&audit(&layout, &found, true, &tight)).len(),
-        "beyond near: the element and the item are separate"
+        1,
+        count(&a, VerdictKind::Missing),
+        "beyond near, with two beds in the room: the element and the item are separate"
     );
 }
 
@@ -127,18 +133,52 @@ fn facing_the_wrong_way_in_the_right_place_is_moved_with_the_turn() {
 }
 
 #[test]
-fn the_same_code_far_away_is_not_the_item_it_is_extra_and_the_item_is_missing() {
+fn the_same_code_far_away_is_not_the_item_when_the_room_has_more_than_one_of_it() {
+    // Two beds in the room, one in the layout: the far one may be a different bed placed on purpose, and pairing it
+    // would move it. Only the one near the item is its pair.
+    let layout = [item("a", Some("BED"), (0.0, 0.0))];
+    let found = [
+        element("far", Some("BED"), (4000.0, 0.0)),
+        element("farther", Some("BED"), (8000.0, 0.0)),
+    ];
+    let a = audit(&layout, &found, true, &policy());
+    assert_eq!(1, count(&a, VerdictKind::Missing));
+    assert_eq!(2, count(&a, VerdictKind::Extra));
+    assert_eq!(0, count(&a, VerdictKind::Moved));
+    assert!(a.verdicts.iter().all(|v| v.paired_by.is_none()));
+}
+
+#[test]
+fn the_only_item_and_the_only_element_of_a_code_pair_at_any_distance_and_say_how() {
     let layout = [item("a", Some("BED"), (0.0, 0.0))];
     let found = [element("far", Some("BED"), (4000.0, 0.0))];
     let a = audit(&layout, &found, true, &policy());
-    assert_eq!(
-        vec![
-            (VerdictKind::Missing, Some("a"), None),
-            (VerdictKind::Extra, None, Some("far"))
-        ],
-        kinds(&a),
-        "pairing them would call a different bed the same bed"
-    );
+    assert_eq!(vec![(VerdictKind::Moved, Some("a"), Some("far"))], kinds(&a));
+    let v = &a.verdicts[0];
+    assert_eq!(Some(PairedBy::Count), v.paired_by, "an inference from the count, said so");
+    assert!((v.distance_mm.unwrap() - 4000.0).abs() < 1e-9);
+    // A pair made by place says nothing of the sort.
+    let near = audit(&layout, &[element("e", Some("BED"), (40.0, 0.0))], true, &policy());
+    assert_eq!(None, near.verdicts[0].paired_by);
+    // And one with no place to measure from is not paired.
+    let mut nowhere = element("e", Some("BED"), (0.0, 0.0));
+    nowhere.centre = None;
+    let a = audit(&layout, &[nowhere], true, &policy());
+    assert_eq!(0, count(&a, VerdictKind::Moved));
+}
+
+#[test]
+fn a_missing_chair_and_a_moved_desk_are_told_apart_by_count() {
+    // The BED 01 test: the desk moved far (one desk each side), the chair is gone (one in the layout, none in the room).
+    let layout = [
+        item("chair", Some("CHAIR"), (0.0, 0.0)),
+        item("desk", Some("DESK"), (1000.0, 0.0)),
+    ];
+    let found = [element("desk2", Some("DESK"), (5000.0, 2000.0))];
+    let a = audit(&layout, &found, true, &policy());
+    assert_eq!(1, count(&a, VerdictKind::Moved));
+    assert_eq!(1, count(&a, VerdictKind::Missing));
+    assert_eq!(0, count(&a, VerdictKind::Extra));
 }
 
 #[test]
@@ -520,4 +560,25 @@ fn a_cycle_in_a_malformed_kit_does_not_spin() {
     use crate::service::blueprint_capture::kit_of;
     let item = host_item(&[("1", "2", "A", "a"), ("2", "1", "B", "b")], Some("OneLevelBased"));
     assert_eq!(2, kit_of(&item).unwrap().len(), "read, bounded, not hung");
+}
+
+#[test]
+fn a_pair_carries_where_the_origin_was_read_and_its_offset_from_the_middle() {
+    // The element's origin is 300 mm ahead of its middle and 100 mm to its left; it faces +y.
+    let layout = [item("a", Some("BED"), (0.0, 0.0))];
+    let mut bed = element("e", Some("BED"), (40.0, 0.0));
+    bed.facing = Some((0.0, 1.0));
+    bed.insertion = Some((40.0 - 100.0, 300.0));
+    let a = audit(&layout, &[bed], true, &policy());
+    let v = &a.verdicts[0];
+    assert_eq!(Some((-60.0, 300.0)), v.seen_mm);
+    let o = v.origin_mm.unwrap();
+    assert!((o[0] - 300.0).abs() < 1e-9 && (o[1] - 100.0).abs() < 1e-9, "{o:?}");
+    // Without an origin or a facing there is no offset to hand on.
+    let mut plain = element("e", Some("BED"), (40.0, 0.0));
+    plain.facing = None;
+    plain.insertion = Some((0.0, 0.0));
+    let a = audit(&layout, &[plain], true, &policy());
+    assert_eq!(None, a.verdicts[0].origin_mm);
+    assert_eq!(Some((0.0, 0.0)), a.verdicts[0].seen_mm, "where it was read is still known");
 }

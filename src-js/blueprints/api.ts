@@ -127,11 +127,10 @@ export const impact = (project: string, id: string, target: { revision?: number;
 };
 
 /** Queue an `update_room` task per assignment (the Tasks page's own request). */
-export const queueUpdates = (project: string, assignmentIds: string[], phase: string, mode: UpdateMode, dryRun: boolean) =>
+export const queueUpdates = (project: string, assignmentIds: string[], mode: UpdateMode, dryRun: boolean) =>
   send<{ subject: string; room_name: string; refused?: string }[]>("POST", `${base(project)}/tasks`, {
     kind: "update_room",
     assignment_ids: assignmentIds,
-    phase,
     mode,
     dry_run: dryRun,
   });

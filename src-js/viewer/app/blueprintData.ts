@@ -6,6 +6,7 @@
 // CURRENT state rather than the one the request was made from.
 
 import { resolveUrl, type BlueprintToolState, type PlanXY, type ResolveBody } from "../blueprintTool.js";
+import type { AssignmentAudit } from "../auditRows.js";
 import { fetchJson } from "./api.js";
 import { getState, patchZoneBlueprint } from "./store.js";
 
@@ -18,6 +19,7 @@ export interface BlueprintRow {
 }
 
 export interface AssignmentLite {
+  id: string;
   blueprint_id: string;
   blueprint_name: string | null;
   revision: number;
@@ -28,6 +30,10 @@ const base = (project: string) => `/projects/${encodeURIComponent(project)}`;
 
 export const listBlueprints = (project: string, signal?: AbortSignal) => fetchJson<BlueprintRow[]>(`${base(project)}/blueprints`, signal);
 export const listAssignments = (project: string, signal?: AbortSignal) => fetchJson<AssignmentLite[]>(`${base(project)}/assignments`, signal);
+
+/** What the assigned room holds against what its blueprint says (a read: nothing is changed or stored). */
+export const getAudit = (project: string, assignmentId: string, signal?: AbortSignal) =>
+  fetchJson<AssignmentAudit>(`${base(project)}/assignments/${encodeURIComponent(assignmentId)}/audit`, signal);
 
 /** The blueprint's coarse outline for a revision (the current one when `revision` is null), in mm:
  *  what a box laid over a room is made of. */

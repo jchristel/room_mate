@@ -687,6 +687,30 @@
   .routeBar .savedRoutes { flex-basis: 100%; }
   .routeBar .savedRoute { display: inline-flex; align-items: center; gap: 0.15rem; }
   .routeBar button.chip.on { border-color: var(--accent); color: var(--accent); }
+  /* The room-state audit under the blueprint bar: a scrolling read, groups by verdict, each a table. */
+  .auditPanel { padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--rule); background: var(--paper);
+                font-size: 0.7rem; max-height: 32vh; overflow-y: auto; }
+  .auditPanel .auditHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.7rem; }
+  .auditPanel button.chip { font-family: var(--mono); font-size: 0.68rem; cursor: pointer;
+                            background: var(--paper); color: var(--ink); border: 1px solid var(--rule); padding: 0.05rem 0.35rem; }
+  .auditPanel button.chip:hover { background: var(--fill); }
+  .auditPanel .routeResult { color: var(--accent); font-weight: 600; }
+  .auditPanel .routeNotice { color: var(--ink); background: var(--fill); padding: 0.1rem 0.4rem; margin: 0.2rem 0; }
+  .auditPanel .auditSummary { display: flex; flex-wrap: wrap; gap: 0.2rem 0.9rem; margin: 0.15rem 0; }
+  .auditPanel .auditUpdate { color: var(--accent); font-weight: 600; }
+  .auditPanel .auditGroup { margin: 0.25rem 0; border-top: 1px solid var(--rule); padding-top: 0.15rem; }
+  .auditPanel .auditGroup summary { cursor: pointer; }
+  .auditPanel .auditCount { color: var(--accent); margin-right: 0.5rem; }
+  .auditPanel .auditSays { opacity: 0.7; }
+  .auditPanel table.auditRows { border-collapse: collapse; margin: 0.2rem 0 0.2rem 1rem; }
+  .auditPanel table.auditRows th { text-align: left; font-weight: 400; color: var(--accent); padding: 0 0.8rem 0 0; }
+  .auditPanel table.auditRows td { padding: 0 0.8rem 0 0; white-space: nowrap; }
+  .auditPanel table.auditRows tr.clickable { cursor: pointer; }
+  .auditPanel table.auditRows tr.clickable:hover { background: var(--fill); }
+  .auditPanel table.auditRows tr.selected { outline: 1px solid var(--accent); background: var(--fill); }
+  .auditPanel button.link { font-family: var(--mono); font-size: 0.7rem; border: none; background: none;
+                            color: var(--accent); padding: 0; cursor: pointer; text-decoration: underline; }
+
   .routeBar .swatch { display: inline-block; width: 0.7rem; height: 0.7rem; margin-right: 0.3rem;
                       vertical-align: middle; border: 1px solid var(--rule); }
   .routeBar input.colourInput { width: 1.4rem; height: 1.1rem; padding: 0; border: 1px solid var(--rule);
@@ -745,7 +769,7 @@
   /* The set composer: the views waiting on the left, the sheets side by side on the right, scrolling sideways. */
   .rlsFindings { margin: 0; padding: 0.2rem 0.5rem 0.2rem 1.5rem; border-bottom: 1px solid var(--rule); background: var(--paper); font-size: 0.85em; }
   .rlsFindings .refused { color: var(--danger); }
-  .rlsComposer { display: flex; gap: 0.5rem; padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--rule); background: var(--paper); max-height: 42vh; }
+  .rlsComposer { display: flex; gap: 0.5rem; padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--rule); background: var(--paper); max-height: 32vh; }
   .rlsPorts { display: flex; flex-direction: column; gap: 0.2rem; width: 15rem; flex: none; overflow-y: auto; font-size: 0.85em; }
   .rlsPort { display: flex; justify-content: space-between; align-items: center; gap: 0.3rem; padding: 0.1rem 0.3rem;
              border: 1px solid var(--rule); border-left-width: 4px; cursor: grab; }

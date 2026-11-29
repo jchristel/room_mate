@@ -37,8 +37,7 @@ export function Impact({ project, blueprint, target, onAccept, onDone, onClose }
   const [assignments, setAssignments] = useState<AssignmentRow[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
-  const [phase, setPhase] = useState("");
-  const [mode, setMode] = useState<UpdateMode>("locations");
+  const [mode, setMode] = useState<UpdateMode>("items");
   const [dryRun, setDryRun] = useState(true);
   const [busy, setBusy] = useState(false);
   const [lines, setLines] = useState<string[]>([]);
@@ -74,7 +73,7 @@ export function Impact({ project, blueprint, target, onAccept, onDone, onClose }
     });
 
   const rooms: RoomImpact[] = impact?.rooms ?? [];
-  const ready = picked.size > 0 && phase.trim() !== "" && !busy;
+  const ready = picked.size > 0 && !busy;
   const pending = target.pending !== undefined;
 
   const approve = async () => {
@@ -98,7 +97,7 @@ export function Impact({ project, blueprint, target, onAccept, onDone, onClose }
       else queued.push(r.assignment_id);
     }
     if (queued.length > 0) {
-      const made = await api.queueUpdates(project, queued, phase.trim(), mode, dryRun);
+      const made = await api.queueUpdates(project, queued, mode, dryRun);
       if (!made.ok) out.push(`The update tasks were not queued: ${made.error}`);
       else
         for (const m of made.value) out.push(m.refused ? `${m.room_name}: ${m.refused}` : `${m.room_name}: ${dryRun ? "dry-run " : ""}update task queued.`);
@@ -191,10 +190,6 @@ export function Impact({ project, blueprint, target, onAccept, onDone, onClose }
           {rooms.length === 0 ? <p className="hint">This blueprint is not assigned to any room.</p> : null}
 
           <h3>Approve</h3>
-          <label className="stack">
-            Phase to work in (the name Revit knows it by)
-            <input type="text" value={phase} onChange={(e) => setPhase(e.target.value)} placeholder="New Construction" />
-          </label>
           <label className="stack">
             What to update
             <select value={mode} onChange={(e) => setMode(e.target.value as UpdateMode)}>

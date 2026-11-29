@@ -139,9 +139,15 @@ pub struct TaskItem {
     /// The instance's `Host` property as exported (for example `Level : LEVEL 1`), when it has one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub host: Option<String>,
-    /// Centre in the target model's frame, millimetres.
+    /// **Where the instance's ORIGIN goes** (the point Revit places and moves), in the target model's frame, millimetres.
+    /// The resolver places the middle of the item's footprint and `origin_mm` is the family's offset from that middle to its
+    /// origin, so this is the middle plus the offset turned to the item's facing; without an offset it is the middle.
     pub x_mm: f64,
     pub y_mm: f64,
+    /// The offset from the footprint's middle to the family's origin, in the item's own frame (along its facing, then to its
+    /// left), millimetres, that `x_mm` and `y_mm` already include. Absent: not recorded, and they are the middle.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin_mm: Option<[f64; 2]>,
     /// Unit vector of the item's facing, in the same frame.
     pub facing_x: f64,
     pub facing_y: f64,
@@ -159,8 +165,15 @@ pub struct TaskItem {
     pub element_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unique_id: Option<String>,
-    /// For `move`: how far from its place the element may stand now and still be the one meant (the audit's
-    /// `near_tolerance_mm`). Further than that and the snapshot no longer describes the room, so nothing is moved.
+    /// For `move`: where the element's origin was when the server read it, in the target model's frame. The session
+    /// checks the live element is still within a few millimetres of it: if it has moved since, the room no longer is
+    /// what the audit judged and nothing is moved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seen_x_mm: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seen_y_mm: Option<f64>,
+    /// For `move` with no `seen` point (a task made before it): how far from its place the element may stand now (the
+    /// audit's `near_tolerance_mm`; absent for a pair made by count). Superseded by `seen` when both are there.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reach_mm: Option<f64>,
 }

@@ -218,6 +218,7 @@ fn room_elements(
             type_name: it.item.type_name.clone(),
             family_name: it.item.family_name.clone(),
             centre: element_centre(&it.item),
+            insertion: it.item.insertion_point.as_ref().map(|p| (p.x * FT_TO_MM, p.y * FT_TO_MM)),
             facing: it.item.facing.as_ref().map(|f| (f.x, f.y)),
             hosting: super::super::blueprint_capture::hosting_of(&it.item),
             kit: kit_of(&it.item),

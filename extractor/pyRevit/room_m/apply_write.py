@@ -113,10 +113,7 @@ class TaskWriter(object):
     @staticmethod
     def _capped(notes, kind, messages):
         """Add `messages` to `notes`, at most `MAX_NOTES_PER_KIND`, then a count of the rest."""
-        for m in messages[:MAX_NOTES_PER_KIND]:
-            notes.append(m)
-        if len(messages) > MAX_NOTES_PER_KIND:
-            notes.append("... and {} more {}".format(len(messages) - MAX_NOTES_PER_KIND, kind))
+        notes.extend(task_plan.capped(messages, MAX_NOTES_PER_KIND, kind))
 
     # -- items ------------------------------------------------------------------------------
 
@@ -167,11 +164,18 @@ class TaskWriter(object):
         live = self.facts.live_items(room, task["phase"])
         steps, found = apply_update.plan(task, live)
         notes.extend(found)
+        for n in found:
+            task_log.info("update: {}".format(n))
         if not steps:
             notes.append(task_plan.info("nothing to do"))
             return
         if task.get("dry_run"):
-            self._capped(notes, "steps", [task_plan.info("dry run: " + apply_update.describe(s)) for s in steps])
+            # Every step, never a count of them: the update is the first thing a person checks line by line against the
+            # room, and "and 26 more" hides exactly the lines they came to read. The log has each one too.
+            for s in steps:
+                line = "dry run: " + apply_update.describe(s)
+                task_log.info("update: " + line)
+                notes.append(task_plan.info(line))
             notes.append(task_plan.info("dry run: {} step(s) found, nothing was changed".format(len(steps))))
             return
         problems = []
@@ -179,17 +183,20 @@ class TaskWriter(object):
 
         def work():
             for step in steps:
+                task_log.step("update: " + apply_update.describe(step))
                 try:
                     if step["op"] == apply_update.ADD:
                         self._place_item(step["item"], level, phase)
                     else:
                         self._move(step, live[step["element_id"]]["instance"])
                     done.append(step)
+                    task_log.info("update: done: " + apply_update.describe(step).replace("would ", "", 1))
                 except Exception as e:
                     problems.append("{}: {}".format(apply_update.describe(step).replace("would ", "could not ", 1), e))
+                    task_log.exception("update: step failed: " + apply_update.describe(step))
 
         self._in_transaction("RoomMate: update items", work)
-        self._capped(notes, "steps not done", problems)
+        notes.extend(problems)
         summary = "{} of {} step(s) done".format(len(done), len(steps))
         notes.append(task_plan.info(summary) if len(done) == len(steps) else summary)
         self._in_transaction("RoomMate: regenerate", self.doc.Regenerate)

@@ -21,6 +21,7 @@ fn src(id: &str, type_name: &str, c: Pt) -> SourceItem {
             (c.0 + d / 2.0, c.1 - w / 2.0),
         ],
         facing: Some((0.0, 1.0)),
+        insertion: None,
         nested: false,
         hosting: None,
         kit: None,

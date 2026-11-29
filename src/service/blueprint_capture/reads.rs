@@ -137,6 +137,7 @@ pub fn capture_room(
                 category: it.item.category.clone(),
                 footprint: it.item.loops.first().map(loop_mm).unwrap_or_default(),
                 facing: it.item.facing.as_ref().map(|f| (f.x, f.y)),
+                insertion: it.item.insertion_point.as_ref().map(|p| (p.x * FT_TO_MM, p.y * FT_TO_MM)),
                 nested: it.item.super_component_id.is_some(),
                 hosting: Some(hosting_of(&it.item)),
                 kit: kit_of(&it.item),

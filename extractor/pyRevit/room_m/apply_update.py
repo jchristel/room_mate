@@ -9,8 +9,14 @@ when the task was made. But the server's snapshot of the room may be older than 
 only made after the live element is found and is still the element meant:
 
 - it is in the room now (by element id) and, when the task names a `UniqueId`, carries that one;
-- it stands within `reach_mm` of the place it is to move to. Further, and the snapshot no longer describes the
-  room, so nothing is moved and the note says so.
+- it is still where the server read it: within `SEEN_TOLERANCE_MM` of the task's `seen_x_mm`, `seen_y_mm` (the
+  element's origin, the point Revit moves). If it has moved since, the room is no longer what the audit judged, so
+  nothing is moved and the note says to push the FF&E again. A task made before the `seen` point carries `reach_mm`
+  instead (how far from its place the element may stand), and one made for a pair matched by count carries neither.
+
+**x_mm and y_mm are where the family's ORIGIN goes**, not where the middle of its footprint does: the server turns the
+middle the resolver placed into the origin with the family's offset (`TaskItem.origin_mm`). The move is the offset
+between two origins and the turn is about the new origin, so the footprint's middle ends on the item's middle.
 
 A check that fails is a note, never a guess at another element, and the other items still go ahead. Nothing here
 removes, retypes or replaces an element: without a ledger of what Revit placed they are not known to be the
@@ -28,6 +34,10 @@ MOVE = "move"
 # Within these an element already stands where the item goes, and a move is not made.
 IN_PLACE_MM = 1.0
 IN_PLACE_RAD = math.radians(0.5)
+
+# How far the live element's origin may be from where the server read it. Revit's units and the snapshot's rounding
+# differ by a fraction of a millimetre; a person's nudge is more.
+SEEN_TOLERANCE_MM = 50.0
 
 
 def _turn(live_angle, item):
@@ -58,8 +68,16 @@ def _plan_move(item, live):
     dx = item["x_mm"] - now["x_mm"]
     dy = item["y_mm"] - now["y_mm"]
     distance = math.hypot(dx, dy)
+    seen_x, seen_y = item.get("seen_x_mm"), item.get("seen_y_mm")
     reach = item.get("reach_mm")
-    if reach is not None and distance > reach:
+    if seen_x is not None and seen_y is not None:
+        drift = math.hypot(now["x_mm"] - seen_x, now["y_mm"] - seen_y)
+        if drift > SEEN_TOLERANCE_MM:
+            return None, (
+                "{}: element {} is {:.0f} mm from where the server read it, so the room has changed since the last push "
+                "and it was not moved: push the FF&E again".format(where, element_id, drift)
+            )
+    elif reach is not None and distance > reach:
         return None, "{}: element {} is {:.0f} mm from its place, past the {:.0f} mm the task allows, so it was not moved".format(
             where, element_id, distance, reach
         )
