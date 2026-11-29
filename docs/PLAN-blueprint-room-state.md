@@ -142,6 +142,13 @@ the right place".
 4. **Pair within a code by location**, in the project plan frame (the resolver's frame, so rotation and the edge shift are
    already applied), by smallest total distance (Hungarian; groups are small), not greedy nearest, so two same-code items swap
    correctly. Distance is centre to centre; facing is judged separately.
+   **Built (2026-11-29): the only item and the only element of a code pair at any distance** (`PairedBy::Count`, said in the verdict):
+   with one on each side nothing else either could be, so a bed moved 4 m is `moved`, not `missing` plus `extra`. With several of a
+   code the near tolerance stays, because a far element there may be a different one placed on purpose. The task's `reach_mm` for such
+   a move is the distance the server saw plus the near tolerance, so the session still refuses an element that has gone somewhere else.
+   **Not built, and waits for the ledger (step 4): pairing by element id.** A blueprint item's id is the Revit element id in the room it
+   was captured from, so in that room (the blueprint's `source` room, same model, never any other) an element with the item's id is the
+   item at any distance and with any number of its code. It is applied to that source room only: in another room the ids mean nothing.
 5. **Tolerances are project settings** (`[blueprint_audit]` in `roommate-shared`, ts-rs, a control on the settings page, a
    default in `defaults.ts`; changeable by the user):
 
@@ -407,6 +414,8 @@ resolver cannot map the edges, the audit says so rather than inventing a mapping
    dry run only. **The plan holds only `add`, `move` and `report`**: `retype`, `replace`, `set_properties` and removal need the ledger (step 4), so they are not planned yet.
 4. **Ledger and `UniqueId`**: the extractor exports `unique_id`; the task report returns the placed ids; the ledger store and
    adoption; the audit switches ledgered rooms to key matching. **Needs a run in Revit.**
+   **Also here: pairing by element id in the blueprint's own source room only** (section 5.1), with a move checked against the live
+   element by `UniqueId` and the point the server saw.
 5. **Built, not run in Revit: `update_room` in the plug-in** (`room_m/apply_update.py`, `apply_write._update`): `Items` (add and move) and `Locations` (move) from the plan the server
    puts in the task, each move checked against the live element. **Removal only for ledgered elements and `replace` for a different family are not built**: they need step 4.
    No family reload.
