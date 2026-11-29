@@ -34,6 +34,7 @@ fn element(id: &str, code: Option<&str>, at: Pt) -> Element {
         type_name: format!("type-{id}"),
         family_name: None,
         centre: Some(at),
+        insertion: None,
         facing: Some((1.0, 0.0)),
         hosting: level_hosting(),
         kit: None,
@@ -559,4 +560,25 @@ fn a_cycle_in_a_malformed_kit_does_not_spin() {
     use crate::service::blueprint_capture::kit_of;
     let item = host_item(&[("1", "2", "A", "a"), ("2", "1", "B", "b")], Some("OneLevelBased"));
     assert_eq!(2, kit_of(&item).unwrap().len(), "read, bounded, not hung");
+}
+
+#[test]
+fn a_pair_carries_where_the_origin_was_read_and_its_offset_from_the_middle() {
+    // The element's origin is 300 mm ahead of its middle and 100 mm to its left; it faces +y.
+    let layout = [item("a", Some("BED"), (0.0, 0.0))];
+    let mut bed = element("e", Some("BED"), (40.0, 0.0));
+    bed.facing = Some((0.0, 1.0));
+    bed.insertion = Some((40.0 - 100.0, 300.0));
+    let a = audit(&layout, &[bed], true, &policy());
+    let v = &a.verdicts[0];
+    assert_eq!(Some((-60.0, 300.0)), v.seen_mm);
+    let o = v.origin_mm.unwrap();
+    assert!((o[0] - 300.0).abs() < 1e-9 && (o[1] - 100.0).abs() < 1e-9, "{o:?}");
+    // Without an origin or a facing there is no offset to hand on.
+    let mut plain = element("e", Some("BED"), (40.0, 0.0));
+    plain.facing = None;
+    plain.insertion = Some((0.0, 0.0));
+    let a = audit(&layout, &[plain], true, &policy());
+    assert_eq!(None, a.verdicts[0].origin_mm);
+    assert_eq!(Some((0.0, 0.0)), a.verdicts[0].seen_mm, "where it was read is still known");
 }

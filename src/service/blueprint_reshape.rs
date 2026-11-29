@@ -109,6 +109,7 @@ pub fn reshape(content: &RevisionContent, target: Target) -> Result<RevisionCont
             category: item.category.clone(),
             footprint,
             facing: Some(facing),
+            insertion: None,
             nested: false,
             hosting: item.hosting.clone(),
             kit: item.kit.clone(),
@@ -120,6 +121,8 @@ pub fn reshape(content: &RevisionContent, target: Target) -> Result<RevisionCont
         again.excluded = item.excluded;
         again.class = item.class;
         again.size_mm = item.size_mm;
+        // The origin offset is the family's, in the item's own frame, and reshaping moves the item rigidly.
+        again.origin_mm = item.origin_mm;
         if survivor[p.edge] == Some(again.placement.edge) {
             again.placement.along_mode = p.along_mode;
             again.placement.off_mode = p.off_mode;
@@ -186,6 +189,7 @@ mod tests {
             category: "Furniture".to_string(),
             footprint: crate::service::blueprint_geometry::box_corners(c, (1.0, 0.0), 1000.0, 500.0).to_vec(),
             facing: Some((1.0, 0.0)),
+            insertion: None,
             nested: false,
             hosting: None,
             kit: None,

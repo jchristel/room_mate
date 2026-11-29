@@ -249,10 +249,20 @@ fn test_an_update_task_holds_only_what_the_audit_found_to_do() {
     let (moves, adds): (Vec<_>, Vec<_>) = task.items.iter().partition(|i| i.action == Some(ItemAction::Move));
     assert!(!moves.is_empty() && !adds.is_empty(), "{} moves, {} adds", moves.len(), adds.len());
     assert!(
-        moves
-            .iter()
-            .all(|i| i.element_id.is_some() && i.unique_id.is_some() && i.reach_mm.is_some()),
-        "a move names the element, its UniqueId and how far it may be from its place"
+        moves.iter().all(|i| i.element_id.is_some() && i.unique_id.is_some()),
+        "a move names the element and its UniqueId, which the session checks before touching it"
+    );
+    assert!(
+        moves.iter().all(|i| i.seen_x_mm.is_some() && i.seen_y_mm.is_some() && i.reach_mm.is_none()),
+        "a move carries where the server read the element, which the session checks; the sample's snapshot states every origin"
+    );
+    assert!(
+        task.items.iter().all(|i| i.origin_mm.is_some()),
+        "the sample's blueprint records where each family's origin is, so nothing is placed by the middle of its footprint"
+    );
+    assert!(
+        !task.findings.iter().any(|f| f["kind"] == "origin_unknown"),
+        "so the task has nothing to say about it"
     );
     assert!(
         adds.iter().all(|i| i.action == Some(ItemAction::Add) && i.element_id.is_none()),

@@ -36,6 +36,41 @@ def warnings(notes):
     return [n for n in notes if not isinstance(n, task_plan.Info)]
 
 
+class Seen(unittest.TestCase):
+    """A move is checked against where the server READ the element, not against how far it has to go."""
+
+    def test_a_long_move_is_made_when_the_element_is_where_the_server_read_it(self):
+        # 1700 mm to go, past any reach, and the element has not moved since the read
+        wanted = item("move", x=1000.0, y=2000.0, seen_x_mm=2700.0, seen_y_mm=2000.0)
+        (s,), notes = au.plan(task(wanted), live(x=2700.0, y=2000.0))
+        self.assertEqual([], notes)
+        self.assertAlmostEqual(1700.0, s["distance_mm"])
+
+    def test_an_element_that_moved_since_the_read_is_not_moved(self):
+        wanted = item("move", seen_x_mm=2700.0, seen_y_mm=2000.0)
+        steps, notes = au.plan(task(wanted), live(x=2900.0, y=2000.0))
+        self.assertEqual([], steps)
+        (note,) = warnings(notes)
+        self.assertIn("push the FF&E again", note)
+        self.assertIn("200 mm", note)
+
+    def test_a_small_drift_is_rounding_not_a_change(self):
+        wanted = item("move", seen_x_mm=2700.0, seen_y_mm=2000.0)
+        steps, _ = au.plan(task(wanted), live(x=2710.0, y=2000.0))
+        self.assertEqual(1, len(steps))
+
+    def test_the_seen_point_supersedes_the_reach(self):
+        wanted = item("move", reach_mm=10.0, seen_x_mm=2700.0, seen_y_mm=2000.0)
+        steps, _ = au.plan(task(wanted), live(x=2700.0, y=2000.0))
+        self.assertEqual(1, len(steps), "10 mm of reach would refuse a 1700 mm move; the seen point decides")
+
+    def test_a_task_with_neither_has_no_distance_limit(self):
+        wanted = item("move")
+        wanted.pop("reach_mm")
+        steps, _ = au.plan(task(wanted), live(x=9000.0))
+        self.assertEqual(1, len(steps))
+
+
 class Moves(unittest.TestCase):
     def test_a_move_is_the_offset_to_the_items_place(self):
         steps, notes = au.plan(task(item("move")), live())

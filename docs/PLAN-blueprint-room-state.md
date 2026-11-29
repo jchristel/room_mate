@@ -144,8 +144,11 @@ the right place".
    correctly. Distance is centre to centre; facing is judged separately.
    **Built (2026-11-29): the only item and the only element of a code pair at any distance** (`PairedBy::Count`, said in the verdict):
    with one on each side nothing else either could be, so a bed moved 4 m is `moved`, not `missing` plus `extra`. With several of a
-   code the near tolerance stays, because a far element there may be a different one placed on purpose. The task's `reach_mm` for such
-   a move is the distance the server saw plus the near tolerance, so the session still refuses an element that has gone somewhere else.
+   code the near tolerance stays, because a far element there may be a different one placed on purpose. Such a move carries **no reach limit** (`reach_mm`
+   absent): the count named the element and distance only decides among several, and the session still checks it is the element
+   the server read (`UniqueId`) and is still in the room.
+   **A pair's distance is middle to middle, and the move is origin to origin**: the verdict carries the element's origin (`seen_mm`) and its
+   offset from the middle (`origin_mm`), and the task moves the origin by the vector between the two origins, so the middle lands on the item's.
    **Not built, and waits for the ledger (step 4): pairing by element id.** A blueprint item's id is the Revit element id in the room it
    was captured from, so in that room (the blueprint's `source` room, same model, never any other) an element with the item's id is the
    item at any distance and with any number of its code. It is applied to that source room only: in another room the ids mean nothing.

@@ -208,6 +208,13 @@ pub struct BlueprintItem {
     /// is a family with no nested parts.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub kit: Option<Vec<KitPart>>,
+    /// Where the family's origin (the point Revit places and moves) is from the middle of the item's footprint, in the item's
+    /// own frame: along its facing, then to its left, millimetres. **A recipe puts the MIDDLE; Revit places the ORIGIN**, and
+    /// for a bed or a desk they are a metre apart, so a placement that put the origin on the middle landed the item off by
+    /// that offset. `None` is "not recorded" (a blueprint captured before this, or an item with no facing), never "zero":
+    /// a task places such an item by its middle and says so.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin_mm: Option<[f64; 2]>,
 }
 
 impl BlueprintItem {
