@@ -205,12 +205,14 @@ pub(super) fn set_views(
         ));
         return Ok(None);
     };
-    let template = match &sheet.room {
-        Some(r) => model_room_ring_in(state, project, rooms_read, r)?,
-        None => None,
-    };
+    // the sheet's room as every transfer reads it: the outline stored with the sheet first, else the room it links to
+    // (a sheet sent by the Sheets button links to none)
+    let template = template_ring(state, project, Some(rooms_read), sheet)?.ok();
     let all: Vec<Pt> = rings.iter().flatten().copied().collect();
     let turn = set_turn(template.as_deref().unwrap_or(&[]), rings);
+    if let Some(why) = set_turn_doubt(template.as_deref().unwrap_or(&[]), rings) {
+        findings.push(finding("plan_turn_uncertain", format!("{why}: check it")));
+    }
     let crop = template.as_deref().and_then(|t| plan_crop_turned(body, t, &all, turn)).or_else(|| {
         findings.push(finding(
             "plan_framing_unknown",

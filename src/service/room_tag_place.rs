@@ -20,7 +20,7 @@
 //! fraction along is unitless, so it holds for a room of any size. Pure: no state, no Revit.
 
 use super::blueprint_geometry::{coarse_outline, dist, dot, edges, oriented_rectangle, sub, Edge, Pt};
-use super::rls_turn::wall_pairing;
+use super::rls_turn::{is_square, wall_pairing};
 use crate::tag_rules::{Boundary, BoundaryOf};
 
 /// The nearest edge of `edges` to `p`, by the distance to the segment.
@@ -81,7 +81,7 @@ pub fn head_in(b: &Boundary, template: Option<&[Pt]>, target: &[Pt], scale: f64)
             if b.edge >= tc.len() {
                 return Err("the room tag's edge is not one of the template room's".to_string());
             }
-            let shift = wall_pairing(&tc, &gc).map_or(0, |p| p.0);
+            let shift = wall_pairing(&tc, &gc, is_square(target)).map_or(0, |p| p.0);
             (edges(&gc), (b.edge + shift) % gc.len())
         }
         BoundaryOf::Rectangle => (edges(&oriented_rectangle(target).ok_or("this room has no area")?), b.edge),

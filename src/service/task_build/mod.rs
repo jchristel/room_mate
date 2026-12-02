@@ -18,11 +18,14 @@ use super::blueprint_geometry::Pt;
 use super::blueprint_resolve::{resolve_in_room_with, EdgeMap};
 use super::elevation_facing::{model_room_ring_in, template_ring};
 use super::placement;
-use super::rls_plan::{check_size, has_elevations, plan_crop, size_token, transfer, MarkerPlan, RlsPlan, RlsRequest};
+use super::rls_plan::{
+    check_size, has_elevations, plan_crop, size_token, transfer, MarkerPlan, PlanCrop, RlsPlan, RlsRequest,
+};
 use super::rls_reads::RlsReads;
 use super::rls_tag_place::room_tag_head;
 use super::rls_tags::{plan_tags, type_code_of, RoomItem};
 use super::rls_three_d::{has_three_d, three_ds};
+use super::rls_turn::view_turn_doubt;
 use super::room_locator::RoomRef;
 use super::rooms::{assemble_rooms, RoomScope, RoomsResult};
 use super::sheet_suggest::{distance, room_summary_in, Signature};

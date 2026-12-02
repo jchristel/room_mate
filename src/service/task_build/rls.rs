@@ -230,6 +230,18 @@ fn flag_base_offset(
     Ok(ignored)
 }
 
+/// The new plan view's crop and turn, with a finding when the turn is worth a person's look.
+fn frame_plan(record: &sheets::SheetRecord, rings: &Rings, findings: &mut Vec<Value>) -> Option<PlanCrop> {
+    let (Ok(template), Some(target)) = rings else {
+        return None;
+    };
+    let crop = plan_crop(&record.sheet, template, target)?;
+    if let Some(why) = view_turn_doubt(template, target) {
+        findings.push(finding("plan_turn_uncertain", format!("{why}: check it")));
+    }
+    Some(crop)
+}
+
 /// A create-RLS task: one library sheet's layout for one room. Nothing is placed. A sheet whose
 /// room is far from the target's, by the figures it stored at push, is a warning and not a refusal.
 pub fn rls_from_sheet(
@@ -279,10 +291,7 @@ pub fn rls_from_sheet_with(
     room_size_finding(reads, room, &record, &mut findings)?;
     let rings = template_and_target(reads, room, &record)?;
     let markers = place_elevations(&rings, &record, request, &mut findings);
-    let plan_crop = match &rings {
-        (Ok(t), Some(g)) => plan_crop(&record.sheet, t, g),
-        _ => None,
-    };
+    let plan_crop = frame_plan(&record, &rings, &mut findings);
     // No items are placed: the rules for every element are carried, for the plug-in to apply to
     // whatever it finds in the room.
     let parameter = type_code_parameter(state, project);
