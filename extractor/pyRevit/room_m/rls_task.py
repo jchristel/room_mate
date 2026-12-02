@@ -404,6 +404,8 @@ def build(task, settings, values):
         "elevation_tags": _elevation_tags(task),
         "room_tag_head": _room_tag_head(task),
         "plan_crop": plan_crop,
+        # a person's choice when the task was made: elevations start at the level, not at the room's base offset
+        "ignore_base_offset": bool((task.get("rls") or {}).get("ignore_base_offset")),
     }
     # where a person moved a viewport (the tasks page): the writer asks each item for `centre_mm`, as a set's does
     moves = _moves(task)

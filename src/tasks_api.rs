@@ -69,6 +69,8 @@ pub struct RlsPreviewBody {
     pub depths: Vec<DepthOverride>,
     #[serde(default)]
     pub tags: Option<TagRequest>,
+    #[serde(default)]
+    pub ignore_base_offset: bool,
 }
 
 /// What the task for this room would tell Revit about the sheet size and the elevations, and what
@@ -90,6 +92,7 @@ pub async fn http_preview_rls(
         depths: body.depths,
         overwrite_rls: false,
         tags: Some(body.tags.unwrap_or_default()),
+        ignore_base_offset: if body.ignore_base_offset { vec![room.room_id.clone()] } else { Vec::new() },
     };
     match rls_from_sheet(&state, &projects, &project_id, &body.sheet_id, &room, "preview", &request) {
         Ok(new) => Ok(Json(serde_json::json!({ "room": new.room, "rls": new.rls, "findings": new.findings }))),
@@ -168,6 +171,9 @@ pub enum CreateBody {
         /// What a person decided about untagged items (`rls_tags`). Ignored without `with_tags`.
         #[serde(default)]
         tags: Option<TagRequest>,
+        /// The rooms whose base offset their elevations ignore, starting at the level (`rls_plan::RlsRequest`).
+        #[serde(default)]
+        ignore_base_offset: Vec<String>,
     },
     /// The sheets of ONE set of adjacent rooms, as a person laid them out in the composer (`rls_set_task`).
     CreateRlsSet(SetTaskRequest),
@@ -276,8 +282,19 @@ pub async fn http_create_tasks(
                 Err(e) => return Err(service_error(e)),
             }
         }
-        CreateBody::CreateRls { sheet_id, room_ids, phase: _, overwrite_rls, with_tags, sheet_size, depths, tags } => {
+        CreateBody::CreateRls {
+            sheet_id,
+            room_ids,
+            phase: _,
+            overwrite_rls,
+            with_tags,
+            sheet_size,
+            depths,
+            tags,
+            ignore_base_offset,
+        } => {
             let request = RlsRequest {
+                ignore_base_offset,
                 sheet_size,
                 depths,
                 overwrite_rls,

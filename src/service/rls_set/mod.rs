@@ -86,6 +86,9 @@ pub struct SetRoom {
     pub height_mm: f64,
     /// `ceiling`, `room_property` or `default`.
     pub height_from: &'static str,
+    /// How far its floor is from its level, when it is: a person chooses whether its elevations honour it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub base_offset_mm: Option<f64>,
 }
 
 #[derive(Debug, Clone, Serialize)]

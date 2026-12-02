@@ -434,9 +434,7 @@ class RlsWriter(object):
         if not plan["elevations"]:
             return
         view_type = self.facts._view_type(ViewFamily.Elevation, plan["elevation_view_type"])
-        # the bottom of every elevation is the floor of THIS room: its level plus its base offset
-        base = room.get_Parameter(BuiltInParameter.ROOM_LOWER_OFFSET)
-        bottom = self._level_z + (base.AsDouble() if base is not None else 0.0)
+        bottom = self._bottom_of(room, plan.get("ignore_base_offset"))
         by_marker = {}
         order = []
         for e in plan["elevations"]:
@@ -447,6 +445,11 @@ class RlsWriter(object):
             by_marker[key].append(e)
         for key in order:
             self._marker(by_marker[key], view_type, level, phase, plan_view, plan, sheet, notes, bottom)
+
+    def _bottom_of(self, room, ignore_offset):
+        """The bottom of every elevation of `room` (`apply_geometry.elevation_bottom_ft`); `_level_z` is its level."""
+        base = room.get_Parameter(BuiltInParameter.ROOM_LOWER_OFFSET)
+        return geo.elevation_bottom_ft(self._level_z, base.AsDouble() if base is not None else None, ignore_offset)
 
     # the size of the marker the task's slot numbers count; None: the template's, read from the views
     _slots_numbered_for = None

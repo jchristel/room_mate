@@ -76,3 +76,16 @@ def is_scoped(blocks):
     producer refuses."""
     return any(b.get("scope") for b in blocks)
 
+
+def no_rooms_to_send(block, written, allowed_ids):
+    """Whether a model is left out of a rooms push because it has no rooms to send, as a facade or shell model
+    does. The server refuses the whole push for one such model, and with it everything else of the run.
+
+    A whole-model push: none of its rooms reached the wire (`written`). A level-scoped push may rightly send none
+    for a model, which clears those levels, so there the model is left out only when it has no room in the phase
+    anywhere (`allowed_ids`, the whole model's)."""
+    if written:
+        return False
+    if block.get("scope"):
+        return allowed_ids is not None and not allowed_ids
+    return True

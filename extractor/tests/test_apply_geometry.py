@@ -173,6 +173,17 @@ class ElevationHead(unittest.TestCase):
         self.assertIsNone(g.elevation_reference_ft({"from_centre": True}, point, None))
 
 
+class ElevationBottom(unittest.TestCase):
+    def test_the_offset_is_honoured_unless_the_task_says_otherwise(self):
+        self.assertEqual(9.0, g.elevation_bottom_ft(10.0, -1.0))
+        self.assertEqual(10.5, g.elevation_bottom_ft(10.0, 0.5))
+        self.assertEqual(10.0, g.elevation_bottom_ft(10.0, None))
+
+    def test_an_ignored_offset_starts_at_the_level_either_way(self):
+        self.assertEqual(10.0, g.elevation_bottom_ft(10.0, -1.0, True))
+        self.assertEqual(10.0, g.elevation_bottom_ft(10.0, 0.5, True))
+
+
 class MarkerSlots(unittest.TestCase):
     WEST, NORTH, EAST, SOUTH = (-1.0, 0.0), (0.0, 1.0), (1.0, 0.0), (0.0, -1.0)
     ROUND = [WEST, NORTH, EAST, SOUTH]

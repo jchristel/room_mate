@@ -31,7 +31,7 @@ import {
   type Port,
   type SetPreview,
 } from "../rlsSet.js";
-import { planHidden, type RlsMode, type RlsToolState } from "../rlsTool.js";
+import { ignoredOf, planHidden, type RlsMode, type RlsToolState } from "../rlsTool.js";
 import { makeRlsSetTask, previewSet, type LibrarySheet } from "./rlsData.js";
 import { patchZoneRls, setZoneRlsMode } from "./store.js";
 
@@ -120,7 +120,7 @@ export function RlsSetPanel({
     if (!project || !layout || !preview?.sheet_id || blocked) return;
     setBusy(true);
     setNotice(null);
-    const answer = await makeRlsSetTask(project, setTaskBody(tool.roomIds, preview.sheet_id, size, tool.overwrite, layout));
+    const answer = await makeRlsSetTask(project, setTaskBody(tool.roomIds, preview.sheet_id, size, tool.overwrite, layout, ignoredOf(tool, tool.roomIds)));
     setBusy(false);
     if (typeof answer === "string") return setNotice(answer);
     const row = answer[0];

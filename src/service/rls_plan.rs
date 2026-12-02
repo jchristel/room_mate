@@ -66,6 +66,10 @@ pub struct RlsRequest {
     /// no tag plan, which also skips reading the room's FF&E.
     #[serde(default)]
     pub tags: Option<TagRequest>,
+    /// The rooms, by id, whose base offset their elevations ignore, starting at the level. Every other room's is
+    /// honoured.
+    #[serde(default)]
+    pub ignore_base_offset: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -131,6 +135,9 @@ pub struct RlsPlan {
     /// The footprints of the doors that open onto or out of this room, the same frame, for the same drawing.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub doors: Vec<Vec<[f64; 2]>>,
+    /// A person's choice when the task was made: the elevations start at the room's level, not at its base offset.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub ignore_base_offset: bool,
     /// Where a person moved a viewport on the sheet (`tasks::move_viewports`), by the TEMPLATE viewport's id. Absent
     /// means every viewport goes where the template has it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -659,6 +666,7 @@ mod tests {
             sheet_size: None,
             overwrite_rls: false,
             tags: None,
+            ignore_base_offset: Vec::new(),
             depths: vec![
                 DepthOverride { view_id: 1, depth_mm: Some(900.0), to_wall: false },
                 DepthOverride { view_id: 2, depth_mm: None, to_wall: true },

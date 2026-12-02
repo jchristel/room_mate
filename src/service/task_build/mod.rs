@@ -98,6 +98,29 @@ pub(super) fn edge_map_of(mapping: &Mapping) -> EdgeMap {
     }
 }
 
+/// Revit's built-in room property for how far a room's floor is from its level, as the export names it (mm).
+const BASE_OFFSET_PROPERTY: &str = "Base Offset";
+
+/// A room's base offset, mm, when it has one: absent, unreadable and (near) zero are all none.
+pub(in crate::service) fn base_offset_mm(properties: &crate::contract::PropertyMap) -> Option<f64> {
+    properties
+        .get(BASE_OFFSET_PROPERTY)
+        .and_then(|v| v.value.trim().parse::<f64>().ok())
+        .filter(|mm| mm.is_finite() && mm.abs() >= 0.5)
+}
+
+/// The flag on a room layout sheet task for a room with a base offset: what it is, and what its elevations do about
+/// it. A flag whichever was chosen, so the choice can be seen on the task.
+pub(in crate::service) fn base_offset_finding(room: &str, mm: f64, ignored: bool) -> Value {
+    let side = if mm < 0.0 { "below" } else { "above" };
+    let what = if ignored {
+        "ignored: its elevations start at the level".to_string()
+    } else {
+        format!("honoured: its elevations start {:.0} mm {side} the level", mm.abs())
+    };
+    finding("room_base_offset", format!("room {room} has a base offset of {mm:.0} mm, {what}"))
+}
+
 /// A finding on a task: what the plug-in and the tasks page show beside it.
 pub(super) fn finding(kind: &str, message: String) -> Value {
     json!({ "kind": kind, "message": message })
@@ -279,5 +302,41 @@ mod tests {
         assert!(none.is_identity());
         assert_eq!(none.point((12.5, -3.0)), (12.5, -3.0));
         assert_eq!(none.direction((0.0, 1.0)), (0.0, 1.0));
+    }
+}
+
+#[cfg(test)]
+mod base_offset_tests {
+    use super::*;
+    use crate::contract::{CustomValue, PropertyMap};
+
+    fn with(value: &str) -> PropertyMap {
+        let mut map = PropertyMap::new();
+        map.insert(BASE_OFFSET_PROPERTY.into(), CustomValue { value: value.to_string(), storage_type: None });
+        map
+    }
+
+    #[test]
+    fn only_a_real_offset_is_one() {
+        assert_eq!(base_offset_mm(&with("-300.0")), Some(-300.0));
+        assert_eq!(base_offset_mm(&with("150")), Some(150.0));
+        assert_eq!(base_offset_mm(&with("0.0")), None);
+        assert_eq!(base_offset_mm(&with("None")), None);
+        assert_eq!(base_offset_mm(&PropertyMap::new()), None);
+    }
+
+    #[test]
+    fn the_flag_says_what_the_elevations_do() {
+        let honoured = base_offset_finding("R101", -300.0, false);
+        assert_eq!(honoured["kind"], "room_base_offset");
+        assert!(honoured["message"]
+            .as_str()
+            .unwrap()
+            .contains("honoured: its elevations start 300 mm below"));
+        let ignored = base_offset_finding("R101", -300.0, true);
+        assert!(ignored["message"]
+            .as_str()
+            .unwrap()
+            .contains("ignored: its elevations start at the level"));
     }
 }

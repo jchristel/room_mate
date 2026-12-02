@@ -151,8 +151,9 @@ EntityExporter = namedtuple(
 # model's rooms had to land before its doors were attempted, because the server
 # refused a doors push to a model with no rooms. The server no longer asks: it
 # resolves a door's rooms itself, and "the rooms have not arrived yet" is a state
-# it reports rather than refuses. So the buckets are independent, and there is no
-# ordering left for the table to encode. Windows and FF&E inherit that.
+# it reports rather than refuses. So there is no ordering left for the table to
+# encode. The one rule is the run's, not an entity's: a rooms push that does not
+# succeed holds back the rest of that run (`export_form.push_buckets`).
 ENTITY_EXPORTERS = {
     ROOMS: EntityExporter(
         export_model=rooms_exporter.export_model,
@@ -1472,14 +1473,13 @@ def _run_export(selected_docs, project, phase_name, entities, return_value, form
     if cancelled:
         return return_value
 
-    for entity in entities:
-        entries = buckets[entity]
-        if not entries:
-            # Nothing was read for this entity at all -- every model failed,
-            # and each failure is already on `return_value`. Posting an empty
-            # bucket would only add a second, vaguer complaint.
-            continue
-        ENTITY_EXPORTERS[entity].post_bucket(run_envelope, entries, return_value)
+    # rooms first, and nothing after a rooms push that did not succeed (`export_form.push_buckets`)
+    held = export_form.push_buckets(
+        entities, buckets,
+        lambda entity, entries: ENTITY_EXPORTERS[entity].post_bucket(run_envelope, entries, return_value))
+    if held:
+        _fail(return_value, "{}: not sent, because the rooms push did not succeed. Fix that, or export without "
+                            "Rooms".format(", ".join(held)))
 
 
 

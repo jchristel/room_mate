@@ -204,6 +204,7 @@ def build(task, settings, rooms):
                 # the writer keys its new views by this, as it keys a single-room task's by the template's view id
                 "view_id": "{}:{}".format(room_id, view.get("marker_index")),
                 "marker_id": room_id,
+                "ignore_base_offset": bool(marker.get("ignore_base_offset")),
                 "marker_location": marker.get("location"),
                 "marker_index": view.get("marker_index", 0),
                 "line_start": view.get("line_start"),

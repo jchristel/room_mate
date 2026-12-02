@@ -297,3 +297,9 @@ def marker_slots(indices, looks, maximum, numbered_for=None):
         return indices if indices[0] < maximum else [0]
     size = numbered_for or _numbered_for(indices, looks)
     return [i * maximum // size if (i * maximum) % size == 0 else i for i in indices]
+
+
+def elevation_bottom_ft(level_z, base_offset, ignore_offset=False):
+    """Where the bottom of a room's elevations is, feet: its level plus its base offset, or the level itself when the
+    task says to ignore the offset (a person's choice, made when the task was)."""
+    return level_z if ignore_offset else level_z + (base_offset or 0.0)
