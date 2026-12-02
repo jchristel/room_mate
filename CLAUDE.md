@@ -371,7 +371,12 @@ get wrong:
   of House A's `WC 00.03` by 1.2 degrees. Measured on a large real project: it changes over a third of the rooms' coarse outlines, none of the
   fine, and the share of rooms with an edge off every fine direction roughly halves. The price is sibling
   edge-count agreement: pairs of some room types that differ rise a few points (the old result agreed partly by cutting
-  corners). A stored blueprint keeps the outline it was captured with until it is pushed again.
+  corners). A stored blueprint keeps the outline it was captured with until it is pushed again. **Every coarse edge lies on a wall** (2026-12-02): the dropped corners only say which
+  stretch of boundary an edge replaces, and the edge is that stretch's main wall's own line (`blueprint_geometry::wall_of_stretch`), neighbours
+  meeting where the corner now is. Joining the survivors with chords tilted a rectangle 7.6 degrees for a 618 x 409 mm notch, which turned a
+  real set's plan 0.96 degrees and that room's elevations 2. Measured on 2,882 rooms: rooms with an edge no wall has fall from 695 to 81 and
+  no room changes edge count. What remains is where no wall stands for the stretch, and keeps its chord: 31 of the 81 have
+  walls at another angle (the building's shape), 50 are square rooms whose chord cuts a corner (mostly under 1 m).
 - **A blueprint's reference outline (the BOX) starts as a rectangle, and a person reshapes it.** Capture from Revit
   (`Reference::Box`) turns the room so its walls run along the axes (`dominant_angle_deg`: the length-weighted mean of
   the edge angles modulo a quarter turn, so a room on an angled part of the building is squared up) and writes the

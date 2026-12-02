@@ -119,7 +119,7 @@ pub fn simplify(ring: &[Pt], tol: f64) -> Vec<Pt> {
 }
 
 /// The outline edges are mapped on: the fine outline, then the jogs under
-/// [`COARSE_TOLERANCE_MM`] taken out of THAT.
+/// [`COARSE_TOLERANCE_MM`] taken out of THAT, **with every edge drawn along a wall**.
 ///
 /// Never `simplify(ring, COARSE_TOLERANCE_MM)` on the raw ring. `simplify` removes the first
 /// vertex within the tolerance of the line through its neighbours, and a boundary that carries a
@@ -128,8 +128,123 @@ pub fn simplify(ring: &[Pt], tol: f64) -> Vec<Pt> {
 /// `WC 00.03`, a 3312 x 2768 mm rectangle, came out with three edges 1.2 degrees off square.
 /// The fine pass first leaves only real corners and real jogs for the coarse one to judge. On
 /// real rooms it moves the coarse outline of many and the fine outline of none.
+///
+/// **Dropping a jog's corners still joins what is left with a chord**, a direction no wall has: a
+/// 618 x 409 mm corner notch tilted one edge of a real room 7.6 degrees and the room's measured
+/// angle 2, and its plan and elevations were turned by it. So the corners that survive only say
+/// which stretch of boundary each edge replaces; the edge itself is the line of that stretch's
+/// main wall ([`wall_of_stretch`]), and neighbouring lines meet where the corner now is.
 pub fn coarse_outline(ring: &[Pt]) -> Vec<Pt> {
-    simplify(&simplify(ring, FINE_TOLERANCE_MM), COARSE_TOLERANCE_MM)
+    let fine = simplify(ring, FINE_TOLERANCE_MM);
+    let kept = kept_corners(&fine, COARSE_TOLERANCE_MM);
+    along_walls(&fine, &kept)
+}
+
+/// The indices into `ring` of the corners [`simplify`] would keep at `tol`: the same rule, one vertex at a time.
+fn kept_corners(ring: &[Pt], tol: f64) -> Vec<usize> {
+    let mut kept: Vec<usize> = (0..ring.len()).collect();
+    while kept.len() > 3 {
+        let n = kept.len();
+        let at = |i: usize| ring[kept[i % n]];
+        match (0..n).find(|&i| line_dist(at(i), at(i + n - 1), at(i + 1)) < tol) {
+            Some(i) => {
+                kept.remove(i);
+            }
+            None => break,
+        }
+    }
+    kept
+}
+
+/// Two directions this close (the sine of half a degree) are one wall's.
+const PARALLEL_SIN: f64 = 0.0087;
+
+/// A stretch's main wall stands for it only when walls of its direction make up this share of the edge, and
+/// the edge is not more than [`MAX_STRAIGHTEN_COS`] off it: a curve or a stair of small steps has no wall that
+/// does, and keeps its chord.
+const MIN_WALL_SHARE: f64 = 0.5;
+
+/// cos 20 degrees.
+const MAX_STRAIGHTEN_COS: f64 = 0.9397;
+
+/// A line a coarse edge lies on: a point of it and its unit direction.
+type Line = (Pt, Pt);
+
+/// The line of the main wall among `ring`'s edges from corner `from` round to corner `to`: of the direction with
+/// the most length along the edge (a wall broken by a nib counts both pieces), the longest piece's own line. `None`
+/// when no direction stands for the stretch, so the edge stays the chord.
+fn wall_of_stretch(ring: &[Pt], from: usize, to: usize) -> Option<Line> {
+    let n = ring.len();
+    let chord = sub(ring[to], ring[from]);
+    let (way, length) = (unit(chord), chord.0.hypot(chord.1));
+    let pieces: Vec<(Pt, Pt, f64)> = (0..(to + n - from) % n)
+        .map(|k| {
+            let (a, b) = (ring[(from + k) % n], ring[(from + k + 1) % n]);
+            (a, unit(sub(b, a)), dist(a, b))
+        })
+        .filter(|&(_, t, _)| dot(t, way) >= MAX_STRAIGHTEN_COS)
+        .collect();
+    let run = |t: Pt| -> f64 { pieces.iter().filter(|p| cross(p.1, t).abs() < PARALLEL_SIN).map(|p| p.2).sum() };
+    // the direction with the longest run, and of its pieces the longest
+    let best = pieces.iter().max_by(|a, b| run(a.1).total_cmp(&run(b.1)).then(a.2.total_cmp(&b.2)))?;
+    (run(best.1) >= MIN_WALL_SHARE * length).then_some((best.0, best.1))
+}
+
+/// `ring`'s corners `kept`, moved so that each edge lies on its stretch's wall. An edge whose wall cannot be used
+/// (none stands for it, it is parallel to its neighbour's, or it would carry a corner more than twice the coarse
+/// tolerance away) stays the chord, and a result that crosses itself where the chords did not is dropped for the
+/// chords altogether.
+fn along_walls(ring: &[Pt], kept: &[usize]) -> Vec<Pt> {
+    let n = kept.len();
+    let chords: Vec<Pt> = kept.iter().map(|&i| ring[i]).collect();
+    if n < 3 {
+        return chords;
+    }
+    let chord_line = |e: usize| -> Line { (chords[e], unit(sub(chords[(e + 1) % n], chords[e]))) };
+    let mut walls: Vec<Option<Line>> = (0..n).map(|e| wall_of_stretch(ring, kept[e], kept[(e + 1) % n])).collect();
+    // dropping one edge's wall changes where its neighbours meet it, so go again until nothing is dropped
+    loop {
+        let line = |e: usize| walls[e].unwrap_or_else(|| chord_line(e));
+        let mut corners = Vec::with_capacity(n);
+        let mut drop = None;
+        for c in 0..n {
+            let (before, after) = ((c + n - 1) % n, c);
+            if walls[before].is_none() && walls[after].is_none() {
+                corners.push(chords[c]);
+                continue;
+            }
+            match meet(line(before), line(after)) {
+                // a corner that has not moved is kept as it was, free of the arithmetic's noise
+                Some(p) if dist(p, chords[c]) < 1e-6 => corners.push(chords[c]),
+                Some(p) if dist(p, chords[c]) <= 2.0 * COARSE_TOLERANCE_MM => corners.push(p),
+                _ => {
+                    // give up the shorter of the two walls first
+                    let len = |e: usize| dist(chords[e], chords[(e + 1) % n]);
+                    drop = [before, after]
+                        .into_iter()
+                        .filter(|&e| walls[e].is_some())
+                        .min_by(|&a, &b| len(a).total_cmp(&len(b)));
+                    break;
+                }
+            }
+        }
+        match drop {
+            Some(e) => walls[e] = None,
+            // a boundary that already touches itself is not refused for still doing so
+            None if (is_simple(&corners) || !is_simple(&chords)) && signed_area(&corners) > 0.0 => return corners,
+            None => return chords,
+        }
+    }
+}
+
+/// Where two lines cross, or `None` when they are parallel.
+fn meet(a: Line, b: Line) -> Option<Pt> {
+    let den = cross(a.1, b.1);
+    if den.abs() < PARALLEL_SIN {
+        return None;
+    }
+    let k = cross(sub(b.0, a.0), b.1) / den;
+    Some((a.0 .0 + a.1 .0 * k, a.0 .1 + a.1 .1 * k))
 }
 
 /// The direction the walls mostly run in, in degrees within (-45, 45]: the length-weighted mean of
@@ -367,6 +482,75 @@ mod tests {
 
     fn rect(w: f64, h: f64) -> Vec<Pt> {
         vec![(0.0, 0.0), (w, 0.0), (w, h), (0.0, h)]
+    }
+
+    /// Every edge of `ring` runs along an axis, within a hundredth of a degree.
+    fn square(ring: &[Pt]) -> bool {
+        edges(ring).iter().all(|e| e.t.0.abs() < 2e-4 || e.t.1.abs() < 2e-4)
+    }
+
+    /// The measured room: a 618 x 409 mm corner notch. The chord across it was 7.6 degrees off square.
+    #[test]
+    fn test_a_corner_notch_is_filled_and_leaves_no_sloped_edge() {
+        let ring = [
+            (0.0, 0.0),
+            (3066.0, 0.0),
+            (3066.0, 2984.0),
+            (618.0, 2984.0),
+            (618.0, 2575.0),
+            (0.0, 2575.0),
+        ];
+        let coarse = coarse_outline(&ring);
+        assert_eq!(4, coarse.len(), "{coarse:?}");
+        assert!(square(&coarse), "{coarse:?}");
+        assert!((signed_area(&coarse) - 3066.0 * 2984.0).abs() < 1.0, "the notch is filled: {coarse:?}");
+        assert!(dominant_angle_deg(&coarse).abs() < 1e-9);
+    }
+
+    /// A step in one wall goes onto the longer piece's line.
+    #[test]
+    fn test_a_step_in_a_wall_takes_the_longer_pieces_line() {
+        let ring = [
+            (0.0, 0.0),
+            (0.0, -3175.0),
+            (2992.0, -3175.0),
+            (2992.0, 34.0),
+            (1858.0, 34.0),
+            (1858.0, 0.0),
+        ];
+        let coarse = coarse_outline(&ring);
+        assert_eq!(4, coarse.len(), "{coarse:?}");
+        assert!(square(&coarse), "{coarse:?}");
+        let top = coarse.iter().map(|p| p.1).fold(f64::MIN, f64::max);
+        assert!(top.abs() < 1e-6, "the 1858 mm piece's line: {coarse:?}");
+    }
+
+    /// A wall that really is at an angle keeps it, notch or no notch.
+    #[test]
+    fn test_an_angled_room_keeps_its_own_angles() {
+        let notched = [
+            (0.0, 0.0),
+            (3066.0, 0.0),
+            (3066.0, 2984.0),
+            (618.0, 2984.0),
+            (618.0, 2575.0),
+            (0.0, 2575.0),
+        ];
+        let turned: Vec<Pt> = notched.iter().map(|&p| rotate(p, 37.0)).collect();
+        let a = dominant_angle_deg(&coarse_outline(&turned));
+        assert!((a - 37.0).abs() < 1e-6, "{a}");
+    }
+
+    /// A shallow arc has no wall that stands for it: its chords stay.
+    #[test]
+    fn test_a_curved_wall_keeps_its_chords() {
+        let mut ring: Vec<Pt> = vec![(0.0, 0.0), (6000.0, 0.0)];
+        ring.extend((0..=12).map(|k| {
+            let x = 6000.0 - 500.0 * f64::from(k);
+            (x, 3000.0 + 600.0 * (std::f64::consts::PI * f64::from(k) / 12.0).sin())
+        }));
+        let fine = simplify(&ring, FINE_TOLERANCE_MM);
+        assert_eq!(simplify(&fine, COARSE_TOLERANCE_MM), coarse_outline(&ring));
     }
 
     /// House A `WC 00.03`: a rectangle whose boundary has points 60 mm from three of its corners.
