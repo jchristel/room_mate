@@ -921,8 +921,10 @@ scale are read: see Tag rules).** Rules that are expensive to get wrong:
   validates -- and keeps the outline, figures and labels a sheet uses, plus no pending or rejected pushes. **An import is the extractor's own
   push (`POST /sheets`), so it needs no endpoint**: identity, an update, and a renumbered sheet waiting for a decision are the server's, and
   a bare push never unbinds a sheet the library already has bound. The page sends it in batches (`batches`: 50 sheets or about 1 MB).
-  **Every route that carries sheets or their tags takes `SHEETS_BODY_LIMIT_BYTES`** (sheet push, blueprint create, push and pending, both tag
-  rule posts): without a layer axum's 2 MB default answered a real sheet push with a 413. A blueprint's own sheets travel with its Export, not this.
+  **Sheets and tag observations are batched by the plug-in** (`room_m.batches`, about 1 MB; they are kept one by one, unlike a snapshot, which
+  streams), so a push does not grow with what is ticked; a failed batch leaves the earlier ones in and the run says how many. The sheet route
+  takes `SHEETS_BODY_LIMIT_BYTES` (16 MB, for one large sheet: axum's 2 MB default refused a real push), what must arrive whole (blueprint
+  create, push and pending, tag rule import) `BUNDLE_BODY_LIMIT_BYTES` (64 MB), and tag observations keep the default. A blueprint's own sheets travel with its Export, not this.
   **Tag rules export and import the same way, and the import DOES have an endpoint** (`POST /projects/{id}/tagrules/import`,
   `tag_rule_binding::import_generic`; `library/rulesExchange.ts`), because the extractor's `observations` route takes tags read from
   Revit and works rules out from them, never a stored rule. A file holds each rule's key, kind and samples only; one bound to a

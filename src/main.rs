@@ -85,11 +85,16 @@ const ROOMS_BODY_LIMIT_BYTES: usize = 512 * 1024 * 1024;
 /// explicit layer this route would get axum's silent 2 MB default.
 const REFERENCE_BODY_LIMIT_BYTES: usize = 32 * 1024 * 1024;
 
-/// Cap on a body that carries exported room layout sheets or the tags read off
-/// them: the sheet push, a blueprint push or import with its bundle, and the tag
-/// rule posts. A sheet is duHast's whole export, so a handful of them pass axum's
-/// silent 2 MB default, which refused a real push.
-const SHEETS_BODY_LIMIT_BYTES: usize = 64 * 1024 * 1024;
+/// Cap on a sheet push. Both senders batch to about 1 MB (the plug-in and the
+/// library page's import), so this only has to hold one unusually large sheet: a
+/// sheet is duHast's whole export, and axum's silent 2 MB default refused a real
+/// push.
+const SHEETS_BODY_LIMIT_BYTES: usize = 16 * 1024 * 1024;
+
+/// Cap on a body that must arrive whole: a blueprint with its sheets and tags
+/// (pushed from Revit or imported), which are applied together, and an imported
+/// tag rules file.
+const BUNDLE_BODY_LIMIT_BYTES: usize = 64 * 1024 * 1024;
 
 #[derive(Parser)]
 struct Args {
@@ -150,7 +155,7 @@ fn authored_routes() -> Router<roommate::state::Shared> {
             "/projects/{id}/blueprints",
             get(http_list_blueprints)
                 .post(http_create_blueprint)
-                .layer(DefaultBodyLimit::max(SHEETS_BODY_LIMIT_BYTES)),
+                .layer(DefaultBodyLimit::max(BUNDLE_BODY_LIMIT_BYTES)),
         )
         .route("/projects/{id}/blueprints/capture", get(http_capture_blueprint))
         // Writes a draft's items against an edited reference outline; stores nothing.
@@ -170,13 +175,13 @@ fn authored_routes() -> Router<roommate::state::Shared> {
         // The Revit push: a room and its sheets, the server captures the room. See `blueprints_api`.
         .route(
             "/projects/{id}/blueprints/from-revit",
-            post(http_push_from_revit).layer(DefaultBodyLimit::max(SHEETS_BODY_LIMIT_BYTES)),
+            post(http_push_from_revit).layer(DefaultBodyLimit::max(BUNDLE_BODY_LIMIT_BYTES)),
         )
         // A revision from elsewhere is stored PENDING and changes nothing current; a person
         // accepts it (it becomes the next revision) or rejects it (kept, marked rejected).
         .route(
             "/projects/{id}/blueprints/{blueprint}/pending",
-            post(http_push_revision).layer(DefaultBodyLimit::max(SHEETS_BODY_LIMIT_BYTES)),
+            post(http_push_revision).layer(DefaultBodyLimit::max(BUNDLE_BODY_LIMIT_BYTES)),
         )
         .route(
             "/projects/{id}/blueprints/{blueprint}/pending/{pending}/accept",
@@ -203,13 +208,10 @@ fn authored_routes() -> Router<roommate::state::Shared> {
         // Tag rules: where a tag goes relative to the element it tags, one rule per key. POST is
         // the extractor's observations. See `tag_rules`.
         .route("/projects/{id}/tagrules", get(http_list_tag_rules))
-        .route(
-            "/projects/{id}/tagrules/observations",
-            post(http_observe_tags).layer(DefaultBodyLimit::max(SHEETS_BODY_LIMIT_BYTES)),
-        )
+        .route("/projects/{id}/tagrules/observations", post(http_observe_tags))
         .route(
             "/projects/{id}/tagrules/import",
-            post(http_import_tag_rules).layer(DefaultBodyLimit::max(SHEETS_BODY_LIMIT_BYTES)),
+            post(http_import_tag_rules).layer(DefaultBodyLimit::max(BUNDLE_BODY_LIMIT_BYTES)),
         )
         .route("/projects/{id}/tagrules/{rule}", get(http_get_tag_rule).delete(http_delete_tag_rule))
         .route("/projects/{id}/roomtasks", post(http_claim_tasks))
@@ -602,8 +604,9 @@ mod tests {
         );
     }
 
-    /// Sheets and their tags pass axum's silent 2 MB default; a route left without
-    /// its own limit answers 413 before the handler sees the push.
+    /// A sheet or a bundle of them passes axum's silent 2 MB default; a route left
+    /// without its own limit answers 413 before the handler sees the push. The tag
+    /// observations route keeps the default: its sender batches under it.
     #[tokio::test]
     async fn test_routes_carrying_sheets_take_more_than_the_default_body() {
         let body = format!("{{\"padding\":\"{}\"}}", "x".repeat(3 * 1024 * 1024));
@@ -612,7 +615,6 @@ mod tests {
             "/projects/p/blueprints",
             "/projects/p/blueprints/from-revit",
             "/projects/p/blueprints/b/pending",
-            "/projects/p/tagrules/observations",
             "/projects/p/tagrules/import",
         ] {
             let response = router()

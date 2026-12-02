@@ -521,7 +521,7 @@ def _push_sheets(project, assignments, selected_doc, phase_name, return_value, f
     with each. `assignments` is a list of `(sheet entry, room or None, rooms)`; see `read_sheets`.
 
     The slow part is reading (duHast converts every view of a sheet), so the same progress bar the export shows
-    steps once per sheet; a second bar covers the single request that sends them. One line per sheet follows:
+    steps once per sheet; a second bar covers the requests that send them, in batches. One line per sheet follows:
     `exported sheet 101 Ground Plan [ok]`."""
     pushed, failures = [], []
     total = len(assignments)
@@ -545,11 +545,15 @@ def _push_sheets(project, assignments, selected_doc, phase_name, return_value, f
         return
     with forms.ProgressBar(title="Sending {} sheet(s) to the server".format(len(pushed)), cancellable=False) as pb:
         pb.update_progress(0, max_value=1)
-        ok, status, text, outcomes = post_sheets(project["id"], pushed)
+        ok, status, text, outcomes, sent = post_sheets(project["id"], pushed)
         pb.update_progress(1, max_value=1)
     if not ok:
-        run_report.server_failure("Sheet push", status, text, return_value)
-        return
+        hint = "{} of {} sheet(s) were sent before this and are in the library.".format(sent, len(pushed)) if sent else None
+        run_report.server_failure("Sheet push", status, text, return_value, hint=hint)
+        if not sent:
+            return
+        # what did arrive is reported, and its tags sent, like any other push
+        pushed = pushed[:sent]
     names = dict((p.get("sheet_number"), p.get("sheet_name")) for p in pushed)
     for outcome in outcomes:
         line = describe_outcomes([outcome], names)[0]
