@@ -22,7 +22,7 @@ try:
 except ImportError:  # CPython 3
     from urllib.parse import quote
 
-from room_m.post_common import _post_content
+from room_m.post_common import post_gzip_json
 from room_m.post_tags import all_observations
 from room_m.sheet_tags import take_tags
 
@@ -80,10 +80,7 @@ def post_blueprint(project_id, name, room_id, model_id, origin, pushed, note=Non
         body["note"] = note
     # ensure_ascii=False, as every other push here does: escaping a non-ASCII character under
     # IronPython 2.7 decodes with the system code page and aborts the push.
-    ok, status, text = _post_content(
-        blueprint_url(project_id),
-        StringContent(json.dumps(body, ensure_ascii=False), Encoding.UTF8, "application/json"),
-    )
+    ok, status, text = post_gzip_json(blueprint_url(project_id), json.dumps(body, ensure_ascii=False))
     outcome = {}
     if ok:
         try:

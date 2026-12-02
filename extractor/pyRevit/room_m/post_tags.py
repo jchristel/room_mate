@@ -21,7 +21,7 @@ except ImportError:  # CPython 3
 
 from room_m import task_log
 from room_m.batches import batches, kilobytes
-from room_m.post_common import _post_content
+from room_m.post_common import post_gzip_json
 
 SERVER_URL = "/projects/{}/tagrules/observations"
 
@@ -44,9 +44,6 @@ def all_observations(pushed):
 def post_observations(project_id, observations, type_code_parameter=None):
     """POST in batches and return `(ok, status, text, outcome)`. `outcome` adds the batches'
     answers up (`samples`, `rules_changed`, `skipped`); it stops at the first batch that fails."""
-    from System.Net.Http import StringContent
-    from System.Text import Encoding
-
     total = {"samples": 0, "rules_changed": 0, "skipped": []}
     # ensure_ascii=False, as every other push here does (IronPython 2.7 and the code page).
     texts = [json.dumps(o, ensure_ascii=False) for o in observations]
@@ -56,9 +53,7 @@ def post_observations(project_id, observations, type_code_parameter=None):
     for number, group in enumerate(groups, 1):
         body = head + ",".join(group) + "]}"
         task_log.info("tag batch {} of {}: {} observation(s), {} KB".format(number, len(groups), len(group), kilobytes(body)))
-        ok, status, text = _post_content(
-            observations_url(project_id), StringContent(body, Encoding.UTF8, "application/json")
-        )
+        ok, status, text = post_gzip_json(observations_url(project_id), body)
         if not ok:
             return False, status, text, total
         try:
