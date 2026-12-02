@@ -119,6 +119,15 @@ class ServerFailure(unittest.TestCase):
         line = report.server_failure("rooms push", None, "connection refused")
         self.assertIn("could not be reached", line)
 
+    def test_a_push_that_was_never_sent_says_why_and_not_that_the_server_is_away(self):
+        out, sink = collect()
+        result = FakeResult(status=True)
+        report.begin(None, sink)
+        line = report.server_failure("rooms push", None, report.NotSent("refusing to push rooms: none survived."), result)
+        self.assertIn("not sent: refusing to push rooms", line)
+        self.assertNotIn("reached", line)
+        self.assertFalse(result.status)
+
     def test_a_failed_run_ends_by_naming_the_log(self):
         out, sink = collect()
         result = FakeResult(["build"], status=False)

@@ -19,11 +19,13 @@ try:
 except ImportError:  # CPython 3
     from urllib.parse import quote
 
+from room_m import task_log
+from room_m.batches import batches, kilobytes
 from room_m.post_common import _post_content
 
 SERVER_URL = "/projects/{}/tagrules/observations"
 
-# A push of observations is at most this many on the server.
+# A push of observations is at most this many on the server, and the request about 1 MB (`room_m.batches`).
 BATCH = 2000
 
 
@@ -46,15 +48,14 @@ def post_observations(project_id, observations, type_code_parameter=None):
     from System.Text import Encoding
 
     total = {"samples": 0, "rules_changed": 0, "skipped": []}
-    for start in range(0, len(observations), BATCH):
-        body = json.dumps(
-            {
-                "type_code_parameter": type_code_parameter or "",
-                "observations": observations[start:start + BATCH],
-            },
-            ensure_ascii=False,
-        )
-        # ensure_ascii=False, as every other push here does (IronPython 2.7 and the code page).
+    # ensure_ascii=False, as every other push here does (IronPython 2.7 and the code page).
+    texts = [json.dumps(o, ensure_ascii=False) for o in observations]
+    # every batch's body begins with the same settings; its closing brace is replaced by the observations
+    head = json.dumps({"type_code_parameter": type_code_parameter or ""}, ensure_ascii=False)[:-1] + ', "observations": ['
+    groups = batches(texts, BATCH)
+    for number, group in enumerate(groups, 1):
+        body = head + ",".join(group) + "]}"
+        task_log.info("tag batch {} of {}: {} observation(s), {} KB".format(number, len(groups), len(group), kilobytes(body)))
         ok, status, text = _post_content(
             observations_url(project_id), StringContent(body, Encoding.UTF8, "application/json")
         )

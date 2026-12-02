@@ -80,6 +80,39 @@ def is_left_out_nested(element, contribution, nested_ids):
     return bool(contribution.get("drop_components")) and bool(element.get("super_component_id"))
 
 
+ROOMS = "rooms"
+
+
+def _short_label(key):
+    if key in ("ffe", "ffe_by_space"):
+        return "FF&E"
+    return next((label.lower() for _name, k, label in ENTITIES if k == key), key)
+
+
+def push_buckets(entities, buckets, post):
+    """Push the run's buckets, rooms first, and stop there when the rooms push does not succeed. Returns the labels
+    of the entities held back (empty when nothing was).
+
+    A rooms push that is refused usually means the run is wrong for these models -- a phase none of their rooms are
+    in -- and the other pushes are then wrong with it. Some are refused too, but a level-scoped push may carry no
+    doors or items at all, which the server rightly accepts, and it replaces what those levels held with nothing.
+    The rooms push covers every model of the run, so nothing else of the run is sent.
+
+    `buckets` maps an entity key to its entries (an empty bucket is not pushed: nothing was read for it, and each
+    failure is already reported). `post(entity, entries)` pushes one and returns whether it landed; a push stored
+    but held for a phase decision has landed."""
+    held, refused = [], False
+    for entity in sorted(entities, key=lambda e: e != ROOMS):
+        entries = buckets.get(entity)
+        if not entries:
+            continue
+        if refused:
+            held.append(_short_label(entity))
+        elif not post(entity, entries) and entity == ROOMS:
+            refused = True
+    return held
+
+
 def entities_ticked(ticked):
     """The entity keys ticked, in the window's order. `ticked` is the set of control names that are
     ticked."""

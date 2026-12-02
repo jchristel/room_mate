@@ -182,6 +182,18 @@ class Validate(unittest.TestCase):
         errors, _w = rs.validate(self.settings(sheet_name="{Name} {Seq_Counter}"), self.OPTIONS)
         self.assertEqual(1, len(errors))
 
+    def test_two_kinds_with_one_view_name_logic_are_said(self):
+        base = dict(view_name_plan="RLS {Number}", view_name_elevation="E {Number} {Seq_Counter}",
+                    view_name_three_d="3D {Number}", view_name_schedule="S {Number}")
+        errors, warnings = rs.validate(self.settings(**dict(base, view_name_schedule=" rls {Number}")), self.OPTIONS)
+        self.assertEqual(["the plan view name logic and the schedule view name logic are the same: those views would get one name"], errors)
+        errors, warnings = rs.validate(self.settings(**dict(base, view_name_three_d="RLS {Number}")), self.OPTIONS)
+        self.assertEqual([], errors, "a sheet without a 3D view never asks for its name")
+        self.assertEqual(1, len(warnings))
+        errors, warnings = rs.validate(self.settings(**dict(base, set_view_name_plan="S {Number}")), self.OPTIONS)
+        self.assertEqual([], errors)
+        self.assertIn("a set's views", warnings[0])
+
     def test_a_view_name_may_use_seq_counter_and_the_elevation_one_must(self):
         ok = self.settings(view_name_plan="{Number} P", view_name_elevation="{Number} E{Seq_Counter}",
                            view_name_three_d="{Number} 3D {Seq_Counter}", view_name_schedule="{Number} S")

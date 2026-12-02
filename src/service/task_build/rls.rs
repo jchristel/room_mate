@@ -212,6 +212,24 @@ pub(super) fn room_size_finding(
     Ok(())
 }
 
+/// Flag a room with a base offset on its task, and answer whether the request says its elevations ignore it.
+fn flag_base_offset(
+    reads: &RlsReads,
+    room: &RoomRef,
+    task_room: &TaskRoom,
+    request: &RlsRequest,
+    findings: &mut Vec<Value>,
+) -> Result<bool, ServiceError> {
+    let offset = reads
+        .rooms()?
+        .and_then(|rooms| rooms.rooms.iter().find(|r| r.model_id == room.model_id && r.room.id == room.room_id))
+        .and_then(|r| base_offset_mm(&r.room.properties));
+    let Some(mm) = offset else { return Ok(false) };
+    let ignored = request.ignore_base_offset.contains(&room.room_id);
+    findings.push(base_offset_finding(task_room.number.as_deref().unwrap_or(&task_room.name), mm, ignored));
+    Ok(ignored)
+}
+
 /// A create-RLS task: one library sheet's layout for one room. Nothing is placed. A sheet whose
 /// room is far from the target's, by the figures it stored at push, is a warning and not a refusal.
 pub fn rls_from_sheet(
@@ -257,6 +275,7 @@ pub fn rls_from_sheet_with(
         return refuse("the room is not in the model");
     };
     let mut findings = Vec::new();
+    let ignore_base_offset = flag_base_offset(reads, room, &task_room, request, &mut findings)?;
     room_size_finding(reads, room, &record, &mut findings)?;
     let rings = template_and_target(reads, room, &record)?;
     let markers = place_elevations(&rings, &record, request, &mut findings);
@@ -296,18 +315,20 @@ pub fn rls_from_sheet_with(
         || room_tag.is_some()
         || plan_crop.is_some()
         || !room_outline.is_empty()
-        || !three_ds.is_empty())
-    .then_some(RlsPlan {
-        sheet_size,
-        markers,
-        tags,
-        room_tag,
-        plan_crop,
-        three_ds,
-        room_outline,
-        doors,
-        viewport_moves: Vec::new(),
-    });
+        || !three_ds.is_empty()
+        || ignore_base_offset)
+        .then_some(RlsPlan {
+            sheet_size,
+            markers,
+            tags,
+            room_tag,
+            plan_crop,
+            three_ds,
+            room_outline,
+            doors,
+            ignore_base_offset,
+            viewport_moves: Vec::new(),
+        });
     Ok(NewTask {
         rls,
         rls_set: None,

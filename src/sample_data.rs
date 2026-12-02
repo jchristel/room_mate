@@ -229,6 +229,7 @@ fn test_two_adjacent_rooms_make_a_set_and_two_apart_do_not() {
         sheet_id: "office".to_string(),
         sheet_size: "a1".to_string(),
         overwrite_rls: false,
+        ignore_base_offset: Vec::new(),
         sheets: vec![
             SheetLayout {
                 views: vec![

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { chooseSheet, madeText, newRlsTool, pickRoom, planHidden, roomsText, whyNot } from "./rlsTool.js";
+import { chooseSheet, ignoredOf, madeText, newRlsTool, offsetRooms, setIgnoreOffset, pickRoom, planHidden, roomsText, whyNot } from "./rlsTool.js";
 
 describe("the RLS tool", () => {
   it("adds a room on one click and takes it off on the next", () => {
@@ -96,5 +96,28 @@ describe("the set composer's plan", () => {
     expect(planHidden({ ...folded, mode: "manual" })).toBe(false);
     expect(planHidden({ ...folded, planCollapsed: false })).toBe(false);
     expect(planHidden(null)).toBe(false);
+  });
+});
+
+describe("base offsets", () => {
+  const offset = (v: string) => ({ "Base Offset": { value: v, storage_type: "Double" } });
+  const rooms = [
+    { id: "a", name: "A", properties: offset("-300.0") },
+    { id: "b", name: "B", properties: offset("0.0") },
+    { id: "c", name: "C" },
+    { id: "d", name: "D", properties: offset("150") },
+  ];
+
+  it("flags only the picked rooms that have one", () => {
+    expect(offsetRooms(rooms, ["d", "b", "c", "a"])).toEqual([
+      { id: "d", name: "D", mm: 150 },
+      { id: "a", name: "A", mm: -300 },
+    ]);
+  });
+
+  it("honours an offset until a person ignores it, room by room", () => {
+    expect(ignoredOf(newRlsTool(), ["a", "d"])).toEqual([]);
+    const s = setIgnoreOffset(setIgnoreOffset(newRlsTool(), ["a", "d"], true), ["d"], false);
+    expect(ignoredOf(s, ["a", "d"])).toEqual(["a"]);
   });
 });
