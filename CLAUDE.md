@@ -371,7 +371,12 @@ get wrong:
   of House A's `WC 00.03` by 1.2 degrees. Measured on a large real project: it changes over a third of the rooms' coarse outlines, none of the
   fine, and the share of rooms with an edge off every fine direction roughly halves. The price is sibling
   edge-count agreement: pairs of some room types that differ rise a few points (the old result agreed partly by cutting
-  corners). A stored blueprint keeps the outline it was captured with until it is pushed again.
+  corners). A stored blueprint keeps the outline it was captured with until it is pushed again. **Every coarse edge lies on a wall** (2026-12-02): the dropped corners only say which
+  stretch of boundary an edge replaces, and the edge is that stretch's main wall's own line (`blueprint_geometry::wall_of_stretch`), neighbours
+  meeting where the corner now is. Joining the survivors with chords tilted a rectangle 7.6 degrees for a 618 x 409 mm notch, which turned a
+  real set's plan 0.96 degrees and that room's elevations 2. Measured on 2,882 rooms: rooms with an edge no wall has fall from 695 to 81 and
+  no room changes edge count. What remains is where no wall stands for the stretch, and keeps its chord: 31 of the 81 have
+  walls at another angle (the building's shape), 50 are square rooms whose chord cuts a corner (mostly under 1 m).
 - **A blueprint's reference outline (the BOX) starts as a rectangle, and a person reshapes it.** Capture from Revit
   (`Reference::Box`) turns the room so its walls run along the axes (`dominant_angle_deg`: the length-weighted mean of
   the edge angles modulo a quarter turn, so a room on an angled part of the building is squared up) and writes the
@@ -736,6 +741,19 @@ checked before anything is made, then one transaction group per task (`duHast...
   and up (`apply_geometry.turn_xy`, in the planner) and `rotation` for its section box, and its wall search covers the turned box
   (`turned_extent`); a room tag placed by the plan-axes fallback offset turns that offset with the view. A task with no turn passes
   duHast nothing new. **The turn has not been run in Revit from a task**, only the duHast functions.
+- **A turn's EXACT angle is read off the walls, never an average or the simplified outline** (2026-12-02, `rls_turn::judge`; it supersedes
+  "the pairs' mean difference" above): each room's main direction is the wall direction (modulo a quarter turn, fine segments grouped within
+  0.5 degrees) with the most length, counting from a quarter of the boundary. The paired coarse walls still say which quarter and roughly how
+  far; the main directions' difference nearest that is the turn, the target's directions tried longest first and accepted within 10 degrees
+  (`AGREE_DEG`), else the coarse turn with a `plan_turn_uncertain` finding. A set pools its rooms' walls; a set's elevations are squared to
+  each room's main direction (`room_angle`). Measured on 2,882 rooms: 16 have two directions of about equal length, none has none, and
+  between same-named rooms the coarse turn is needed in 0.4% of pairs (before, 28% left the main walls more than 0.05 degrees apart). Single-room
+  elevations still follow coarse edges.
+- **A room square to the grid is never turned** (2026-12-02, `rls_turn::is_square`: its main wall direction is a multiple of a quarter turn in
+  its model's frame, within 1 degree, `SQUARE_TOLERANCE_DEG`: walls drawn a little off), whatever its template's angle or which quarter it is drawn in; a set likewise, by its rooms' walls
+  together. Only a room off the grid is turned. A set reads its template's outline as every transfer does (`template_ring`: stored on the sheet first, so a Sheets-button sheet frames a set too). Its walls are then paired by the way they FACE (`wall_pairing` with `target_square`), not by
+  shape, so the elevations and a bound room tag agree with the unturned plan; a portrait template on a landscape room therefore pairs a short
+  template wall with a long one.
 - **A SET of adjacent rooms (multi-room RLS) is previewed on the server, laid out in the viewer and made by the plug-in** (`service::rls_set`,
   `POST .../tasks/rls-set-preview`, 2026-11-13; the plan is the "Road map plan" tab of the blueprints plan). The rooms must be ONE group by the
   server's own adjacency (`service::adjacency`: a shared wall, same level, the default wall tolerance) in one model; otherwise a finding names the

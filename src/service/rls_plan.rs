@@ -34,7 +34,7 @@ use super::blueprint_geometry::{coarse_outline, dot, edges, rotate, sub, Edge, P
 use super::elevation_facing::{read_sheet, Elevation};
 use super::rls_tags::{TagPlan, TagRequest};
 use super::rls_three_d::ThreeDPlan;
-use super::rls_turn::{view_turn, wall_pairing, ViewTurn};
+use super::rls_turn::{is_square, view_turn, wall_pairing, ViewTurn};
 
 /// The sizes a sheet can be asked for; the plug-in maps each to a title block family.
 pub const SIZES: [&str; 4] = ["a0", "a1", "a2", "a3"];
@@ -327,7 +327,7 @@ pub fn transfer(sheet: &Value, template: &[Pt], target: &[Pt], request: &RlsRequ
         ));
         return (Vec::new(), notes);
     }
-    let shift = wall_pairing(&tc, &gc).map_or(0, |p| p.0);
+    let shift = wall_pairing(&tc, &gc, is_square(target)).map_or(0, |p| p.0);
     let (te, ge) = (edges(&tc), edges(&gc));
 
     // The views that can be placed, with the wall each faces.

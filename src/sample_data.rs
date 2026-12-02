@@ -167,6 +167,38 @@ fn test_solve_picks_the_sheet_whose_room_is_the_same_size() {
     std::fs::remove_dir_all(projects.parent().unwrap()).ok();
 }
 
+/// A sheet from the Sheets button links to no room: the outline stored with it frames a set's plan all the same.
+#[test]
+fn test_a_set_is_framed_by_the_outline_stored_on_an_unlinked_sheet() {
+    use crate::service::rls_set::{preview, SetRequest};
+    use crate::service::sheet_suggest;
+    use crate::sheets::SheetRecord;
+    let (state, _projects) = booted("rls-set-unlinked");
+    let ctx = sheet_suggest::context(&state, PROJECT).unwrap().expect("rooms");
+    let office = ctx.rooms().rooms.iter().find(|r| r.room.id == "2626834").expect("OFFICE 00.02");
+    let outline: Vec<[f64; 2]> = office.room.loops[0].points.iter().map(|p| [p.x * 304.8, p.y * 304.8]).collect();
+    let framing_unknown = |room_outline: Vec<[f64; 2]>| {
+        let sheet: SheetRecord = serde_json::from_value(serde_json::json!({
+            "schema_version": 1, "id": "office", "taken_at": "", "revit_sheet_id": "1", "document_title": "D",
+            "sheet_number": "1", "sheet_name": "OFFICE", "received_at": "", "room_outline": room_outline,
+            "sheet": {"view_ports": [{"vp_type": "floor plan", "view": {"view_scale": 50.0,
+                "bounding_box": {"min_x": -100000.0, "min_y": -100000.0, "max_x": 100000.0, "max_y": 100000.0}}}]}
+        }))
+        .expect("a sheet record");
+        let request = SetRequest {
+            room_ids: vec!["2626836".into(), "2626834".into()],
+            sheet_id: Some("office".into()),
+        };
+        let set = preview(&state, PROJECT, &ctx, std::slice::from_ref(&sheet), &request).unwrap();
+        set.findings.iter().any(|f| f["kind"] == "plan_framing_unknown")
+    };
+    assert!(!framing_unknown(outline), "the stored outline frames it");
+    assert!(
+        framing_unknown(Vec::new()),
+        "with neither an outline nor a room there is nothing to frame by"
+    );
+}
+
 /// A room layout sheet SET (`rls_set`): OFFICE 00.02 and WC 00.03 share a wall and make one; OFFICE and GARAGE 00.04
 /// do not. The library sheet is made here (the sample has none) with the OFFICE as its room, so the plan keeps that
 /// sheet's framing round both rooms.

@@ -34,11 +34,11 @@ use serde_json::Value;
 
 use super::adjacency::{compute_adjacency_indexed, default_wall_max};
 use super::blueprint_capture::qualify_room_in;
-use super::blueprint_geometry::{coarse_outline, dominant_angle_deg, rotate, signed_area, Pt};
+use super::blueprint_geometry::{rotate, signed_area, Pt};
 use super::connectivity::{clear_heights, HeightFrom};
-use super::elevation_facing::model_room_ring_in;
+use super::elevation_facing::{model_room_ring_in, template_ring};
 use super::rls_plan::{plan_crop_turned, PlanCrop};
-use super::rls_turn::set_turn;
+use super::rls_turn::{room_angle, set_turn, set_turn_doubt};
 use super::room_locator::RoomRef;
 use super::sheet_suggest::{enclosing_rectangle, fit_percent, Context, Signature};
 use super::task_build::finding;
@@ -246,7 +246,7 @@ fn scale_of(port: &Value) -> Option<f64> {
 
 /// The four elevations of one room (`ring`: its fine outline, model frame, mm), each at `scale`, `height_mm` tall.
 pub fn room_elevations(room_id: &str, ring: &[Pt], height_mm: f64, scale: f64) -> Vec<SetElevation> {
-    let angle = dominant_angle_deg(&coarse_outline(ring));
+    let angle = room_angle(ring);
     let local: Vec<Pt> = ring.iter().map(|&p| rotate(p, -angle)).collect();
     let (x0, x1) = local
         .iter()
