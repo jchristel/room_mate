@@ -924,7 +924,10 @@ scale are read: see Tag rules).** Rules that are expensive to get wrong:
   **Sheets and tag observations are batched by the plug-in** (`room_m.batches`, about 1 MB; they are kept one by one, unlike a snapshot, which
   streams), so a push does not grow with what is ticked; a failed batch leaves the earlier ones in and the run says how many. The sheet route
   takes `SHEETS_BODY_LIMIT_BYTES` (16 MB, for one large sheet: axum's 2 MB default refused a real push), what must arrive whole (blueprint
-  create, push and pending, tag rule import) `BUNDLE_BODY_LIMIT_BYTES` (64 MB), and tag observations keep the default. A blueprint's own sheets travel with its Export, not this.
+  create, push and pending, tag rule import) `BUNDLE_BODY_LIMIT_BYTES` (64 MB), and tag observations keep the default. **Everything of size is sent through `post_common.post_gzip`** (model snapshots as
+  NDJSON, sheets, tag observations and blueprints as one JSON document each): one compression, one log line with the size, one beside a failure.
+  Limits count the inflated bytes. How a thing is cut up follows what the server does with it: replacing state streams, things kept one by one
+  are batched, things applied together go as one body. A blueprint's own sheets travel with its Export, not this.
   **Tag rules export and import the same way, and the import DOES have an endpoint** (`POST /projects/{id}/tagrules/import`,
   `tag_rule_binding::import_generic`; `library/rulesExchange.ts`), because the extractor's `observations` route takes tags read from
   Revit and works rules out from them, never a stored rule. A file holds each rule's key, kind and samples only; one bound to a

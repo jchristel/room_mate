@@ -632,6 +632,30 @@ mod tests {
         }
     }
 
+    /// The plug-in compresses what it sends, the authored routes included: they are inside the layer that
+    /// inflates a request, and a route added outside it would read gzip as bad JSON.
+    #[tokio::test]
+    async fn test_an_authored_route_reads_a_gzipped_body() {
+        // gzip of `{"sheets":[]}`
+        const GZIPPED: &[u8] = &[
+            0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xab, 0x56, 0x2a, 0xce, 0x48, 0x4d, 0x2d, 0x29,
+            0x56, 0xb2, 0x8a, 0x8e, 0xad, 0x05, 0x00, 0xbf, 0xda, 0x02, 0x7d, 0x0d, 0x00, 0x00, 0x00,
+        ];
+        let send = |body: Body, encoding: Option<&'static str>| {
+            let mut request = Request::builder()
+                .method(Method::POST)
+                .uri("/projects/p/sheets")
+                .header(header::CONTENT_TYPE, "application/json");
+            if let Some(encoding) = encoding {
+                request = request.header(header::CONTENT_ENCODING, encoding);
+            }
+            async move { router().oneshot(request.body(body).unwrap()).await.unwrap().status() }
+        };
+        let plain = send(Body::from(r#"{"sheets":[]}"#), None).await;
+        assert_eq!(plain, send(Body::from(GZIPPED), Some("gzip")).await);
+        assert_eq!(StatusCode::BAD_REQUEST, send(Body::from(GZIPPED), None).await, "unread, it is not JSON");
+    }
+
     /// One CORS preflight, as a browser would send it.
     async fn preflight(path: &str, method: &str) -> (StatusCode, Option<String>) {
         let response = router()

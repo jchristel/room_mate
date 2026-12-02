@@ -19,7 +19,7 @@ except ImportError:  # CPython 3
 
 from room_m import task_log
 from room_m.batches import batches, kilobytes
-from room_m.post_common import _post_content
+from room_m.post_common import post_gzip_json
 
 SERVER_URL = "/projects/{}/sheets"
 
@@ -45,9 +45,6 @@ def post_sheets(project_id, pushed):
     `(ok, status, text, outcomes, sent)`: `outcomes` is the server's per-sheet answer for the batches that landed
     (empty where an answer could not be read) and `sent` how many sheets, from the first, are on the server. It
     stops at the first batch that fails; the library keeps each sheet on its own, so those before it stay."""
-    from System.Net.Http import StringContent
-    from System.Text import Encoding
-
     # ensure_ascii=False, as every other push here does: escaping a non-ASCII character under
     # IronPython 2.7 decodes with the system code page and aborts the push.
     texts = [json.dumps(_library_sheet(p), ensure_ascii=False) for p in pushed]
@@ -57,7 +54,7 @@ def post_sheets(project_id, pushed):
         body = '{"sheets": [' + ",".join(group) + "]}"
         what = "sheet batch {} of {}: {} sheet(s), {} KB".format(number, len(groups), len(group), kilobytes(body))
         task_log.info(what)
-        ok, status, text = _post_content(sheets_url(project_id), StringContent(body, Encoding.UTF8, "application/json"))
+        ok, status, text = post_gzip_json(sheets_url(project_id), body)
         if not ok:
             task_log.error("{} failed".format(what))
             return False, status, text, outcomes, sent

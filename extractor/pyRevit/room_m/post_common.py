@@ -51,6 +51,8 @@ from System.Net.Http.Headers import MediaTypeHeaderValue
 from System.Text import Encoding
 
 from room_m import server_config
+from room_m import task_log
+from room_m.batches import kilobytes
 from room_m.report import NotSent
 
 
@@ -405,12 +407,44 @@ def gzip_ndjson_body(lines):
         out.Dispose()
 
 
-def post_gzip_ndjson(url, body):
-    """POST a body from `gzip_ndjson_body` to a streaming ingest. Returns `(ok, status, text)`."""
+def gzip_text(text):
+    """`text` as gzip-compressed UTF-8, for a body built whole. UTF-8 by `Encoding`, never an escape, for the reason
+    `write_ndjson_line` records."""
+    out = MemoryStream()
+    try:
+        gz = GZipStream(out, CompressionMode.Compress)
+        data = Encoding.UTF8.GetBytes(text)
+        gz.Write(data, 0, data.Length)
+        gz.Close()  # MUST close to flush the gzip footer; do NOT skip
+        return out.ToArray()
+    finally:
+        out.Dispose()
+
+
+def post_gzip(url, body, content_type):
+    """**The one way a push of any size is sent**: `body` already gzip-compressed (the server inflates any request,
+    and its body limits count the inflated bytes). Logs the size sent, and again beside a failure, so a refused push
+    says how big it was. Returns `(ok, status, text)`."""
+    size = "{} KB compressed, to {}".format(kilobytes(body), url)
+    task_log.info("sending {}".format(size))
     content = ByteArrayContent(body)
-    content.Headers.ContentType = MediaTypeHeaderValue("application/x-ndjson")
+    content.Headers.ContentType = MediaTypeHeaderValue(content_type)
     content.Headers.Add("Content-Encoding", "gzip")
-    return _post_content(url, content)
+    ok, status, text = _post_content(url, content)
+    if not ok:
+        task_log.error("failed ({}): {}".format(status if status is not None else "not answered", size))
+    return ok, status, text
+
+
+def post_gzip_ndjson(url, body):
+    """POST a body from `gzip_ndjson_body` to a streaming ingest: a model snapshot. Returns `(ok, status, text)`."""
+    return post_gzip(url, body, "application/x-ndjson")
+
+
+def post_gzip_json(url, text):
+    """POST `text`, one JSON document: what is not streamed (sheets, tag observations, a blueprint). Returns
+    `(ok, status, text)`."""
+    return post_gzip(url, gzip_text(text), "application/json")
 
 
 def fetch_projects(url=SERVER_URL_PROJECTS):
