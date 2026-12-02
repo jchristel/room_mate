@@ -243,6 +243,7 @@ impl RoommateMcp {
             depths: Vec::new(),
             overwrite_rls: false,
             tags: Some(Default::default()),
+            ignore_base_offset: Vec::new(),
         };
         let new = roommate::service::task_build::rls_from_sheet(
             &self.state,

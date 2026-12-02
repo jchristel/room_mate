@@ -29,6 +29,8 @@ export interface RlsToolState {
   solved: Record<string, Solved>;
   /** Auto: which categories "Make" queues. */
   bands: Record<Category, boolean>;
+  /** The rooms, by id, whose base offset their elevations ignore (they start at the level). Others honour it. */
+  ignoreOffset: string[];
   /** Set: the zone's plan folded away so the sheets of the composer get the whole zone (`planHidden`). */
   planCollapsed: boolean;
 }
@@ -65,7 +67,42 @@ export const newRlsTool = (): RlsToolState => ({
   solved: {},
   bands: { green: true, yellow: false, red: false, override: true },
   planCollapsed: false,
+  ignoreOffset: [],
 });
+
+/** Revit's room property for how far a room's floor is from its level, mm (`task_build::base_offset_mm`). */
+const BASE_OFFSET = "Base Offset";
+
+/** A room's base offset, mm, or null when it has none. */
+export function baseOffsetMm(room: { properties?: Record<string, { value: string }> }): number | null {
+  const mm = Number(room.properties?.[BASE_OFFSET]?.value);
+  return Number.isFinite(mm) && Math.abs(mm) >= 0.5 ? mm : null;
+}
+
+export interface OffsetRoom {
+  id: string;
+  name: string;
+  mm: number;
+}
+
+/** Those of the rooms `ids` that have a base offset, in that order: what is flagged before tasks are made. */
+export function offsetRooms(rooms: readonly { id: string; name?: string; properties?: Record<string, { value: string }> }[], ids: readonly string[]): OffsetRoom[] {
+  const byId = new Map(rooms.map((r) => [r.id, r]));
+  return ids.flatMap((id) => {
+    const room = byId.get(id);
+    const mm = room ? baseOffsetMm(room) : null;
+    return room && mm !== null ? [{ id, name: room.name ?? id, mm }] : [];
+  });
+}
+
+/** Say for the rooms `ids` whether their elevations ignore the offset. */
+export function setIgnoreOffset(s: RlsToolState, ids: readonly string[], ignore: boolean): RlsToolState {
+  const rest = s.ignoreOffset.filter((id) => !ids.includes(id));
+  return { ...s, ignoreOffset: ignore ? [...rest, ...ids] : rest };
+}
+
+/** The ids of `ids` whose offset is to be ignored: what a request carries. */
+export const ignoredOf = (s: RlsToolState, ids: readonly string[]): string[] => ids.filter((id) => s.ignoreOffset.includes(id));
 
 /** Whether the zone's plan is folded away for the set composer. Only while there are rooms to lay out: with none the
  *  plan is where the next set is picked, so it comes back by itself (after a save, or the last room taken off). */

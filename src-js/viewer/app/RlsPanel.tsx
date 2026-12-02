@@ -11,6 +11,8 @@ import { SheetPreview } from "../../ui/sheet/SheetPreview.js";
 import type { Room } from "../../renderer/types.js";
 import {
   autoBatches,
+  ignoredOf,
+  offsetRooms,
   categoryOf,
   chooseSheet,
   doneRoomIds,
@@ -26,6 +28,7 @@ import {
   type Made,
   type RlsMode,
 } from "../rlsTool.js";
+import { RlsOffsets } from "./RlsOffsets.js";
 import { RlsSetPanel } from "./RlsSetPanel.js";
 import { getLibrarySheet, listLibrarySheets, makeRlsTasks, solveRooms, type LibrarySheet, type LibrarySheetRecord } from "./rlsData.js";
 import { getState, patchZoneRls, setZoneRlsMode, type ZoneRow } from "./store.js";
@@ -110,6 +113,7 @@ export function RlsPanel({ zone, rooms }: { zone: ZoneRow; rooms: readonly Room[
       tool.roomIds,
       tool.overwrite,
       Boolean(sheets?.find((s) => s.id === tool.sheetId)?.blueprint),
+      ignoredOf(tool, tool.roomIds),
     );
     setBusy(false);
     if (typeof answer === "string") return setNotice(answer);
@@ -128,7 +132,8 @@ export function RlsPanel({ zone, rooms }: { zone: ZoneRow; rooms: readonly Room[
     setNotice(null);
     const made: Made[] = [];
     for (const [sheet, ids] of batches) {
-      const answer = await makeRlsTasks(project, sheet, ids, tool.overwrite, Boolean(sheets?.find((x) => x.id === sheet)?.blueprint));
+      const withTags = Boolean(sheets?.find((x) => x.id === sheet)?.blueprint);
+      const answer = await makeRlsTasks(project, sheet, ids, tool.overwrite, withTags, ignoredOf(tool, ids));
       if (typeof answer === "string") {
         setBusy(false);
         return setNotice(answer);
@@ -139,12 +144,20 @@ export function RlsPanel({ zone, rooms }: { zone: ZoneRow; rooms: readonly Room[
     setNotice(madeText(made));
   };
 
-  if (tool.mode === "set") return <RlsSetPanel zoneId={zoneId} tool={tool} project={project} sheets={sheets} name={name} />;
+  if (tool.mode === "set") {
+    return (
+      <>
+        <RlsOffsets zoneId={zoneId} tool={tool} rooms={offsetRooms(payload?.rooms ?? [], tool.roomIds)} />
+        <RlsSetPanel zoneId={zoneId} tool={tool} project={project} sheets={sheets} name={name} />
+      </>
+    );
+  }
 
   if (auto) {
     const nameOf = (id: string) => rooms.find((r) => r.id === id)?.name ?? id;
     const best = focus ? tool.solved[focus]?.choices[0] : undefined;
     return (
+      <>
       <div className="routeBar rlsBar">
         <strong>RLS</strong>
         <select className="picker" value={tool.mode} onChange={(e) => mode(e.target.value as RlsMode)} aria-label="RLS mode">
@@ -200,6 +213,8 @@ export function RlsPanel({ zone, rooms }: { zone: ZoneRow; rooms: readonly Room[
           Close
         </button>
       </div>
+      <RlsOffsets zoneId={zoneId} tool={tool} rooms={offsetRooms(payload?.rooms ?? [], [...batches.values()].flat())} />
+      </>
     );
   }
 
@@ -247,6 +262,7 @@ export function RlsPanel({ zone, rooms }: { zone: ZoneRow; rooms: readonly Room[
           Close
         </button>
       </div>
+      <RlsOffsets zoneId={zoneId} tool={tool} rooms={offsetRooms(payload?.rooms ?? [], tool.roomIds)} />
       {record ? (
         <div className="rlsPreview">
           <SheetPreview record={record} />

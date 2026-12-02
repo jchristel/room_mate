@@ -27,12 +27,13 @@ export async function makeRlsTasks(
   roomIds: readonly string[],
   overwrite: boolean,
   withTags: boolean,
+  ignoreBaseOffset: readonly string[],
 ): Promise<Made[] | string> {
   try {
     const res = await fetch(`${base(project)}/tasks`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ kind: "create_rls", sheet_id: sheetId, room_ids: roomIds, overwrite_rls: overwrite, with_tags: withTags }),
+      body: JSON.stringify({ kind: "create_rls", sheet_id: sheetId, room_ids: roomIds, overwrite_rls: overwrite, with_tags: withTags, ignore_base_offset: ignoreBaseOffset }),
       cache: "no-store",
     });
     return res.ok ? ((await res.json()) as Made[]) : (await res.text()).trim() || `HTTP ${res.status}`;

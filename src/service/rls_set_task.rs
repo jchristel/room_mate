@@ -23,9 +23,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::rls_plan::PlanCrop;
-use super::rls_set::{preview, SetPreview, SetRequest, SetViews};
+use super::rls_set::{preview, SetPreview, SetRequest, SetRoom, SetViews};
 use super::sheet_suggest::Context;
-use super::task_build::{finding, room_facts_in};
+use super::task_build::{base_offset_finding, finding, room_facts_in};
 use super::ServiceError;
 use crate::service::blueprint_model::BlueprintSheet;
 use crate::sheets::SheetRecord;
@@ -49,6 +49,9 @@ pub struct SetTaskRequest {
     /// Views a person chose not to make.
     #[serde(default)]
     pub left_out: Vec<String>,
+    /// The rooms, by id, whose base offset their elevations ignore (`rls_plan::RlsRequest`).
+    #[serde(default)]
+    pub ignore_base_offset: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -98,6 +101,9 @@ pub struct SetPlanTask {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SetMarker {
     pub room_id: String,
+    /// This room's elevations start at its level, not at its base offset.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub ignore_base_offset: bool,
     pub location: [f64; 2],
     pub views: Vec<SetElevationView>,
 }
@@ -271,7 +277,8 @@ pub fn set_task(
     let model_id = ordered[0].model_id.clone();
 
     let room_ids: Vec<&str> = ordered.iter().map(|r| r.room_id.as_str()).collect();
-    let markers = set_markers(&room_ids, views, &made);
+    let mut markers = set_markers(&room_ids, views, &made);
+    flag_base_offsets(&ordered, &request.ignore_base_offset, &mut markers, &mut findings);
 
     let plan = RlsSetPlan {
         sheet_size: request.sheet_size.trim().to_ascii_lowercase(),
@@ -321,6 +328,18 @@ pub fn set_task(
     })
 }
 
+/// Flag each room of the set that has a base offset, and mark the markers of those whose elevations ignore it.
+fn flag_base_offsets(rooms: &[&SetRoom], ignore: &[String], markers: &mut [SetMarker], findings: &mut Vec<Value>) {
+    for r in rooms {
+        let Some(mm) = r.base_offset_mm else { continue };
+        let ignored = ignore.contains(&r.room_id);
+        findings.push(base_offset_finding(r.number.as_deref().unwrap_or(&r.name), mm, ignored));
+        for marker in markers.iter_mut().filter(|m| m.room_id == r.room_id) {
+            marker.ignore_base_offset = ignored;
+        }
+    }
+}
+
 /// Each room's marker with the elevations of it that are made, in `rooms`' order; a room with none made has no marker.
 fn set_markers(rooms: &[&str], views: &SetViews, made: &BTreeSet<&str>) -> Vec<SetMarker> {
     rooms
@@ -341,7 +360,12 @@ fn set_markers(rooms: &[&str], views: &SetViews, made: &BTreeSet<&str>) -> Vec<S
                 })
                 .collect();
             let location = of_room.first()?.marker;
-            (!kept.is_empty()).then(|| SetMarker { room_id: room.to_string(), location, views: kept })
+            (!kept.is_empty()).then(|| SetMarker {
+                room_id: room.to_string(),
+                ignore_base_offset: false,
+                location,
+                views: kept,
+            })
         })
         .collect()
 }
@@ -465,6 +489,7 @@ mod tests {
             sheet_id: "s".to_string(),
             sheet_size: "a3".to_string(),
             overwrite_rls: false,
+            ignore_base_offset: Vec::new(),
             sheets: sheets
                 .into_iter()
                 .map(|views| SheetLayout {

@@ -151,8 +151,9 @@ EntityExporter = namedtuple(
 # model's rooms had to land before its doors were attempted, because the server
 # refused a doors push to a model with no rooms. The server no longer asks: it
 # resolves a door's rooms itself, and "the rooms have not arrived yet" is a state
-# it reports rather than refuses. So the buckets are independent, and there is no
-# ordering left for the table to encode. Windows and FF&E inherit that.
+# it reports rather than refuses. So there is no ordering left for the table to
+# encode. The one rule is the run's, not an entity's: a rooms push that does not
+# succeed holds back the rest of that run (`export_form.push_buckets`).
 ENTITY_EXPORTERS = {
     ROOMS: EntityExporter(
         export_model=rooms_exporter.export_model,
@@ -520,7 +521,7 @@ def _push_sheets(project, assignments, selected_doc, phase_name, return_value, f
     with each. `assignments` is a list of `(sheet entry, room or None, rooms)`; see `read_sheets`.
 
     The slow part is reading (duHast converts every view of a sheet), so the same progress bar the export shows
-    steps once per sheet; a second bar covers the single request that sends them. One line per sheet follows:
+    steps once per sheet; a second bar covers the requests that send them, in batches. One line per sheet follows:
     `exported sheet 101 Ground Plan [ok]`."""
     pushed, failures = [], []
     total = len(assignments)
@@ -544,11 +545,15 @@ def _push_sheets(project, assignments, selected_doc, phase_name, return_value, f
         return
     with forms.ProgressBar(title="Sending {} sheet(s) to the server".format(len(pushed)), cancellable=False) as pb:
         pb.update_progress(0, max_value=1)
-        ok, status, text, outcomes = post_sheets(project["id"], pushed)
+        ok, status, text, outcomes, sent = post_sheets(project["id"], pushed)
         pb.update_progress(1, max_value=1)
     if not ok:
-        run_report.server_failure("Sheet push", status, text, return_value)
-        return
+        hint = "{} of {} sheet(s) were sent before this and are in the library.".format(sent, len(pushed)) if sent else None
+        run_report.server_failure("Sheet push", status, text, return_value, hint=hint)
+        if not sent:
+            return
+        # what did arrive is reported, and its tags sent, like any other push
+        pushed = pushed[:sent]
     names = dict((p.get("sheet_number"), p.get("sheet_name")) for p in pushed)
     for outcome in outcomes:
         line = describe_outcomes([outcome], names)[0]
@@ -1026,9 +1031,11 @@ def _run_session(project, doc, model_id, claim, prompts, return_value):
             outcome["unhandled"]))
     for line in outcome["errors"]:
         return_value.update_sep(False, line)
-    failed = [r for r in outcome["reports"] if r.get("status") in ("failed", "aborted")]
+    not_done = task_session.not_done(claimed, outcome["reports"])
     if claimed:
-        return_value.append_message("{} report(s) sent, {} failed or aborted".format(len(outcome["reports"]), len(failed)))
+        return_value.append_message("{} report(s) sent, {} failed or aborted".format(len(outcome["reports"]), len(not_done)))
+    for line in not_done:
+        _fail(return_value, line)
     return outcome
 
 
@@ -1470,14 +1477,13 @@ def _run_export(selected_docs, project, phase_name, entities, return_value, form
     if cancelled:
         return return_value
 
-    for entity in entities:
-        entries = buckets[entity]
-        if not entries:
-            # Nothing was read for this entity at all -- every model failed,
-            # and each failure is already on `return_value`. Posting an empty
-            # bucket would only add a second, vaguer complaint.
-            continue
-        ENTITY_EXPORTERS[entity].post_bucket(run_envelope, entries, return_value)
+    # rooms first, and nothing after a rooms push that did not succeed (`export_form.push_buckets`)
+    held = export_form.push_buckets(
+        entities, buckets,
+        lambda entity, entries: ENTITY_EXPORTERS[entity].post_bucket(run_envelope, entries, return_value))
+    if held:
+        _fail(return_value, "{}: not sent, because the rooms push did not succeed. Fix that, or export without "
+                            "Rooms".format(", ".join(held)))
 
 
 

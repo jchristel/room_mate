@@ -20,7 +20,7 @@ are tagged in the plan where Revit puts a room tag by default (no tag rules for 
 **Not yet run in Revit.**
 """
 
-from Autodesk.Revit.DB import BuiltInParameter, TransactionGroup, ViewFamily, XYZ
+from Autodesk.Revit.DB import TransactionGroup, ViewFamily, XYZ
 
 from duHast.Revit.Common.transaction import in_transaction_group
 from duHast.Revit.Rooms.room_tags_create import create_room_tag_without_transaction_wrapper
@@ -40,6 +40,9 @@ from room_m.utils.rooms import level_z_ft
 
 
 class RlsSetWriter(RlsWriter):
+    # the server counts a set's four sides as slots 0, 2, 4, 6 of a marker of eight (`service::rls_set`)
+    _slots_numbered_for = 8
+
     def __init__(self, doc, facts):
         RlsWriter.__init__(self, doc, facts)
         self._sheets = []
@@ -169,8 +172,7 @@ class RlsSetWriter(RlsWriter):
             room = views[0]["room"]
             level = room.Level
             self._level_z = level_z_ft(room, level)
-            base = room.get_Parameter(BuiltInParameter.ROOM_LOWER_OFFSET)
-            bottom = self._level_z + (base.AsDouble() if base is not None else 0.0)
+            bottom = self._bottom_of(room, views[0].get("ignore_base_offset"))
             phase = get_room_phase(self.doc, room)
             self._marker(views, view_type, level, phase, plan_view, plan, self._sheets[0], notes, bottom)
         self._level_z = lead_z

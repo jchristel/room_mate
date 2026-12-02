@@ -174,5 +174,44 @@ class Panel(unittest.TestCase):
             self.assertTrue(os.path.isdir(os.path.join(self.EXT, "RoomMate.panel", button + ".pushbutton")), button)
 
 
+class NoRoomsToSend(unittest.TestCase):
+    SCOPED = {"scope": {"levels": ["1"]}}
+
+    def test_a_whole_model_push_leaves_out_a_model_that_wrote_none(self):
+        self.assertTrue(pf.no_rooms_to_send({}, 0, set()))
+        self.assertTrue(pf.no_rooms_to_send({}, 0, set(["7"])), "unplaced only: the server would refuse it")
+        self.assertFalse(pf.no_rooms_to_send({}, 3, set(["7"])))
+
+    def test_a_scoped_push_may_clear_a_level_of_a_model_that_has_rooms(self):
+        self.assertFalse(pf.no_rooms_to_send(self.SCOPED, 0, set(["7"])))
+        self.assertTrue(pf.no_rooms_to_send(self.SCOPED, 0, set()), "no room in the phase anywhere: a facade")
+
+
+class PushBuckets(unittest.TestCase):
+    BUCKETS = {"rooms": ["r"], "doors": ["d"], "ffe": ["f"], "floors": []}
+    ENTITIES = ("doors", "rooms", "ffe", "floors")
+
+    def run_with(self, refused=(), entities=ENTITIES, buckets=BUCKETS):
+        sent = []
+
+        def post(entity, entries):
+            sent.append(entity)
+            return entity not in refused
+
+        return sent, form.push_buckets(entities, buckets, post)
+
+    def test_rooms_go_first_and_an_empty_bucket_is_not_pushed(self):
+        self.assertEqual((["rooms", "doors", "ffe"], []), self.run_with())
+
+    def test_a_refused_rooms_push_sends_nothing_else(self):
+        self.assertEqual((["rooms"], ["doors", "FF&E"]), self.run_with(refused=("rooms",)))
+
+    def test_another_entity_refused_holds_nothing_back(self):
+        self.assertEqual((["rooms", "doors", "ffe"], []), self.run_with(refused=("doors",)))
+
+    def test_a_run_without_rooms_pushes_everything(self):
+        self.assertEqual((["doors", "ffe"], []), self.run_with(entities=("doors", "ffe"), refused=("doors",)))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -112,7 +112,13 @@ class Problems(unittest.TestCase):
     def test_a_complete_form_has_nothing_to_say(self):
         combos = dict((name, "x") for name, _o, _p in form.COMBOS)
         texts = dict((name, "{Number}") for name, _k in form.TEXTS)
+        # each kind of view needs a name of its own
+        texts["tb_view_name_plan"] = "{Number} PLAN"
         texts["tb_view_name_elevation"] = "{Number} ELEV {Seq_Counter}"
+        texts["tb_view_name_three_d"] = "{Number} 3D"
+        texts["tb_view_name_schedule"] = "{Number} SCHEDULE"
+        texts["tb_set_view_name_plan"] = "{Rooms:Number} PLAN"
+        texts["tb_set_view_name_three_d"] = "{Rooms:Number} 3D"
         texts["tb_set_sheet_number"] = "{Number}-{Sheet_Counter}"
         self.assertEqual([], form.problems(form.to_settings({}, combos, texts), self.PARAMS))
 

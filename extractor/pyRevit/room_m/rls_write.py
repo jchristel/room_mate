@@ -434,9 +434,7 @@ class RlsWriter(object):
         if not plan["elevations"]:
             return
         view_type = self.facts._view_type(ViewFamily.Elevation, plan["elevation_view_type"])
-        # the bottom of every elevation is the floor of THIS room: its level plus its base offset
-        base = room.get_Parameter(BuiltInParameter.ROOM_LOWER_OFFSET)
-        bottom = self._level_z + (base.AsDouble() if base is not None else 0.0)
+        bottom = self._bottom_of(room, plan.get("ignore_base_offset"))
         by_marker = {}
         order = []
         for e in plan["elevations"]:
@@ -447,6 +445,20 @@ class RlsWriter(object):
             by_marker[key].append(e)
         for key in order:
             self._marker(by_marker[key], view_type, level, phase, plan_view, plan, sheet, notes, bottom)
+
+    def _bottom_of(self, room, ignore_offset):
+        """The bottom of every elevation of `room` (`apply_geometry.elevation_bottom_ft`); `_level_z` is its level."""
+        base = room.get_Parameter(BuiltInParameter.ROOM_LOWER_OFFSET)
+        return geo.elevation_bottom_ft(self._level_z, base.AsDouble() if base is not None else None, ignore_offset)
+
+    # the size of the marker the task's slot numbers count; None: the template's, read from the views
+    _slots_numbered_for = None
+
+    def _slots(self, marker, elevations):
+        """The slot of `marker` each of its elevations goes on (`apply_geometry.marker_slots`)."""
+        return geo.marker_slots(
+            [e["marker_index"] for e in elevations], [e["looks"] for e in elevations],
+            marker.MaximumViewCount, self._slots_numbered_for)
 
     def _marker(self, elevations, view_type, level, phase, plan_view, plan, sheet, notes, bottom):
         first = elevations[0]
@@ -459,11 +471,11 @@ class RlsWriter(object):
         ).result[0]
 
         made = []
-        for e in elevations:
+        for e, slot in zip(elevations, self._slots(marker, elevations)):
             outcome = self._step(
                 "RoomMate: {}".format(e["name"]),
-                lambda e=e: create_elevation_on_marker_without_transaction_wrapper(
-                    self.doc, marker, plan_view, e["marker_index"], e["name"], phase.Id),
+                lambda e=e, slot=slot: create_elevation_on_marker_without_transaction_wrapper(
+                    self.doc, marker, plan_view, slot, e["name"], phase.Id),
             )
             made.append((e, outcome.result[0]))
             # the template's view id says which server tags belong to this new view

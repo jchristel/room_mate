@@ -317,10 +317,13 @@ export interface SetTaskBody {
   overwrite_rls: boolean;
   sheets: { views: { view: string; x_mm: number; y_mm: number }[] }[];
   left_out: string[];
+  /** The rooms whose base offset their elevations ignore. */
+  ignore_base_offset?: string[];
 }
 
-export function setTaskBody(roomIds: readonly string[], sheetId: string, size: PaperSize, overwrite: boolean, l: Layout): SetTaskBody {
+export function setTaskBody(roomIds: readonly string[], sheetId: string, size: PaperSize, overwrite: boolean, l: Layout, ignoreBaseOffset: readonly string[] = []): SetTaskBody {
   return {
+    ...(ignoreBaseOffset.length > 0 ? { ignore_base_offset: [...ignoreBaseOffset] } : {}),
     kind: "create_rls_set",
     room_ids: [...roomIds],
     sheet_id: sheetId,

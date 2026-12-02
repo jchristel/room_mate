@@ -641,7 +641,9 @@ claimed task `in_progress` for a run that ended. That claim-dispatch-free sequen
 **`room_mate.tasks_unattended(doc, project_id, proceed_with_warnings, say, model_id)`**, the same run for a batch flow (Revit Batch Processor): every queued
 task of `model_id` (default `doc.Title`; a batch run's local or detached copy may carry another title) is claimed, nobody is asked (`task_session.Unattended`: warned tasks abort unless told to proceed, RLS settings that need
 attention abort the create-RLS tasks and are never edited), the server address is read from `doc` for the run, and saving is the caller's.
-The handlers take a prompts object (`_Asking` for the button), never `forms`. **Not run in Revit.** **Every step is logged** (`room_m/task_log.py`: `RoomMate\RoomMate.log` in the application data,
+The handlers take a prompts object (`_Asking` for the button), never `forms`. **Not run in Revit.** **A run with a failed or aborted task is not clean** (`task_session.not_done`): each is said as a [FAILED] line and the Result goes red,
+unattended too. **A push the plug-in never sent is not an unreachable server**: both have no status, so a refusal and `ServerNotSet` carry
+`report.NotSent` text and `server_failure` says the reason. **Every step is logged** (`room_m/task_log.py`: `RoomMate\RoomMate.log` in the application data,
 written line by line so the last one says where a run that died silently stopped; one open-append-close per line with no `logging` module or duHast logger (both left a run's log empty on a machine; it says why when it cannot start); it never raises, and does nothing until `tasks_entry` starts it). The sheet handler (`room_m/rls_task.py`
 plans, `room_m/rls_write.py` writes) makes room layout sheets from `create_rls` tasks, **and has run in Revit end to end (2026-11-01)**; the item-placing handler (`apply_write`) has not. Order: the model's RLS settings first (extensible
 storage, `rls` key; missing or incomplete ones open the settings window, still incomplete = stop), then the claim, then the WHOLE list is
@@ -690,7 +692,11 @@ checked before anything is made, then one transaction group per task (`duHast...
   (`_level_z_of`: its bounding box bottom minus its Base Offset, which is the internal frame whatever the survey point) for every z it writes; `Level.ProjectElevation` is the
   documented alternative ("relative to project origin"), not used because that origin is not defined as the internal one. `apply_write` (item placement) still uses
   `level.Elevation` and has not been checked against this; neither has the level elevation duHast puts in the rooms export.
-- **An elevation's crop box is bottom-aligned with THIS room's floor** (the room's level elevation plus its Base Offset, `ROOM_LOWER_OFFSET`), and its top is that plus the template
+- **An elevation's crop box is bottom-aligned with THIS room's floor** (the room's level elevation plus its Base Offset, `ROOM_LOWER_OFFSET`),
+  **unless the task says to ignore the offset** (`ignore_base_offset`, then the level; `apply_geometry.elevation_bottom_ft`). A person chooses
+  per room when the task is made: the viewer's RLS tool flags every picked room with a "Base Offset" and honours it unless told otherwise, and
+  every such task carries a `room_base_offset` finding saying which was done. Neither is guessed: a real model has 97 rooms at -300 (a habit)
+  and others at -1200 that may be real floors, and its top is that plus the template
   view's crop height. The writer reads the crop box back and says in the notes when the bottom or the height is not what was asked. A new 3D view's crop box is fitted tightly
   round the section box as the camera sees it (the extent of its eight corners on the view's right and up axes).
 - **The 3D view type is a setting** (`three_d_view_type`, "3D view type" in the settings window). It is not part of "complete settings" (a project with no 3D views never needs one), but a task whose template has a 3D viewport aborts if none is chosen or the model lacks it.
@@ -703,7 +709,7 @@ checked before anything is made, then one transaction group per task (`duHast...
   kinds with the same style share one run, numbered elevations, then the plan, then 3D; a kind with its own style starts again at 1 or A. Revit
   numbers a new viewport itself and allows each number once per sheet, so after every viewport exists the writer parks them all on
   `place holder n` and only then sets the real numbers (`rls_write._number_details`). **Run in Revit** as part of the first RLS.
-- **Each kind of view has its own view name logic** (`view_name_plan` / `_elevation` / `_three_d` / `_schedule`, `rls_settings.VIEW_NAMES`, 2026-11-08), in that kind's group of the window: fixed text, `{Room Parameter}` and `{Seq_Counter}` (the view's place among its kind, elevations marker by marker, as for the titles). The elevation one must name `{Seq_Counter}` (`validate`), the 3D one is asked for only by a template with a 3D viewport, and two views of one sheet given one name abort (`VIEW_EXISTS`). **A model saved with the old single `view_name`** reads it per kind with the old endings (`with_view_names`: ` PLAN`, ` ELEV {Seq_Counter}`, ` 3D`, ` SCHEDULE`; an elevation was ` ELEV m-n` before) until the window saves it per kind, which drops `view_name`. The viewport type stays one setting for every kind. The schedule's FIRST filter is set to the room number. **Not run in Revit.**
+- **Each kind of view has its own view name logic** (`view_name_plan` / `_elevation` / `_three_d` / `_schedule`, `rls_settings.VIEW_NAMES`, 2026-11-08), in that kind's group of the window: fixed text, `{Room Parameter}` and `{Seq_Counter}` (the view's place among its kind, elevations marker by marker, as for the titles). The elevation one must name `{Seq_Counter}` (`validate`), two kinds with the same logic are an error there (a warning for the 3D one and a set's own, which not every sheet reads),, the 3D one is asked for only by a template with a 3D viewport, and two views of one sheet given one name abort (`VIEW_EXISTS`). **A model saved with the old single `view_name`** reads it per kind with the old endings (`with_view_names`: ` PLAN`, ` ELEV {Seq_Counter}`, ` 3D`, ` SCHEDULE`; an elevation was ` ELEV m-n` before) until the window saves it per kind, which drops `view_name`. The viewport type stays one setting for every kind. The schedule's FIRST filter is set to the room number. **Not run in Revit.**
 - **Each view's Title on Sheet comes from a template per kind** (`title_on_sheet_plan` / `_elevation` / `_three_d` / `_schedule`, in the model's `rls` settings, a "Title on sheet" section of the window): fixed text, `{Room Parameter}` and `{Seq_Counter}`, the viewport's place among the viewports of its kind on the sheet from 1 (elevations in the order they are named, marker by marker; the plan and the schedule are 1). `rls_task._title_renderer` fills it (a room parameter the room lacks aborts, as the naming logic does), `rls_write._title_on_sheet` writes it to `BuiltInParameter.VIEW_DESCRIPTION` (the API's `ParameterTypeId.ViewDescription`, "Title on Sheet") before the viewport is placed. Optional: empty keeps Revit's title (the view name); a view without the parameter or one that refuses it is a note, never an abort. `{Seq_Counter}` means nothing in the sheet number and name, and `validate` flags it there. Plug-in only; the server knows nothing of it. **Run in Revit** (2026-11-08); whether the schedule's was among those checked is not recorded.
   The plan view type is assumed to carry its view template; none is applied. Free-text sheet content, a number of sheets other than one per
   task, FF&E placement and the rectangle round a chosen item are **not done** (elevation tags are: `rls_write._elevation_tags`, from `rls.tags`).
@@ -749,6 +755,11 @@ checked before anything is made, then one transaction group per task (`duHast...
   placed whole on several sheets, once on each ("Place again"; decided 2026-11-14: repeated, never split). A paper
   change moves nothing; what no longer fits is a finding. **A view too big for the paper at all** (the plan of a large set at
   1:50) is its own finding (`too_big`), red and first, whether placed or waiting, naming the smallest A size that holds it or saying none does. The drawable area is the sheet less `MARGIN_MM` until the title block's is known.
+  **How many slots a marker has is its elevation mark family's** (eight on House A, four on a real project, whose set failed at slot 4). A task's
+  slot numbers count the marker they came from, so the plug-in maps them onto the new marker's `MaximumViewCount`
+  (`apply_geometry.marker_slots`): a set's are the server's, of eight; a single room's are the template marker's, whose size no export
+  carries, so it is read from how far apart the views look (both directions, four to eight and eight to four). A view facing the wrong way
+  is a note. **Not run in Revit.**
   **Save queues ONE `create_rls_set` task** (`service::rls_set_task`, 2026-11-14): the request sends only WHERE (view ids at their top
   left corner); the server re-runs the preview from the same rooms and sheet, so every crop, line and size in the task is its own. A view
   unknown, placed twice (a schedule: twice on one sheet), or neither placed nor left out, and an empty sheet, refuse the task (the layout IS the task); past the paper is
@@ -909,8 +920,11 @@ scale are read: see Tag rules).** Rules that are expensive to get wrong:
   (the ticked sheets in multi-selection, else the filtered list) leaves out `room` and `blueprint` -- the two references the server never
   validates -- and keeps the outline, figures and labels a sheet uses, plus no pending or rejected pushes. **An import is the extractor's own
   push (`POST /sheets`), so it needs no endpoint**: identity, an update, and a renumbered sheet waiting for a decision are the server's, and
-  a bare push never unbinds a sheet the library already has bound. The page sends it in batches (`batches`: 50 sheets or about 1 MB) because
-  the route has no body limit of its own. A blueprint's own sheets travel with its Export, not this.
+  a bare push never unbinds a sheet the library already has bound. The page sends it in batches (`batches`: 50 sheets or about 1 MB).
+  **Sheets and tag observations are batched by the plug-in** (`room_m.batches`, about 1 MB; they are kept one by one, unlike a snapshot, which
+  streams), so a push does not grow with what is ticked; a failed batch leaves the earlier ones in and the run says how many. The sheet route
+  takes `SHEETS_BODY_LIMIT_BYTES` (16 MB, for one large sheet: axum's 2 MB default refused a real push), what must arrive whole (blueprint
+  create, push and pending, tag rule import) `BUNDLE_BODY_LIMIT_BYTES` (64 MB), and tag observations keep the default. A blueprint's own sheets travel with its Export, not this.
   **Tag rules export and import the same way, and the import DOES have an endpoint** (`POST /projects/{id}/tagrules/import`,
   `tag_rule_binding::import_generic`; `library/rulesExchange.ts`), because the extractor's `observations` route takes tags read from
   Revit and works rules out from them, never a stored rule. A file holds each rule's key, kind and samples only; one bound to a
@@ -1512,11 +1526,18 @@ first. Until then a dev machine loads both, and the panel appears twice.
   one in both.
 
 **A run exports every selected model first, then pushes one bucket per entity.**
-So `entities` no longer carries a push *order* — the buckets are independent, and
+So `entities` no longer carries a push *order*, and
 `ENTITY_EXPORTERS` lost its `blocking` flag with the server gate that justified
 it. A cancelled run pushes nothing at all rather than sending the models read so
 far: a partial run stored under one snapshot id would read downstream as "these
 are the documents that were exported together", which would be a lie.
+
+**Rooms go first, and a rooms push that
+does not succeed holds back every other push of the run** (`export_form.push_buckets`, 2026-12-02): a level-scoped run under the wrong phase had
+its rooms refused and then stored 0 doors and FF&E, clearing those levels. The rooms bucket is the whole run's, so one model the server refuses
+holds back all of them. **So a model with no rooms to send is left out of the rooms push and said so**
+(`phase_filter.no_rooms_to_send`, `post_rooms.post_payload_stream`): a facade model does not cost the run. A level-scoped push leaves one out only
+when it has no room in the phase anywhere, since sending none for a level clears it. With no model left the push is refused.
 
 A doors-only push does **not** check that rooms are on the server first, and now
 neither does the server. Doors may be pushed before their rooms; an unresolvable

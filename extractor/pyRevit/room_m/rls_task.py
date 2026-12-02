@@ -404,6 +404,8 @@ def build(task, settings, values):
         "elevation_tags": _elevation_tags(task),
         "room_tag_head": _room_tag_head(task),
         "plan_crop": plan_crop,
+        # a person's choice when the task was made: elevations start at the level, not at the room's base offset
+        "ignore_base_offset": bool((task.get("rls") or {}).get("ignore_base_offset")),
     }
     # where a person moved a viewport (the tasks page): the writer asks each item for `centre_mm`, as a set's does
     moves = _moves(task)
@@ -418,6 +420,27 @@ def build(task, settings, values):
     plan["detail_numbers"] = detail_numbers.assign(
         {"elevation": len(elevations), "plan": 1, "three_d": len(three_ds)}, settings)
     return plan, aborts
+
+
+def name_clashes(named):
+    """The views given one name, as words: `'RLS 012' (plan, 3D view, schedule)`. `named` is `[(what, name), ...]`;
+    empty when every name is its own. Names are compared as Revit does, without case."""
+    by_name = {}
+    for what, name in named:
+        by_name.setdefault(name.strip().lower(), []).append((what, name))
+    out = []
+    for key in sorted(by_name):
+        views = by_name[key]
+        if len(views) < 2:
+            continue
+        kinds, counts = [], {}
+        for what, _name in views:
+            if what not in counts:
+                kinds.append(what)
+            counts[what] = counts.get(what, 0) + 1
+        out.append("'{}' ({})".format(views[0][1], ", ".join(
+            "{} {}s".format(counts[k], k) if counts[k] > 1 else k for k in kinds)))
+    return ", ".join(out)
 
 
 def check(task, settings, facts, taken):
@@ -475,19 +498,18 @@ def check(task, settings, facts, taken):
     number = plan["number"]
     if number in taken["sheets"] or facts.sheet_exists(number):
         aborts.append(finding(SHEET_EXISTS, "{}: sheet {} already exists".format(label, number)))
-    names = [plan["plan_name"], plan["schedule_name"]] + [e["name"] for e in plan["elevations"]] + [v["name"] for v in plan["three_ds"]]
+    named = ([("plan", plan["plan_name"]), ("schedule", plan["schedule_name"])]
+             + [("elevation", e["name"]) for e in plan["elevations"]] + [("3D view", v["name"]) for v in plan["three_ds"]])
+    names = [n for _what, n in named]
     in_use = list(facts.views_in_use(names)) + [n for n in names if n.strip().lower() in taken["views"]]
     if in_use:
         aborts.append(finding(VIEW_EXISTS, "{}: a view named {} already exists".format(
             label, ", ".join("'{}'".format(n) for n in sorted(set(in_use))))))
     # the view name logic of two kinds, or one without {Seq_Counter}, can give two views of this sheet one name
-    seen, twice = set(), set()
-    for n in names:
-        key = n.strip().lower()
-        (twice if key in seen else seen).add(key)
-    if twice:
-        aborts.append(finding(VIEW_EXISTS, "{}: the view name logic gives more than one view the name {}".format(
-            label, ", ".join("'{}'".format(n) for n in sorted(set(n for n in names if n.strip().lower() in twice))))))
+    clashes = name_clashes(named)
+    if clashes:
+        aborts.append(finding(VIEW_EXISTS, "{}: the view name logic gives more than one view the name {}. "
+                                           "Change the view name logic of those kinds in the RLS settings".format(label, clashes)))
 
     if plan["room_tag"] is None or not facts.tag_type_exists("room", plan["room_tag"]):
         warnings.append(finding(NO_ROOM_TAG, "{}: no room tag is defined (or it is not in the model): the room is not tagged".format(label)))

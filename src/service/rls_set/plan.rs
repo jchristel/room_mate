@@ -2,6 +2,7 @@
 //! the views of each room and the fallback crop. The request and response types, and the preview itself, are in `mod.rs`.
 
 use super::*;
+use crate::service::task_build::base_offset_mm;
 
 /// Each asked-for room qualified to its one model, once each; an unknown or ambiguous id, and rooms in several models,
 /// are findings. `None` when no room is left.
@@ -84,6 +85,7 @@ pub(super) fn describe(
                 area_m2: signed_area(ring).abs() * M2_PER_MM2,
                 height_mm,
                 height_from,
+                base_offset_mm: f.and_then(|f| base_offset_mm(&f.room.properties)),
             }
         })
         .collect();

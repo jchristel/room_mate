@@ -37,6 +37,7 @@ clr.AddReference("System.Net.Http")
 from System.Net.Http import StringContent
 from System.Text import Encoding
 
+from room_m import report
 from room_m.ring_tidy import without_collinear
 from room_m.post_common import (
     build_identity_envelope,
@@ -56,7 +57,7 @@ from room_m.post_common import (
 from room_m.utils.phase_filter import (
     in_selected_phase,
     in_scope,
-    is_scoped,
+    no_rooms_to_send,
 )
 
 SERVER_URL = "/rooms"
@@ -206,44 +207,51 @@ def post_payload_stream(run_envelope, entries, url=SERVER_URL_STREAM):
     resolve against real-looking rooms instead of failing. The id costs a few
     bytes gzip removes anyway.
 
-    Sends nothing when the translation keeps no rooms across the whole run
-    (`empty_push_refusal`). The count is taken *as the stream is written* rather
-    than by pre-scanning the export, because the two questions differ: the phase
-    filter says what it keeps, and `translate_room` independently drops unplaced
-    rooms, so only the write loop knows how many rooms actually reached the wire.
-    The body is built and then discarded in that case -- cheap, since there was
-    nothing in it, and it buys a single unambiguous count instead of two
-    estimates that could disagree."""
+    **A model with no rooms to send is left out of the push and said so** (`phase_filter.no_rooms_to_send`):
+    the server refuses the whole push for one, so a facade model in the selection would cost every model its
+    rooms. Its rooms on the server are not touched, and its other entities are pushed as usual.
+
+    Sends nothing when no model is left (`empty_push_refusal`). The count is taken *by translating* rather than
+    by pre-scanning the export, because the two questions differ: the phase filter says what it keeps, and
+    `translate_room` independently drops unplaced rooms. The translated rooms are therefore held until the
+    envelope, which names the models sent, is written."""
     blocks = blocks_with_levels(entries)
-    envelope = build_envelope(run_envelope, blocks)
-    count = {"raw": 0, "unplaced": 0, "out_of_phase": 0, "out_of_scope": 0, "written": 0}
+    sent, left_out, rooms = [], [], []
+    for block, (_, contribution) in zip(blocks, entries):
+        model_id = block["id"]
+        count = {"raw": 0, "unplaced": 0, "out_of_phase": 0, "written": 0}
+        for room in contribution["rooms"].get(ROOM_LIST_KEY, []):
+            count["raw"] += 1
+            out_room = translate_room(duhast_object_to_plain(room))
+            if out_room is None:
+                count["unplaced"] += 1
+                continue
+            if not in_selected_phase(out_room, contribution["allowed_ids"]):
+                count["out_of_phase"] += 1
+                continue
+            if not in_scope(out_room, block):
+                continue
+            count["written"] += 1
+            out_room["model_id"] = model_id
+            rooms.append(out_room)
+        if no_rooms_to_send(block, count["written"], contribution["allowed_ids"]):
+            left_out.append((block, count))
+        else:
+            sent.append(block)
 
-    def lines():
-        yield envelope
-        for block, (_, contribution) in zip(blocks, entries):
-            model_id = block["id"]
-            for room in contribution["rooms"].get(ROOM_LIST_KEY, []):
-                count["raw"] += 1
-                out_room = translate_room(duhast_object_to_plain(room))
-                if out_room is None:
-                    count["unplaced"] += 1
-                    continue
-                if not in_selected_phase(out_room, contribution["allowed_ids"]):
-                    count["out_of_phase"] += 1
-                    continue
-                if not in_scope(out_room, block):
-                    count["out_of_scope"] += 1
-                    continue
-                count["written"] += 1
-                out_room["model_id"] = model_id
-                yield out_room
-
-    body = gzip_ndjson_body(lines())
-
-    if count["written"] == 0 and not is_scoped(blocks):
-        return empty_push_refusal("rooms", envelope, count["raw"], [
-            (count["unplaced"], "unplaced (no boundary loop)"),
-            (count["out_of_phase"], "outside phase '{}'".format(envelope["phase"])),
+    if not sent:
+        envelope = build_envelope(run_envelope, blocks)
+        return empty_push_refusal("rooms", envelope, sum(c["raw"] for _, c in left_out), [
+            (sum(c["unplaced"] for _, c in left_out), "unplaced (no boundary loop)"),
+            (sum(c["out_of_phase"] for _, c in left_out), "outside phase '{}'".format(envelope["phase"])),
         ])
+
+    envelope = build_envelope(run_envelope, sent)
+    for block, count in left_out:
+        report.say("rooms: {} - left out of the rooms push, it has no rooms to send in phase '{}' "
+                   "({} exported: {} unplaced, {} outside the phase)".format(
+                       block["id"], envelope.get("phase"), count["raw"], count["unplaced"], count["out_of_phase"]))
+
+    body = gzip_ndjson_body([envelope] + rooms)
 
     return post_gzip_ndjson(url, body)

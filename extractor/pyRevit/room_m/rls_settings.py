@@ -152,11 +152,37 @@ def validate(settings, options):
         if bad:
             errors.append("{} title on sheet: not a room parameter: {}".format(
                 kind.replace("three_d", "3D").replace("_", " "), " ".join("{" + t + "}" for t in bad)))
+    _validate_view_names(s, errors, warnings)
     for key in detail_numbers.SETTING_OF.values():
         if s.get(key) is not None and s.get(key) not in detail_numbers.STYLES:
             errors.append("{} '{}' is not numeric or alphabetic".format(key.replace("_", " "), s.get(key)))
     _validate_sets(s, options, errors, warnings)
     return errors, warnings
+
+
+def _same(a, b):
+    return a is not None and b is not None and a.strip().lower() == b.strip().lower()
+
+
+def _validate_view_names(s, errors, warnings):
+    """Two kinds of view with one name logic give two views of a sheet one name, `{Seq_Counter}` or not (each kind
+    counts from 1), so the task would abort. Said here, where it can be fixed. The 3D one only warns, since a sheet
+    without a 3D view never asks for it; a set's own templates only warn, since only a set reads them."""
+    kinds = [(kind, non_blank_text(s.get(key)), label) for kind, key, label, _needed in VIEW_NAMES]
+    for i, (kind, text, label) in enumerate(kinds):
+        for other_kind, other, other_label in kinds[i + 1:]:
+            if _same(text, other):
+                to = warnings if "three_d" in (kind, other_kind) else errors
+                to.append("the {} and the {} are the same: those views would get one name".format(label, other_label))
+    sets = dict((own, non_blank_text(s.get(own))) for own in ("set_view_name_plan", "set_view_name_three_d"))
+    labels = dict((own, label) for own, _fallback, label in SET_TEMPLATES)
+    against = [(text, label) for kind, text, label in kinds if kind in ("elevation", "schedule")]
+    for own in ("set_view_name_plan", "set_view_name_three_d"):
+        for text, label in against:
+            if _same(sets[own], text):
+                warnings.append("the {} and the {} are the same: a set's views would get one name".format(labels[own], label))
+    if _same(set_template(s, "set_view_name_plan"), set_template(s, "set_view_name_three_d")) and any(sets.values()):
+        warnings.append("the set plan and 3D view names are the same: a set's views would get one name")
 
 
 def _validate_sets(s, options, errors, warnings):

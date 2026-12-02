@@ -745,6 +745,9 @@
   /* The set composer: the views waiting on the left, the sheets side by side on the right, scrolling sideways. */
   .rlsFindings { margin: 0; padding: 0.2rem 0.5rem 0.2rem 1.5rem; border-bottom: 1px solid var(--rule); background: var(--paper); font-size: 0.85em; }
   .rlsFindings .refused { color: var(--danger); }
+  .rlsOffsets { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--rule); background: var(--paper); font-size: 0.85em; }
+  .rlsOffsets ul { flex-basis: 100%; margin: 0; padding: 0; list-style: none; max-height: 8rem; overflow-y: auto; }
+  .rlsOffsets li { display: flex; gap: 0.5rem; justify-content: space-between; max-width: 34rem; padding: 0.1rem 0; }
   .rlsComposer { display: flex; gap: 0.5rem; padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--rule); background: var(--paper); max-height: 42vh; }
   .rlsPorts { display: flex; flex-direction: column; gap: 0.2rem; width: 15rem; flex: none; overflow-y: auto; font-size: 0.85em; }
   .rlsPort { display: flex; justify-content: space-between; align-items: center; gap: 0.3rem; padding: 0.1rem 0.3rem;

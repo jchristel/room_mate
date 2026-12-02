@@ -124,9 +124,8 @@ def post_bucket(run_envelope, entries, return_value):
     `entries` is `[(model_block, contribution), ...]`. Returns whether the push
     landed.
 
-    A failed push flips the overall Result red. It no longer aborts anything:
-    there is nothing queued behind it, because the run exports first and posts
-    once.
+    A failed push flips the overall Result red, and the run sends nothing after
+    it (`export_form.push_buckets`, which pushes rooms first).
 
     A `status` of None here is not an unreachable server: `post_payload_stream`
     also refuses to send a push carrying no rooms at all, and reports that

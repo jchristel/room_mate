@@ -250,3 +250,56 @@ def _extent(box):
         return (abs(box["max_x"] - box["min_x"]), abs(box["max_y"] - box["min_y"]))
     except (KeyError, TypeError):
         return None
+
+
+# How many views an elevation marker can hold: the elevation mark family decides.
+MARKER_SIZES = (4, 8)
+
+
+def _angle_between(a, b):
+    """The angle between two plan directions, degrees, 0 to 180."""
+    turn = math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1])
+    return abs(math.degrees(turn))
+
+
+def _numbered_for(indices, looks):
+    """The size of the marker these slot numbers were read from: the one whose steps put the views as far apart as
+    they look. Compared without a sense of rotation, so only the size of each step counts."""
+    if max(indices) >= 4:
+        return 8
+
+    def miss(size):
+        total = 0.0
+        for i in range(1, len(indices)):
+            steps = ((indices[i] - indices[0]) * 360.0 / size) % 360.0
+            total += (min(steps, 360.0 - steps) - _angle_between(looks[0], looks[i])) ** 2
+        return total
+
+    return min(MARKER_SIZES, key=miss)
+
+
+def marker_slots(indices, looks, maximum, numbered_for=None):
+    """The slot of a marker holding `maximum` views for each elevation of one marker.
+
+    `indices` are the slot numbers the task carries and `looks` the plan direction of each view. The numbers count
+    the slots of the marker they come from: for a set, the server's marker of eight (`numbered_for`); for one room,
+    the template's, whose size the task does not carry, so it is read from how far apart the views look. On a marker
+    of four, the quarter turns 0, 2, 4, 6 of eight are 0, 1, 2, 3, and asking it for slot 4 fails the whole sheet.
+
+    A lone view takes any slot (the marker is turned to face it), so it keeps its number if the marker has it, else
+    takes 0. A number with no slot on this marker (a 45 degree view on a marker of four) is left as it is: Revit then
+    refuses it, or the view is noted as facing the wrong way.
+    """
+    indices = list(indices)
+    if maximum not in MARKER_SIZES or not indices:
+        return indices
+    if len(indices) == 1 and numbered_for is None:
+        return indices if indices[0] < maximum else [0]
+    size = numbered_for or _numbered_for(indices, looks)
+    return [i * maximum // size if (i * maximum) % size == 0 else i for i in indices]
+
+
+def elevation_bottom_ft(level_z, base_offset, ignore_offset=False):
+    """Where the bottom of a room's elevations is, feet: its level plus its base offset, or the level itself when the
+    task says to ignore the offset (a person's choice, made when the task was)."""
+    return level_z if ignore_offset else level_z + (base_offset or 0.0)
