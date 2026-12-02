@@ -79,6 +79,8 @@ def _finishing(what):
     def wrap(entry):
         @functools.wraps(entry)
         def run(doc, uiapp, output, forms, *args, **kwargs):
+            # every line of this run's log says which model's run it is
+            task_log.name_run(getattr(doc, "Title", None))
             result = entry(doc, uiapp, output, forms, *args, **kwargs)
             run_report.finish(result, what)
             return result
@@ -489,7 +491,6 @@ def _report_tags(project, pushed, return_value):
     if not observations:
         return
     parameter = project.get("tag_type_code")
-    _warn_no_type_code(project, return_value)
     ok, status, text, outcome = post_observations(project["id"], observations, parameter)
     if not ok:
         return_value.append_message(
@@ -516,52 +517,63 @@ def _report_blueprint_tags(project, pushed, outcome, return_value):
             "{} tag rule(s) of this blueprint are no longer written and are generic now".format(outcome["unlinked_tag_rules"]))
 
 
-def _push_sheets(project, assignments, selected_doc, phase_name, return_value, forms):
-    """Read the chosen sheets with duHast and push them to the sheet library, saying what the server did
-    with each. `assignments` is a list of `(sheet entry, room or None, rooms)`; see `read_sheets`.
-
-    The slow part is reading (duHast converts every view of a sheet), so the same progress bar the export shows
-    steps once per sheet; a second bar covers the requests that send them, in batches. One line per sheet follows:
-    `exported sheet 101 Ground Plan [ok]`."""
-    pushed, failures = [], []
-    total = len(assignments)
-    cancelled = False
-    with forms.ProgressBar(title="Reading sheet: {value} of {max_value}", cancellable=True) as pb:
-        for index, assignment in enumerate(assignments, 1):
-            pb.update_progress(index, max_value=total)
-            got, failed = read_sheets(selected_doc, [assignment], phase_name, project.get("tag_type_code"))
-            pushed.extend(got)
-            failures.extend(failed)
-            if pb.cancelled:
-                cancelled = True
-                break
-    if cancelled:
-        _fail(return_value, "User cancelled: no sheet was sent.")
-        return
-    for label, reason in failures:
-        _fail(return_value, "exported sheet {}: could not be read: {}".format(label, reason))
-    if not pushed:
-        _fail(return_value, "No sheet could be read, so nothing was pushed.")
-        return
-    with forms.ProgressBar(title="Sending {} sheet(s) to the server".format(len(pushed)), cancellable=False) as pb:
-        pb.update_progress(0, max_value=1)
-        ok, status, text, outcomes, sent = post_sheets(project["id"], pushed)
-        pb.update_progress(1, max_value=1)
+def _send_sheet_group(project, group, return_value):
+    """Send one group of read sheets, say what the server did with each, then send their tags. Returns how many
+    of the group, from the first, are on the server."""
+    ok, status, text, outcomes, sent = post_sheets(project["id"], group)
     if not ok:
-        hint = "{} of {} sheet(s) were sent before this and are in the library.".format(sent, len(pushed)) if sent else None
+        hint = "{} of this group of {} had landed.".format(sent, len(group)) if sent else None
         run_report.server_failure("Sheet push", status, text, return_value, hint=hint)
-        if not sent:
-            return
-        # what did arrive is reported, and its tags sent, like any other push
-        pushed = pushed[:sent]
-    names = dict((p.get("sheet_number"), p.get("sheet_name")) for p in pushed)
+    landed = group[:sent]
+    if not landed:
+        return 0
+    names = dict((p.get("sheet_number"), p.get("sheet_name")) for p in landed)
     for outcome in outcomes:
         line = describe_outcomes([outcome], names)[0]
         state = run_report.HELD if outcome.get("outcome") == "pending" else run_report.OK
         return_value.append_message(run_report.say("exported sheet " + line, state))
-    return_value.append_message(run_report.say("{} pushed".format(run_report.noun(len(pushed), "sheet"))))
     # after the sheets: tags are only worth keeping from sheets the server accepted
-    _report_tags(project, pushed, return_value)
+    _report_tags(project, landed, return_value)
+    return sent
+
+
+def _push_sheets(project, assignments, selected_doc, phase_name, return_value, forms):
+    """Read the chosen sheets with duHast and push them to the sheet library a group at a time
+    (`room_m.sheet_run`), saying what the server did with each. `assignments` is a list of
+    `(sheet entry, room or None, rooms)`; see `read_sheets`.
+
+    The slow part is reading (duHast converts every view of a sheet), so the progress bar steps once per sheet read,
+    and every group read is sent before the next is begun. One line per sheet: `exported sheet 101 Ground Plan [ok]`."""
+    from room_m import sheet_run
+
+    total = len(assignments)
+    warned = []
+
+    with forms.ProgressBar(title="Reading sheet: {value} of {max_value}", cancellable=True) as pb:
+        def read(index, assignment):
+            pb.update_progress(index, max_value=total)
+            got, failed = read_sheets(selected_doc, [assignment], phase_name, project.get("tag_type_code"))
+            for label, reason in failed:
+                _fail(return_value, "exported sheet {}: could not be read: {}".format(label, reason))
+            return got, failed
+
+        def send(group):
+            if not warned and all_observations(group):
+                warned.append(True)
+                _warn_no_type_code(project, return_value)
+            return _send_sheet_group(project, group, return_value)
+
+        done = sheet_run.run(assignments, read, send, lambda: pb.cancelled)
+
+    so_far = "{} of {} sheet(s) are in the library".format(done["sent"], total)
+    if done["cancelled"]:
+        _fail(return_value, "User cancelled: {}.".format(so_far))
+    elif done["stopped"]:
+        _fail(return_value, "The sheet export stopped: {}. The rest were not sent.".format(so_far))
+    elif not done["read"]:
+        _fail(return_value, "No sheet could be read, so nothing was pushed.")
+    else:
+        return_value.append_message(run_report.say("{} pushed".format(run_report.noun(done["sent"], "sheet"))))
 
 
 @_finishing("sheet export")
@@ -624,7 +636,6 @@ def sheets_export_entry(doc, uiapp, output, forms):
     return return_value
 
 
-@_finishing("blueprint export")
 def _push_blueprint(project, selected_doc, room, name, chosen, return_value):
     """Read one room's chosen sheets and push them as the blueprint `name`, saying how it went."""
     pushed, failures = read_sheets(
@@ -649,6 +660,7 @@ def _push_blueprint(project, selected_doc, room, name, chosen, return_value):
     _report_blueprint_tags(project, pushed, outcome, return_value)
 
 
+@_finishing("blueprint export")
 def blueprint_export_entry(doc, uiapp, output, forms):
     """The BLUEPRINT push, in one window (`room_m.blueprint_export_window`).
 
@@ -1183,6 +1195,7 @@ def tasks_unattended(doc, project_id, proceed_with_warnings=False, say=None, mod
     prompts = task_session.Unattended(proceed_with_warnings, sink)
     try:
         model_id = model_id or doc.Title
+        task_log.name_run(model_id)
         report_build(return_value)
         for line in return_value.message_as_list():
             sink(line)

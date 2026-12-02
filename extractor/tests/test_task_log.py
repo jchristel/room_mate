@@ -57,6 +57,22 @@ class Log(unittest.TestCase):
         text = self.read()
         self.assertLess(text.index("---- one ----"), text.index("---- two ----"))
 
+    def test_a_named_run_marks_every_line_and_two_runs_of_one_model_differ(self):
+        task_log.name_run("Model-A")
+        task_log.start("Export", self.target)
+        try:
+            raise ValueError("no title block")
+        except ValueError:
+            task_log.exception("sheet failed")
+        lines = [line for line in self.read().splitlines() if line]
+        first = lines[0].split("| ")[-1].split("]")[0] + "]"
+        self.assertRegex(first, r"^\[Model-A #[0-9a-f]{4}\]$")
+        self.assertTrue(all(first in line for line in lines), lines)
+        self.assertGreater(len(lines), 4, "the traceback's lines are there, and marked")
+        task_log.name_run("Model-A")
+        task_log.info("again")
+        self.assertNotIn(first, self.read().splitlines()[-1])
+
     def test_the_folder_follows_appdata(self):
         self.assertEqual(task_log.log_dir({"APPDATA": "C:\\Users\\x\\AppData\\Roaming"}),
                          os.path.join("C:\\Users\\x\\AppData\\Roaming", "RoomMate"))

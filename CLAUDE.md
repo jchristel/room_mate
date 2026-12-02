@@ -132,6 +132,12 @@ FF&E is filtered on the level the modeller assigned before conversion and on the
 unchanged. Levels are the per-document ids, which each element's own `LevelId` reports (a room's level, a door's host level, a ceiling's host level).
 **Not run in Revit.**
 
+**Every line of a run's log is marked `[Model #4f2a]`** (`task_log.name_run`, set by `_finishing` and the unattended run): several Revit
+sessions write the one file at once. **The Sheets button reads and sends ten sheets at a time** (`room_m.sheet_run`): reading is minutes, so a
+cancel or a dead Revit loses only the group in hand, and a cancelled export has SENT the earlier groups. A blueprint is already one push per
+room. **`_finishing` wraps button entries only** (`test_entries.py`): it once sat on the one-blueprint push, which closed every blueprint "with
+no problems".
+
 **The windows share their rules** (`match_rule`: filter words, the `{Parameter}` sheet-to-room rule, duplicate names; `prefs`: `%APPDATA%\RoomMate\prefs.json`; `phase_hint`: the phase the server holds, which arrives with the project list as `model_phases`, so a project change makes no request). "Check all matched" checks only what HAS a match. Every entry says one readable line per result and one Finished line (`report`, `_finishing`). **IronPython 2.7 cannot store `print`**; `test_py2_syntax.py` guards what CPython 3 accepts and Revit does not. Each button is described in [`docs/REVIT-BUTTONS.md`](docs/REVIT-BUTTONS.md). **Not run in Revit** except as noted there.
 
 **Nested families: two choices, one fact** (2026-11-07). "Include Shared Nested Families" beside doors, windows and each FF&E row (`export_form.NESTED`,
