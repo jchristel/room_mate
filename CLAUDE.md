@@ -749,6 +749,11 @@ checked before anything is made, then one transaction group per task (`duHast...
   placed whole on several sheets, once on each ("Place again"; decided 2026-11-14: repeated, never split). A paper
   change moves nothing; what no longer fits is a finding. **A view too big for the paper at all** (the plan of a large set at
   1:50) is its own finding (`too_big`), red and first, whether placed or waiting, naming the smallest A size that holds it or saying none does. The drawable area is the sheet less `MARGIN_MM` until the title block's is known.
+  **How many slots a marker has is its elevation mark family's** (eight on House A, four on a real project, whose set failed at slot 4). A task's
+  slot numbers count the marker they came from, so the plug-in maps them onto the new marker's `MaximumViewCount`
+  (`apply_geometry.marker_slots`): a set's are the server's, of eight; a single room's are the template marker's, whose size no export
+  carries, so it is read from how far apart the views look (both directions, four to eight and eight to four). A view facing the wrong way
+  is a note. **Not run in Revit.**
   **Save queues ONE `create_rls_set` task** (`service::rls_set_task`, 2026-11-14): the request sends only WHERE (view ids at their top
   left corner); the server re-runs the preview from the same rooms and sheet, so every crop, line and size in the task is its own. A view
   unknown, placed twice (a schedule: twice on one sheet), or neither placed nor left out, and an empty sheet, refuse the task (the layout IS the task); past the paper is
@@ -909,8 +914,9 @@ scale are read: see Tag rules).** Rules that are expensive to get wrong:
   (the ticked sheets in multi-selection, else the filtered list) leaves out `room` and `blueprint` -- the two references the server never
   validates -- and keeps the outline, figures and labels a sheet uses, plus no pending or rejected pushes. **An import is the extractor's own
   push (`POST /sheets`), so it needs no endpoint**: identity, an update, and a renumbered sheet waiting for a decision are the server's, and
-  a bare push never unbinds a sheet the library already has bound. The page sends it in batches (`batches`: 50 sheets or about 1 MB) because
-  the route has no body limit of its own. A blueprint's own sheets travel with its Export, not this.
+  a bare push never unbinds a sheet the library already has bound. The page sends it in batches (`batches`: 50 sheets or about 1 MB).
+  **Every route that carries sheets or their tags takes `SHEETS_BODY_LIMIT_BYTES`** (sheet push, blueprint create, push and pending, both tag
+  rule posts): without a layer axum's 2 MB default answered a real sheet push with a 413. A blueprint's own sheets travel with its Export, not this.
   **Tag rules export and import the same way, and the import DOES have an endpoint** (`POST /projects/{id}/tagrules/import`,
   `tag_rule_binding::import_generic`; `library/rulesExchange.ts`), because the extractor's `observations` route takes tags read from
   Revit and works rules out from them, never a stored rule. A file holds each rule's key, kind and samples only; one bound to a

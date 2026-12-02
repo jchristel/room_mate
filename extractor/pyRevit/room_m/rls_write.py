@@ -448,6 +448,15 @@ class RlsWriter(object):
         for key in order:
             self._marker(by_marker[key], view_type, level, phase, plan_view, plan, sheet, notes, bottom)
 
+    # the size of the marker the task's slot numbers count; None: the template's, read from the views
+    _slots_numbered_for = None
+
+    def _slots(self, marker, elevations):
+        """The slot of `marker` each of its elevations goes on (`apply_geometry.marker_slots`)."""
+        return geo.marker_slots(
+            [e["marker_index"] for e in elevations], [e["looks"] for e in elevations],
+            marker.MaximumViewCount, self._slots_numbered_for)
+
     def _marker(self, elevations, view_type, level, phase, plan_view, plan, sheet, notes, bottom):
         first = elevations[0]
         loc = first["marker_location"]
@@ -459,11 +468,11 @@ class RlsWriter(object):
         ).result[0]
 
         made = []
-        for e in elevations:
+        for e, slot in zip(elevations, self._slots(marker, elevations)):
             outcome = self._step(
                 "RoomMate: {}".format(e["name"]),
-                lambda e=e: create_elevation_on_marker_without_transaction_wrapper(
-                    self.doc, marker, plan_view, e["marker_index"], e["name"], phase.Id),
+                lambda e=e, slot=slot: create_elevation_on_marker_without_transaction_wrapper(
+                    self.doc, marker, plan_view, slot, e["name"], phase.Id),
             )
             made.append((e, outcome.result[0]))
             # the template's view id says which server tags belong to this new view

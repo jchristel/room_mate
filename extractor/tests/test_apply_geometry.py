@@ -173,5 +173,48 @@ class ElevationHead(unittest.TestCase):
         self.assertIsNone(g.elevation_reference_ft({"from_centre": True}, point, None))
 
 
+class MarkerSlots(unittest.TestCase):
+    WEST, NORTH, EAST, SOUTH = (-1.0, 0.0), (0.0, 1.0), (1.0, 0.0), (0.0, -1.0)
+    ROUND = [WEST, NORTH, EAST, SOUTH]
+
+    def slots(self, indices, looks, maximum, numbered_for=None):
+        return g.marker_slots(indices, looks, maximum, numbered_for)
+
+    def test_a_set_on_a_marker_of_eight_keeps_the_servers_slots(self):
+        self.assertEqual(self.slots([0, 2, 4, 6], self.ROUND, 8, 8), [0, 2, 4, 6])
+
+    def test_a_set_on_a_marker_of_four_takes_each_quarter_turn(self):
+        self.assertEqual(self.slots([0, 2, 4, 6], self.ROUND, 4, 8), [0, 1, 2, 3])
+
+    def test_a_template_of_eight_goes_on_a_marker_of_four(self):
+        self.assertEqual(self.slots([0, 2, 4, 6], self.ROUND, 4), [0, 1, 2, 3])
+
+    def test_two_views_of_eight_are_told_apart_by_how_they_look(self):
+        # 0 and 2 a quarter turn apart: on a marker of four, 2 would look the opposite way
+        self.assertEqual(self.slots([0, 2], [self.WEST, self.NORTH], 4), [0, 1])
+
+    def test_two_views_of_four_looking_opposite_ways_stay(self):
+        self.assertEqual(self.slots([0, 2], [self.WEST, self.EAST], 4), [0, 2])
+
+    def test_a_template_of_four_goes_on_a_marker_of_eight(self):
+        self.assertEqual(self.slots([0, 1, 2, 3], self.ROUND, 8), [0, 2, 4, 6])
+
+    def test_a_template_stays_on_a_marker_of_its_own_size(self):
+        self.assertEqual(self.slots([0, 1, 2, 3], self.ROUND, 4), [0, 1, 2, 3])
+        self.assertEqual(self.slots([0, 2, 4, 6], self.ROUND, 8), [0, 2, 4, 6])
+
+    def test_walls_a_little_off_square_do_not_change_the_answer(self):
+        looks = [self.WEST, (0.2, 0.98)]
+        self.assertEqual(self.slots([0, 2], looks, 4), [0, 1])
+        self.assertEqual(self.slots([0, 1], looks, 4), [0, 1])
+
+    def test_a_lone_view_takes_a_slot_the_marker_has(self):
+        self.assertEqual(self.slots([6], [self.SOUTH], 4), [0])
+        self.assertEqual(self.slots([2], [self.NORTH], 4), [2])
+
+    def test_a_view_between_the_quarters_has_no_slot_on_a_marker_of_four(self):
+        self.assertEqual(self.slots([0, 5], [self.WEST, (0.707, -0.707)], 4), [0, 5])
+
+
 if __name__ == "__main__":
     unittest.main()

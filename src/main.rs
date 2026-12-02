@@ -85,6 +85,12 @@ const ROOMS_BODY_LIMIT_BYTES: usize = 512 * 1024 * 1024;
 /// explicit layer this route would get axum's silent 2 MB default.
 const REFERENCE_BODY_LIMIT_BYTES: usize = 32 * 1024 * 1024;
 
+/// Cap on a body that carries exported room layout sheets or the tags read off
+/// them: the sheet push, a blueprint push or import with its bundle, and the tag
+/// rule posts. A sheet is duHast's whole export, so a handful of them pass axum's
+/// silent 2 MB default, which refused a real push.
+const SHEETS_BODY_LIMIT_BYTES: usize = 64 * 1024 * 1024;
+
 #[derive(Parser)]
 struct Args {
     /// Path to the server-wide TOML settings file (`[storage]`, `[test_data]`).
@@ -140,7 +146,12 @@ fn authored_routes() -> Router<roommate::state::Shared> {
         // Blueprints: a room and its FF&E as recipes against the room's edges. Their own
         // endpoint, one file each, append-only revisions. `capture` is a read: it
         // stores nothing. See `blueprints`.
-        .route("/projects/{id}/blueprints", get(http_list_blueprints).post(http_create_blueprint))
+        .route(
+            "/projects/{id}/blueprints",
+            get(http_list_blueprints)
+                .post(http_create_blueprint)
+                .layer(DefaultBodyLimit::max(SHEETS_BODY_LIMIT_BYTES)),
+        )
         .route("/projects/{id}/blueprints/capture", get(http_capture_blueprint))
         // Writes a draft's items against an edited reference outline; stores nothing.
         .route("/projects/{id}/blueprints/reshape", post(http_reshape_blueprint))
@@ -157,10 +168,16 @@ fn authored_routes() -> Router<roommate::state::Shared> {
         // Where a revision's items go in one room: a read, nothing stored or applied.
         .route("/projects/{id}/blueprints/{blueprint}/resolve", get(http_resolve_blueprint))
         // The Revit push: a room and its sheets, the server captures the room. See `blueprints_api`.
-        .route("/projects/{id}/blueprints/from-revit", post(http_push_from_revit))
+        .route(
+            "/projects/{id}/blueprints/from-revit",
+            post(http_push_from_revit).layer(DefaultBodyLimit::max(SHEETS_BODY_LIMIT_BYTES)),
+        )
         // A revision from elsewhere is stored PENDING and changes nothing current; a person
         // accepts it (it becomes the next revision) or rejects it (kept, marked rejected).
-        .route("/projects/{id}/blueprints/{blueprint}/pending", post(http_push_revision))
+        .route(
+            "/projects/{id}/blueprints/{blueprint}/pending",
+            post(http_push_revision).layer(DefaultBodyLimit::max(SHEETS_BODY_LIMIT_BYTES)),
+        )
         .route(
             "/projects/{id}/blueprints/{blueprint}/pending/{pending}/accept",
             post(http_accept_pending),
@@ -186,8 +203,14 @@ fn authored_routes() -> Router<roommate::state::Shared> {
         // Tag rules: where a tag goes relative to the element it tags, one rule per key. POST is
         // the extractor's observations. See `tag_rules`.
         .route("/projects/{id}/tagrules", get(http_list_tag_rules))
-        .route("/projects/{id}/tagrules/observations", post(http_observe_tags))
-        .route("/projects/{id}/tagrules/import", post(http_import_tag_rules))
+        .route(
+            "/projects/{id}/tagrules/observations",
+            post(http_observe_tags).layer(DefaultBodyLimit::max(SHEETS_BODY_LIMIT_BYTES)),
+        )
+        .route(
+            "/projects/{id}/tagrules/import",
+            post(http_import_tag_rules).layer(DefaultBodyLimit::max(SHEETS_BODY_LIMIT_BYTES)),
+        )
         .route("/projects/{id}/tagrules/{rule}", get(http_get_tag_rule).delete(http_delete_tag_rule))
         .route("/projects/{id}/roomtasks", post(http_claim_tasks))
         .route("/projects/{id}/roomtasks/report", post(http_report_tasks))
@@ -195,7 +218,12 @@ fn authored_routes() -> Router<roommate::state::Shared> {
         // The room layout sheet library: sheets a person chose to export, kept as exported.
         // Its own endpoint, apart from blueprints. POST is the extractor's push; `suggest`
         // is a read, asked for in sheet creation mode only. See `sheets`.
-        .route("/projects/{id}/sheets", get(http_list_sheets).post(http_push_sheets))
+        .route(
+            "/projects/{id}/sheets",
+            get(http_list_sheets)
+                .post(http_push_sheets)
+                .layer(DefaultBodyLimit::max(SHEETS_BODY_LIMIT_BYTES)),
+        )
         .route("/projects/{id}/sheets/suggest", get(http_suggest_sheets))
         .route("/projects/{id}/sheets/solve", post(http_solve_sheets))
         .route("/projects/{id}/sheets/{sheet}", get(http_get_sheet).delete(http_delete_sheet))
@@ -572,6 +600,34 @@ mod tests {
             response.headers().get(header::CACHE_CONTROL).is_none(),
             "the static layer must not reach the API routes",
         );
+    }
+
+    /// Sheets and their tags pass axum's silent 2 MB default; a route left without
+    /// its own limit answers 413 before the handler sees the push.
+    #[tokio::test]
+    async fn test_routes_carrying_sheets_take_more_than_the_default_body() {
+        let body = format!("{{\"padding\":\"{}\"}}", "x".repeat(3 * 1024 * 1024));
+        for path in [
+            "/projects/p/sheets",
+            "/projects/p/blueprints",
+            "/projects/p/blueprints/from-revit",
+            "/projects/p/blueprints/b/pending",
+            "/projects/p/tagrules/observations",
+            "/projects/p/tagrules/import",
+        ] {
+            let response = router()
+                .oneshot(
+                    Request::builder()
+                        .method(Method::POST)
+                        .uri(path)
+                        .header(header::CONTENT_TYPE, "application/json")
+                        .body(Body::from(body.clone()))
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_ne!(response.status(), StatusCode::PAYLOAD_TOO_LARGE, "{path}");
+        }
     }
 
     /// One CORS preflight, as a browser would send it.

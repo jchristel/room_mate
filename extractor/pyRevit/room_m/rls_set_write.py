@@ -40,6 +40,9 @@ from room_m.utils.rooms import level_z_ft
 
 
 class RlsSetWriter(RlsWriter):
+    # the server counts a set's four sides as slots 0, 2, 4, 6 of a marker of eight (`service::rls_set`)
+    _slots_numbered_for = 8
+
     def __init__(self, doc, facts):
         RlsWriter.__init__(self, doc, facts)
         self._sheets = []
