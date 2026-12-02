@@ -19,12 +19,15 @@ import io
 import os
 import time
 import traceback
+import uuid
 
 NAME = "RoomMate"
 MAX_BYTES = 5 * 1024 * 1024
 
 _path = None
 _error = None
+# what every line of this run begins with (`name_run`), so runs writing to the one file at once can be told apart
+_tag = u""
 
 
 def log_dir(environ=None):
@@ -41,9 +44,29 @@ def _text(message):
         return repr(message)
 
 
+def name_run(name):
+    """Mark every line this run writes from now on with `name` (the open model's file name) and a short run number:
+    `[Model #4f2a]`. Several Revit sessions write to the one file at once, and the number tells apart two runs of one
+    model. Called once per run, before its first line."""
+    global _tag
+    try:
+        number = u"#" + _text(uuid.uuid4().hex[:4])
+        _tag = u"[{}] ".format(u" ".join(part for part in (_text(name) if name else u"", number) if part))
+    except Exception:
+        _tag = u""
+
+
 def _append(path, line):
     with io.open(path, "a", encoding="utf-8") as handle:
         handle.write(line + u"\n")
+
+
+def _line(level, message):
+    """One entry as it is written: the level and time, then the run's mark and the message. The mark begins every
+    further line of a message too (a traceback), since another run's lines may fall between them."""
+    lines = _text(message).split(u"\n")
+    head = u"{} | {} | {}{}".format(level, time.strftime("%Y-%m-%d %H:%M:%S"), _tag, lines[0])
+    return u"\n".join([head] + [_tag + rest for rest in lines[1:]])
 
 
 def _roll(path):
@@ -68,7 +91,7 @@ def start(title, directory=None):
             os.makedirs(directory)
         path = os.path.join(directory, NAME + ".log")
         _roll(path)
-        _append(path, u"INFO | {} | ---- {} ----".format(time.strftime("%Y-%m-%d %H:%M:%S"), _text(title)))
+        _append(path, _line(u"INFO", u"---- {} ----".format(_text(title))))
         _path, _error = path, None
         return _path
     except Exception:
@@ -84,9 +107,10 @@ def last_error():
 
 def stop():
     """Forget the log: later calls do nothing again. For the tests."""
-    global _path, _error
+    global _path, _error, _tag
     _path = None
     _error = None
+    _tag = u""
 
 
 def path():
@@ -98,7 +122,7 @@ def _write(level, message):
     if _path is None:
         return
     try:
-        _append(_path, u"{} | {} | {}".format(level, time.strftime("%Y-%m-%d %H:%M:%S"), _text(message)))
+        _append(_path, _line(level, message))
     except Exception:
         pass
 
