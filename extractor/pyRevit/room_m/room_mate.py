@@ -1026,9 +1026,11 @@ def _run_session(project, doc, model_id, claim, prompts, return_value):
             outcome["unhandled"]))
     for line in outcome["errors"]:
         return_value.update_sep(False, line)
-    failed = [r for r in outcome["reports"] if r.get("status") in ("failed", "aborted")]
+    not_done = task_session.not_done(claimed, outcome["reports"])
     if claimed:
-        return_value.append_message("{} report(s) sent, {} failed or aborted".format(len(outcome["reports"]), len(failed)))
+        return_value.append_message("{} report(s) sent, {} failed or aborted".format(len(outcome["reports"]), len(not_done)))
+    for line in not_done:
+        _fail(return_value, line)
     return outcome
 
 

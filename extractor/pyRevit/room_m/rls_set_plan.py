@@ -294,14 +294,15 @@ def build(task, settings, rooms):
     return plan, aborts
 
 
-def _names_of(plan):
-    names = []
+def _named(plan):
+    """`[(what, name), ...]` for every view the set makes."""
+    named = []
     if plan["plan_view"]:
-        names.append(plan["plan_view"]["name"])
-    names.extend(e["name"] for e in plan["elevations"])
-    names.extend(v["name"] for v in plan["three_ds"])
-    names.extend(sc["name"] for sc in plan["schedules"])
-    return [n for n in names if n]
+        named.append(("plan", plan["plan_view"]["name"]))
+    named.extend(("elevation", e["name"]) for e in plan["elevations"])
+    named.extend(("3D view", v["name"]) for v in plan["three_ds"])
+    named.extend(("schedule", sc["name"]) for sc in plan["schedules"])
+    return [(what, name) for what, name in named if name]
 
 
 def check(task, settings, facts, taken):
@@ -361,18 +362,16 @@ def check(task, settings, facts, taken):
         aborts.append(finding(SHEET_EXISTS, "{}: sheet {} already exists".format(label, ", ".join(sorted(set(clash))))))
     if len(set(numbers)) != len(numbers):
         aborts.append(finding(SHEET_EXISTS, "{}: the sheet number logic gives two sheets of the set one number".format(label)))
-    names = _names_of(plan)
+    named = _named(plan)
+    names = [n for _what, n in named]
     in_use = list(facts.views_in_use(names)) + [n for n in names if n.strip().lower() in taken["views"]]
     if in_use:
         aborts.append(finding(VIEW_EXISTS, "{}: a view named {} already exists".format(
             label, ", ".join("'{}'".format(n) for n in sorted(set(in_use))))))
-    seen, twice = set(), set()
-    for n in names:
-        key = n.strip().lower()
-        (twice if key in seen else seen).add(key)
-    if twice:
-        aborts.append(finding(VIEW_EXISTS, "{}: the view name logic gives more than one view of the set the name {}".format(
-            label, ", ".join("'{}'".format(n) for n in sorted(set(n for n in names if n.strip().lower() in twice))))))
+    clashes = rls_task.name_clashes(named)
+    if clashes:
+        aborts.append(finding(VIEW_EXISTS, "{}: the view name logic gives more than one view of the set the name {}. "
+                                           "Change the view name logic of those kinds in the RLS settings".format(label, clashes)))
 
     if plan["room_tag"] is None or not facts.tag_type_exists("room", plan["room_tag"]):
         warnings.append(finding(NO_ROOM_TAG, "{}: no room tag is defined (or it is not in the model): the rooms are not tagged".format(label)))

@@ -141,5 +141,17 @@ class Wiring(unittest.TestCase):
                       self.source().split("def tasks_unattended")[1])
 
 
+class NotDone(unittest.TestCase):
+    def test_a_failed_or_aborted_task_is_named_with_why(self):
+        claimed = [{"id": "t1", "room": {"number": "REN013"}}, {"id": "t2"}, {"id": "t3"}]
+        reports = [{"task_id": "t1", "status": "aborted", "messages": ["a view exists"]},
+                   {"task_id": "t2", "status": "failed", "messages": []},
+                   {"task_id": "t3", "status": "completed_with_warnings", "messages": ["no room tag"]}]
+        self.assertEqual(["task REN013 aborted: a view exists", "task t2 failed"], s.not_done(claimed, reports))
+
+    def test_a_run_with_every_task_done_has_none(self):
+        self.assertEqual([], s.not_done([{"id": "t1"}], [{"task_id": "t1", "status": "completed"}]))
+
+
 if __name__ == "__main__":
     unittest.main()

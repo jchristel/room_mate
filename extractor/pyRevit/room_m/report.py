@@ -166,12 +166,20 @@ def log_path():
         return None
 
 
+class NotSent(str):
+    """The text of a push that never left this computer: the plug-in refused it, or has no server to send it to.
+    It has no status, like a request that got no answer, and the two must not be told alike."""
+
+
 def server_failure(what, status, reply, result=None, where=None, hint=None):
     """The server refused, or could not be reached. The full reply goes to the LOG; the person gets one line with
     the error number and where the log is, because a reply is a block of text nobody can act on from the output
     window. `status` is the HTTP code, or None when there was no answer at all. Records the failure on `result`
-    (which turns the run red) and returns the line said."""
-    code = "error {}".format(status) if status is not None else "no response"
+    (which turns the run red) and returns the line said.
+
+    A `NotSent` reply is the exception: nothing was asked of a server, so the line is the reason itself."""
+    not_sent = status is None and isinstance(reply, NotSent)
+    code = "error {}".format(status) if status is not None else "not sent" if not_sent else "no response"
     try:
         from room_m import task_log
 
@@ -180,11 +188,16 @@ def server_failure(what, status, reply, result=None, where=None, hint=None):
     except Exception:
         pass
     path = log_path()
-    line = "{}: the server reported {}.".format(what, code) if status is not None else \
-        "{}: the server could not be reached.".format(what)
+    if not_sent:
+        line = "{}: not sent: {}".format(what, reply)
+    elif status is not None:
+        line = "{}: the server reported {}.".format(what, code)
+    else:
+        line = "{}: the server could not be reached.".format(what)
     if hint:
         line += " " + hint
-    line += " Details are in the log file: {}".format(path) if path else " (No log file could be written.)"
+    if not not_sent:
+        line += " Details are in the log file: {}".format(path) if path else " (No log file could be written.)"
     said = say(line, FAILED)
     if result is not None:
         result.update_sep(False, said)

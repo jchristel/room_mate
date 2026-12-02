@@ -51,6 +51,7 @@ from System.Net.Http.Headers import MediaTypeHeaderValue
 from System.Text import Encoding
 
 from room_m import server_config
+from room_m.report import NotSent
 
 
 
@@ -445,7 +446,7 @@ def fetch_projects(url=SERVER_URL_PROJECTS):
     try:
         url = server_config.url_for(url)
     except server_config.ServerNotSet as e:
-        return (False, None, str(e))
+        return (False, None, NotSent(str(e)))
     client = make_client()
     try:
         response = client.GetAsync(url).Result
@@ -486,7 +487,7 @@ def fetch_text(url):
     try:
         url = server_config.url_for(url)
     except server_config.ServerNotSet as e:
-        return (False, None, str(e))
+        return (False, None, NotSent(str(e)))
     client = make_client()
     try:
         response = client.GetAsync(url).Result
@@ -561,7 +562,7 @@ def empty_push_refusal(entity, envelope, raw_count, dropped):
             entity, project, models, phase, detail, advice)
     )
     print(message)
-    return (False, None, message)
+    return (False, None, NotSent(message))
 
 
 def _post_content(url, content):
@@ -575,7 +576,7 @@ def _post_content(url, content):
         url = server_config.url_for(url)
     except server_config.ServerNotSet as e:
         print(str(e))
-        return (False, None, str(e))
+        return (False, None, NotSent(str(e)))
     client = make_client()
     try:
         response = client.PostAsync(url, content).Result

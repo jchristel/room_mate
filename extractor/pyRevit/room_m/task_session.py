@@ -90,6 +90,23 @@ def run(claim, handlers, free, log=None):
     return out
 
 
+NOT_DONE = ("failed", "aborted")
+
+
+def not_done(claimed, reports):
+    """One line for each report of a task that was not done, naming the room (by number, else the task id), the
+    status and why. A run with any is not a clean run."""
+    labels = dict((t.get("id"), (t.get("room") or {}).get("number") or t.get("id")) for t in claimed or [])
+    lines = []
+    for r in reports or []:
+        if r.get("status") not in NOT_DONE:
+            continue
+        why = "; ".join(r.get("messages") or [])
+        line = "task {} {}".format(labels.get(r.get("task_id")) or r.get("task_id"), r.get("status"))
+        lines.append("{}: {}".format(line, why) if why else line)
+    return lines
+
+
 class Unattended(object):
     """The answers of a run nobody watches: a batch flow's.
 

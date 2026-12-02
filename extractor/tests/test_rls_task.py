@@ -292,7 +292,12 @@ class ViewNames(unittest.TestCase):
         s = dict(self.PER_KIND, view_name_elevation="E-{Number}")
         v = verdict(settings=s)
         self.assertEqual([rt.VIEW_EXISTS], codes(v["aborts"]))
-        self.assertIn("'E-01.09'", v["aborts"][0]["message"])
+        self.assertIn("'E-01.09' (2 elevations)", v["aborts"][0]["message"])
+
+    def test_a_clash_between_kinds_names_them(self):
+        self.assertEqual("'RLS 012' (plan, schedule, 3D view)", rt.name_clashes(
+            [("plan", "RLS 012"), ("schedule", "rls 012 "), ("elevation", "E1"), ("3D view", "RLS 012")]))
+        self.assertEqual("", rt.name_clashes([("plan", "a"), ("schedule", "b")]))
 
 
 class ThreeD(unittest.TestCase):
