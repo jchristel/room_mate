@@ -422,6 +422,7 @@ fn test_a_room_the_blueprint_does_not_fit_is_audited_against_the_blueprints_item
                 room_name: room.room.name.clone(),
                 mapping: Mapping::default(),
                 overrides: None,
+                additions: None,
                 note: None,
             },
         )

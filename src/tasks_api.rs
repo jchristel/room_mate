@@ -265,6 +265,8 @@ fn queue(projects: &std::path::Path, project: &str, subject: &str, new: crate::t
 
 /// Make tasks. **Each room stands alone**: one that cannot be made into a task is a row saying
 /// why, and the rest are still queued.
+// One arm per kind of task, each a loop over its rooms; splitting them would only scatter the one request's rules.
+#[allow(clippy::too_many_lines)]
 pub async fn http_create_tasks(
     State(state): State<Shared>,
     UrlPath(project_id): UrlPath<String>,

@@ -150,7 +150,13 @@ pub fn audit_content(
             .filter_map(|p| {
                 let source_id = p.clone_of.as_deref().unwrap_or(&p.item_id);
                 let source = content.items.iter().find(|i| i.id == source_id)?;
-                Some(layout_item(p.item_id.clone(), p.type_name.clone(), source, (p.centre.x, p.centre.y), (p.facing.x, p.facing.y)))
+                Some(layout_item(
+                    p.item_id.clone(),
+                    p.type_name.clone(),
+                    source,
+                    (p.centre.x, p.centre.y),
+                    (p.facing.x, p.facing.y),
+                ))
             })
             .collect()
     } else {
