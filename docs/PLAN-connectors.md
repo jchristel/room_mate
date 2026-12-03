@@ -65,23 +65,52 @@ asks for, test a connection, list the available fields, fetch a dataset as a tab
 item catalogue, room contents. Neutral names: record id, room key, item key, quantity. Keep it to
 what dRofus needs until a second product shows what really differs.
 
-### Settings
+### Settings: a dRofus attribute configuration drives the rooms source
 
-Connections are server level. A project's reference source names one, and holds the keys and columns:
+Connections are server level. A project's reference source names one and a **room attribute
+configuration** chosen from the ones dRofus holds. The configuration defines which room properties
+are loaded and, by its key element, how a dRofus room is connected to a room in the model.
+
+| Element of the configuration | Used as |
+|---|---|
+| `direction = "Key"` | The join: `drofus_attribute_id` is the dRofus side, `external_attribute_id` / `external_attribute_label` identify the Revit parameter holding the key |
+| `direction = "ToExternalApplication"` | A loaded column, appended to the matched room: labelled `drofus_attribute_label`, reconciled against the Revit parameter the element names |
+| `direction = "ToDrofus"` | Ignored: it carries Revit values into dRofus, which RoomMate does not do |
+
+The result behaves exactly like a CSV import: rooms are matched on the key and the dRofus values
+appended to them. That is the existing two-header reference table (label row, Revit parameter row, key first), so
+validation and everything downstream applies unchanged.
 
 ```toml
 [sources.reference.drofus]
 type = "connector"
 entity = "rooms"
 connection = "main"
-dataset = "rooms"
-key = { remote = "id", property = "drofus_room_id" }
-columns = [{ remote = "name", label = "Room Name", property = "drofus_room_name" }]
+attribute_configuration = 12
 ```
 
-Scalars must come before arrays of tables in TOML. Column labels are the user's, so existing filters
-and colour plans keep working. Dates arrive from the API in another format than from a CSV export, so
-field formats need reviewing when a source is switched.
+- The configuration is read again at every refresh, so a change made in dRofus follows. The snapshot
+  records what it was built from.
+- Exactly one key element is required; none or several is refused with the reason.
+- The page shows the chosen configuration's elements and the Revit parameter each resolves to,
+  checked against the stored property dictionary. Where the dRofus side does not name a parameter
+  RoomMate knows, the user picks one, and that override is stored with the source.
+- Only values read from dRofus are of interest. Nothing is ever written.
+
+Taken from the duHast PushIt client (`duHastRevitApplications/PushIt`, `DrofusDataSource`):
+
+- `GET /attributeconfigurations?$filter=config_type eq 'room'`. Its code notes that `$skip=0` causes
+  a 500 on some project instances, so the first page is asked for without it.
+- `OPTIONS /rooms` gives every property's id, name, data type and unit.
+- `GET /rooms?$select=<the key and loaded attribute ids>`, paged by 500.
+- `applicable_to` is empty in live answers and cannot be used to filter.
+- PushIt uses a configuration only to narrow which dRofus values are offered for mapping, and
+  ignores `external_attribute_*`. RoomMate takes the mapping itself from the configuration, so what
+  those fields hold for a room configuration must be confirmed (step 0). Its source says they
+  reference Revit built-in parameters, so either may be an internal identifier rather than the name
+  RoomMate stores. **Do not assume the label is the parameter name**: take a value only when it is a
+  property in the stored dictionary, translate known built-in identifiers, and otherwise leave the
+  element unresolved for the user to choose.
 
 ### Refresh
 
@@ -121,19 +150,19 @@ HTTP read, an MCP tool, a room panel, colouring and a CSV report.
 | Step | Delivers |
 |---|---|
 | 0. Check against real data | No new code, see below |
-| 1. Connections | Connection settings, saved key or key field, test |
-| 2. Rooms | Connector trait, dRofus rooms, key and column choice, refresh |
-| 3. FF&E item data | An `ffe` source from the item catalogue, keyed on `drofus_item_id` |
-| 4. Room contents | The count comparison and its views |
+| 1. Connections | Connection settings, saved key or key field, test, choose a room attribute configuration and see what it resolves to |
+| 2. Rooms | Connector trait, refresh of the configuration's room properties |
+| 3. FF&E item data (deferred until rooms are done) | An `ffe` source from the item catalogue, keyed on `drofus_item_id` |
+| 4. Room contents (deferred) | The count comparison and its views |
 | Later | A second connector; OAuth |
 
 ## Step 0: what the endpoint list cannot answer
 
 The crate and the API definition say which endpoints and fields exist. They do not say what a real
-project holds, and no signed-in call has ever been made from the crate. Run these with the existing
-dRofus MCP server and the user's own key:
+project holds. Run these with the existing dRofus MCP server and the user's own key:
 
-1. Does the key sign in?
+1. What do `external_attribute_id` and `external_attribute_label` hold in a room attribute
+   configuration, and which element carries `Key`? Step 1 depends on this.
 2. Which properties may this user select on rooms, occurrences and items (`OPTIONS`)?
 3. Can a room request return its room function levels (building, department, functional group), or
    does that take further requests?
