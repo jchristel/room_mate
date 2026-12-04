@@ -18,6 +18,7 @@ docs/PLAN-blueprints.md, track B.
 """
 
 from room_m import room_figures, section_box
+from room_m.model_name import model_id
 from room_m.post_common import duhast_to_plain
 from room_m.sheet_tags import attach_centres, attach_type_codes, take_tags
 from room_m.utils.tag_codes import centre_reader, type_code_reader
@@ -67,14 +68,14 @@ def read_sheet(doc, entry, room=None, phase_name=None, rooms=None, type_code_par
     data = convert_revit_sheet(doc=doc, sheet=entry["element"])
     pushed = {
         "revit_sheet_id": entry["id"],
-        "document_title": doc.Title,
+        "document_title": model_id(doc),
         "sheet_number": entry["number"],
         "sheet_name": entry["name"],
         "sheet": duhast_to_plain(data),
     }
     pushed["tags"] = take_tags(
         pushed["sheet"],
-        {"document_title": doc.Title, "revit_sheet_id": entry["id"], "sheet_number": entry["number"]},
+        {"document_title": model_id(doc), "revit_sheet_id": entry["id"], "sheet_number": entry["number"]},
     )
     pushed["tag_problems"] = _tag_problems()
     # the room whose level the section box heights are measured from: the one given, else the first ticked
@@ -90,9 +91,8 @@ def read_sheet(doc, entry, room=None, phase_name=None, rooms=None, type_code_par
     if type_code_parameter and pushed["tags"]:
         pushed["tags_without_code"] = attach_type_codes(pushed["tags"], type_code_reader(doc, type_code_parameter))
     if room is not None:
-        # The server holds the room as `{model_id, room_id}`; a model is its document's title,
-        # as everywhere else in this extractor.
-        pushed["room"] = {"model_id": doc.Title, "room_id": room["id"]}
+        # The server holds the room as `{model_id, room_id}`.
+        pushed["room"] = {"model_id": model_id(doc), "room_id": room["id"]}
     if phase_name:
         pushed["phase"] = phase_name
     size = _size_mm(doc, entry)

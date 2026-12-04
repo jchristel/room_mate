@@ -11,6 +11,7 @@ StackPanel, so the number of levels needs no grid.
 """
 
 from room_m import server_config
+from room_m.model_name import model_id
 import os
 
 from System.Windows import Thickness
@@ -36,7 +37,7 @@ def show(forms, docs, projects, phases, levels_by_doc, saved=None, phase_lookup=
             self._ready = False
             self._projects = list(projects)
             self._level_boxes = []
-            self.tx_models.Text = "Models: {}".format(", ".join(d.Title for d in docs))
+            self.tx_models.Text = "Models: {}".format(", ".join(model_id(d) for d in docs))
             self.tx_server.Text = server_config.short()
             self.cb_project.ItemsSource = [p["name"] for p in self._projects]
             self.cb_phase.ItemsSource = list(phases)

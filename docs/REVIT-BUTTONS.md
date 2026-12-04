@@ -72,3 +72,23 @@ points at the log: `%APPDATA%\RoomMate\RoomMate.log`, where every step is record
 
 What has and has not been run in Revit is in [The extractor](EXTRACTOR.md); the rules behind each button are
 in [`CLAUDE.md`](../CLAUDE.md).
+
+## Renaming models already pushed
+
+Older plug-ins pushed a workshared model under the local file's name (`Tower_AR_sam`). The plug-in now pushes the central model's name
+(`Tower_AR`). `scripts/rename_models.py` moves what the server already holds to the new name, and merges several people's copies into one.
+It needs Python 3.11 or newer.
+
+1. Update the plug-in on every Revit computer: an old one recreates the old name.
+2. Stop the RoomMate server.
+3. Run `python rename_models.py`. On an installed Windows copy it finds the settings itself; otherwise add `--server-settings <server.toml>
+   --project-settings <projects folder>`.
+4. For each model it offers new names: type a number, type a name, or press Enter to keep it. It shows the plan and changes nothing until you
+   type `yes`.
+
+With known user names there is no questioning: `--user sam --user kim` shows the plan, and `--apply` carries it out. `--rename OLD=NEW` names
+one exactly, and `--list` shows the models there are. The files as they were are copied to `rename-backups` beside the snapshot store;
+`--restore <that folder>` puts them back, **which also undoes anything pushed or edited since**.
+
+When copies are merged and disagree, the newer assignment, pin and quarantined push are kept, the older of two live tasks is dismissed, and
+each is listed at the end. Models in different phases are not merged.
