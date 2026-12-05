@@ -55,7 +55,7 @@ from room_m.post_tasks import claim_tasks, report_tasks
 from room_m import project_settings, rls_settings, server_config, task_dispatch, task_log
 from room_m import report as run_report
 from room_m.post_common import SERVER_URL_PROJECTS, fetch_projects, fetch_text
-from room_m import phase_hint, prefs
+from room_m import model_name, phase_hint, prefs
 from room_m.sheet_tags import describe_outcome as describe_tag_outcome, describe_problems
 
 from room_m.utils.post_envelope import (
@@ -619,7 +619,7 @@ def sheets_export_entry(doc, uiapp, output, forms):
             return return_value
 
         choice = sheet_export_window.show(
-            forms, doc.Title, payload, sheets, all_placed_rooms(doc), saved=prefs.section("sheets"))
+            forms, model_name.model_id(doc), payload, sheets, all_placed_rooms(doc), saved=prefs.section("sheets"))
         if choice is None:
             return_value.append_message(run_report.say(
                 "Cancelled: no sheet was exported.", run_report.CANCELLED))
@@ -647,7 +647,7 @@ def _push_blueprint(project, selected_doc, room, name, chosen, return_value):
         _fail(return_value, "exported blueprint {}: not pushed, because not every chosen sheet could be read.".format(name))
         return
     ok, status, text, outcome = post_blueprint(
-        project["id"], name, room["id"], selected_doc.Title, selected_doc.Title, pushed,
+        project["id"], name, room["id"], model_name.model_id(selected_doc), model_name.model_id(selected_doc), pushed,
         type_code_parameter=project.get("tag_type_code"))
     if not ok:
         hint = None
@@ -715,10 +715,10 @@ def blueprint_export_entry(doc, uiapp, output, forms):
 
         # one window: project, phase, then per room its blueprint name and sheets
         choice = blueprint_export_window.show(
-            forms, selected_doc.Title, payload, phases,
+            forms, model_name.model_id(selected_doc), payload, phases,
             lambda phase: placed_rooms(selected_doc, phase), available,
             saved=prefs.section("blueprints"),
-            phase_lookup=lambda project_id: phase_hint.phases_held(payload, project_id, [selected_doc.Title]))
+            phase_lookup=lambda project_id: phase_hint.phases_held(payload, project_id, [model_name.model_id(selected_doc)]))
         if choice is None:
             return_value.append_message(run_report.say("Cancelled: nothing was exported.", run_report.CANCELLED))
             return return_value
@@ -1089,14 +1089,15 @@ def _choose_tasks(doc, forms):
         forms.alert("The server has no registered projects.", title="Roommate - tasks aborted", warn_icon=True)
         return None
     level_of = _room_level_names(doc)
+    name = model_name.model_id(doc)
 
     def load(project):
-        ok, status, text, summaries = list_queued(project["id"], doc.Title)
+        ok, status, text, summaries = list_queued(project["id"], name)
         if not ok:
             return False, "Could not list the tasks ({}): {}".format(status if status is not None else "no response", text)
         return True, tasks_form.rows(summaries, level_of)
 
-    return tasks_window.show(forms, doc.Title, payload, load, saved=prefs.section("tasks"))
+    return tasks_window.show(forms, name, payload, load, saved=prefs.section("tasks"))
 
 
 @_finishing("tasks")
@@ -1140,21 +1141,22 @@ def tasks_entry(doc, uiapp, output, forms):
         project = choice["project"]
         from room_m import tasks_form
         prefs.save_section("tasks", tasks_form.to_save(project, choice["filter"], choice["kind"], choice["level"]))
+        name = model_name.model_id(selected_doc)
         task_log.info("model '{}', project '{}', {} task(s) chosen".format(
-            selected_doc.Title, project["id"], len(choice["task_ids"])))
+            name, project["id"], len(choice["task_ids"])))
 
         def claim():
             return claim_tasks(
-                project["id"], selected_doc.Title, kinds=task_dispatch.claim_kinds(), task_ids=choice["task_ids"])
+                project["id"], name, kinds=task_dispatch.claim_kinds(), task_ids=choice["task_ids"])
 
-        outcome = _run_session(project, selected_doc, selected_doc.Title, claim, _Asking(forms, output), return_value)
+        outcome = _run_session(project, selected_doc, name, claim, _Asking(forms, output), return_value)
         if outcome["claim_error"]:
             run_report.server_failure(
                 "Asking the server for tasks", outcome["claim_status"], outcome["claim_text"], return_value)
         elif not outcome["claimed"]:
             forms.alert("None of the chosen tasks is still queued for model '{}' (another session may have taken them).".format(
-                selected_doc.Title), title="Roommate - nothing to do")
-            return_value.append_message("None of the chosen tasks was still queued for '{}'".format(selected_doc.Title))
+                name), title="Roommate - nothing to do")
+            return_value.append_message("None of the chosen tasks was still queued for '{}'".format(name))
     except Exception as e:
         task_log.exception("Tasks failed")
         return_value.update_sep(False, "Tasks failed with exception: {} (the log has the steps)".format(e))
@@ -1171,8 +1173,8 @@ def tasks_unattended(doc, project_id, proceed_with_warnings=False, say=None, mod
     transaction group per task, every claimed task reported, nothing left `in_progress`), with three differences:
 
     - **Nothing is chosen.** The project is `project_id`, and the claim takes every queued task of every kind
-      this plug-in handles for the model `model_id`, by default `doc.Title`, the id every push uses. A batch
-      run may open a copy under another title (a new local file, a detached copy), which finds nothing: pass
+      this plug-in handles for the model `model_id`, by default `room_m.model_name.model_id(doc)`, the id every
+      push uses. A batch run may open a detached or renamed copy, which finds nothing: pass
       the id the model was pushed under (usually the central file's name). The run says which id it asked for.
     - **Nobody is asked** (`room_m.task_session.Unattended`): warned tasks run only with `proceed_with_warnings`,
       else they are reported aborted; RLS settings that need attention abort the create-RLS tasks and are not
@@ -1194,7 +1196,7 @@ def tasks_unattended(doc, project_id, proceed_with_warnings=False, say=None, mod
     sink = say or run_report._print
     prompts = task_session.Unattended(proceed_with_warnings, sink)
     try:
-        model_id = model_id or doc.Title
+        model_id = model_id or model_name.model_id(doc)
         task_log.name_run(model_id)
         report_build(return_value)
         for line in return_value.message_as_list():
@@ -1291,7 +1293,7 @@ def export_all_entry(doc, uiapp, output, forms):
             return_value.update_sep(False, "Export aborted: no common phase.")
             return return_value
 
-        model_ids = [d.Title for d in selected_docs]
+        model_ids = [model_name.model_id(d) for d in selected_docs]
         choice = export_window.show(
             forms, selected_docs, payload, phases, [document_levels(d) for d in selected_docs],
             saved=prefs.section("export"),

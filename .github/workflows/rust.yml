@@ -45,6 +45,10 @@ jobs:
     - name: drofus-mcp is still standalone
       run: python scripts/check_drofus_standalone.py
 
+    # The script users run on their own store, tried on copies of the sample.
+    - name: The model rename script works on the sample
+      run: python scripts/test_rename_models.py
+
     # The settings page reads TypeScript types GENERATED from the Rust ones
     # (ts-rs, in roommate-shared), committed under src-js/settings/generated/
     # so `npm run build` needs no Rust toolchain. `cargo test` above

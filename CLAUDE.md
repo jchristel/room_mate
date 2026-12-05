@@ -650,7 +650,7 @@ kind to its handler through `task_dispatch.HANDLER_OF`: populate and update task
 A kind nobody handles, a handler that raises and any task never reached are reported failed (`_free_tasks`), so the server never holds a
 claimed task `in_progress` for a run that ended. That claim-dispatch-free sequence is `room_m/task_session.py` (pure, tested), shared with
 **`room_mate.tasks_unattended(doc, project_id, proceed_with_warnings, say, model_id)`**, the same run for a batch flow (Revit Batch Processor): every queued
-task of `model_id` (default `doc.Title`; a batch run's local or detached copy may carry another title) is claimed, nobody is asked (`task_session.Unattended`: warned tasks abort unless told to proceed, RLS settings that need
+task of `model_id` (default `room_m.model_name.model_id(doc)`; a batch run's detached or renamed copy has another name) is claimed, nobody is asked (`task_session.Unattended`: warned tasks abort unless told to proceed, RLS settings that need
 attention abort the create-RLS tasks and are never edited), the server address is read from `doc` for the run, and saving is the caller's.
 The handlers take a prompts object (`_Asking` for the button), never `forms`. **Not run in Revit.** **A run with a failed or aborted task is not clean** (`task_session.not_done`): each is said as a [FAILED] line and the Result goes red,
 unattended too. **A push the plug-in never sent is not an unreachable server**: both have no status, so a refusal and `ServerNotSet` carry
@@ -984,7 +984,7 @@ it cannot read is left out, and the window says so.
   on every change (status line), after the RLS settings button saves, and **before the Tasks button's sheet handler does anything**: errors or
   unset settings open the window, still wrong = every `create_rls` task is reported aborted. The planner's per-task existence checks stay as the last line.
 - **A stored value the model no longer has stays visible, marked "(not in this model)"**, and saving keeps it; keys the form does not know are
-  kept, so a setting a later version wrote survives this one saving. `doc.Title` is the model id, as for every push.
+  kept, so a setting a later version wrote survives this one saving. The model id is `room_m.model_name`'s (below), as for every push.
 - **The window needs the `.xaml` file next to the module**: `build-extension.ps1` copies `room_m` whole, so it travels. An earlier web-page
   version of this (a server draft endpoint and a React page) was tried and removed in favour of this.
 
@@ -1018,6 +1018,17 @@ it cannot read is left out, and the window says so.
   literal loopback address anywhere but `server_config.py`. Every run prints which server it used and why
   (`provenance`); an unreachable one names the URL and the usual causes. Not run in Revit (the extensible-storage
   read and write are the untested part)
+
+## The model id is the central model's name, never a local file's
+
+`doc.Title` of a workshared local file is `<central>_<Revit user name>`, so each person pushing one model made a model of their own (House A's
+sample still holds `Building_BF_Framing_jan.r.christel`). Every id the plug-in sends (the push envelope, a sheet's `document_title` and room link,
+a blueprint push, a task claim) is `room_m.model_name.model_id(doc)`: the central file's name from `GetWorksharingCentralModelPath`, without
+`.rvt`, falling back to the title with `_<Application.Username>` removed. Not workshared, cloud and detached models keep their title: a cloud title
+carries no user name (checked in Revit), and a detached copy must not replace the central model's data. **Never send `doc.Title` as an id again.** Data pushed under a local file's name
+stays under it until `scripts/rename_models.py` is run on the store (server stopped; `docs/REVIT-BUTTONS.md`, "Renaming models already
+pushed"). **A new place that stores a model's name must be one that script rewrites** (a `model_id` or `document_title` key in an authored
+JSON file is; anything else is not). **Not run in Revit.**
 
 ## Traps in the door export
 

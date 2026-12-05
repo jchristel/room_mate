@@ -24,6 +24,7 @@ import datetime
 
 from duHast.Revit.Common.Geometry.geometry import get_coordinate_system_translation_and_rotation
 
+from room_m.model_name import model_id
 from room_m.post_common import (
     coordinate_system_to_affine,
 )
@@ -115,14 +116,13 @@ def build_model_block(selected_doc, return_value):
     setting. Merging any of them across models would be merging things that only
     look alike.
 
-    Model id is a known stopgap: Title, not a GUID -- no stable GUID source
-    exists in duHast for a plain local (non-workshared, non-cloud) file. Two
-    consequences of keying on Title: two different files that share a Title
-    collide into ONE model record on the server, and renaming a file forks its
-    history into a new record. If duHast ever exposes Document.CreationGUID /
-    worksharing GUIDs, switch to those.
+    Model id is a known stopgap: a file name (`room_m.model_name`: the central
+    model's for a workshared one, so everyone pushes the same model), not a GUID.
+    Two consequences: two different files that share a name collide into ONE
+    model record on the server, and renaming a file forks its history into a new
+    record.
 
-    **A run must not select two documents with the same Title.** The server
+    **A run must not select two documents with the same model id.** The server
     refuses a push declaring one model twice rather than merging them, which is
     the honest answer -- but the collision is this line's fault, not the user's,
     and it is worth knowing where it comes from when that 422 arrives.
@@ -134,9 +134,10 @@ def build_model_block(selected_doc, return_value):
     :return: this model's envelope block, without `levels` or `room_boundary`.
     :rtype: dict
     """
+    name = model_id(selected_doc)
     block = {
-        "id": selected_doc.Title,
-        "name": selected_doc.Title,
+        "id": name,
+        "name": name,
     }
 
     # Model->shared placement transform (HANDOVER-georeferencing.md Phase 1).
