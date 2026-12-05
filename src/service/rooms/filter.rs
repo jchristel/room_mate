@@ -7,6 +7,7 @@
 //! ever change with the grammar, and splitting them would lengthen the `use super::*` chain through `rooms/mod.rs`.
 
 use super::*;
+use crate::service::room_documents::{Document, RoomDocuments};
 
 /// The three ways a field name splits against the namespace vocabulary.
 /// Returned by `split_namespace` so every consumer (filter parsing, comparison
@@ -272,6 +273,35 @@ impl Predicate {
 /// needs no arm here at all, only a settings entry — filtering
 /// (`resolve_field`) and milestone comparison (`resolve_presence`) both funnel
 /// through this.
+/// One of the room's `$sheets`/`$blueprints` columns: `Absent` unless a report asked for them (nobody looked,
+/// which is not the same as none), `Empty` for a room with nothing.
+fn documents(room: &RoomResponse, cell: impl Fn(&RoomDocuments) -> String) -> PropertyPresence {
+    match &room.documents {
+        None => PropertyPresence::Absent,
+        Some(found) => {
+            let text = cell(found);
+            if text.is_empty() {
+                PropertyPresence::Empty
+            } else {
+                PropertyPresence::Present(text)
+            }
+        }
+    }
+}
+
+fn names(list: &[Document]) -> String {
+    list.iter().map(|d| d.name.as_str()).collect::<Vec<_>>().join(", ")
+}
+
+/// How each arrived: once when they all arrived the same way, else one per name, in the order of the names.
+fn origins(list: &[Document]) -> String {
+    let each: Vec<&str> = list.iter().map(Document::origin).collect();
+    match each.first() {
+        Some(first) if each.iter().all(|o| o == first) => (*first).to_string(),
+        _ => each.join(", "),
+    }
+}
+
 pub(super) fn presence_of(
     room: &RoomResponse,
     source: Option<&str>,
@@ -293,6 +323,13 @@ pub(super) fn presence_of(
             "$name" => intrinsic(&room.room.name),
             "$id" => intrinsic(&room.room.id),
             "$level_id" => intrinsic(&room.room.level_id),
+            // `Absent` outside a report, and for an id no level declares: never the id passed off as a name
+            "$level" => room.level_name.as_deref().map_or(PropertyPresence::Absent, intrinsic),
+            // `Absent` unless a report asked for them: nobody looked, which is not the same as none
+            "$sheets" => documents(room, |d| names(&d.sheets)),
+            "$sheets_from" => documents(room, |d| origins(&d.sheets)),
+            "$blueprints" => documents(room, |d| names(&d.blueprints)),
+            "$blueprints_from" => documents(room, |d| origins(&d.blueprints)),
             canonical => property_presence(&room.room, canonical, &room.source, builtin_defs),
         },
         // The joined record's own field labels, verbatim as the source

@@ -109,6 +109,8 @@ def read_sheet(doc, entry, room=None, phase_name=None, rooms=None, type_code_par
         if outline is not None:
             pushed["room_outline"] = outline
         pushed["rooms"] = [room_figures.room_label(r) for r in rooms]
+        # by id too: what says which rooms have a sheet
+        pushed["covers"] = [{"model_id": model_id(doc), "room_id": r["id"]} for r in rooms]
     return pushed
 
 

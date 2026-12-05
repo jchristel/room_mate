@@ -453,6 +453,7 @@ mod tests {
             size_mm: None,
             room_outline: Vec::new(),
             rooms: Vec::new(),
+            covers: Vec::new(),
             room_key: None,
             received_at: String::new(),
             sheet: json!({}),

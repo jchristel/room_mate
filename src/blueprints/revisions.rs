@@ -19,6 +19,7 @@ pub fn create(projects_dir: &Path, project: &str, request: CreateRequest) -> Res
         name,
         taken_at: taken_at.clone(),
         source: request.source,
+        pushed_from: Vec::new(),
         current_revision: 1,
         in_use: true,
         revisions: vec![Revision { number: 1, created_at: taken_at, note, content: request.content }],
@@ -81,6 +82,7 @@ pub fn push(projects_dir: &Path, project: &str, id: &str, request: PushRequest) 
         origin,
         note,
         bundle: request.bundle,
+        room: request.room,
         content: request.content,
     });
     write(projects_dir, project, &blueprint)?;
@@ -121,6 +123,12 @@ pub fn accept(
         content: accepted.content,
     });
     blueprint.current_revision = number;
+    if let Some(room) = accepted.room {
+        let known = |r: &SourceRoom| r.model_id == room.model_id && r.room_id == room.room_id;
+        if !blueprint.source.iter().chain(&blueprint.pushed_from).any(known) {
+            blueprint.pushed_from.push(room);
+        }
+    }
     write(projects_dir, project, &blueprint)?;
     Ok(blueprint)
 }

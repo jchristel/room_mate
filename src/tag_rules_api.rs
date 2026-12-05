@@ -347,7 +347,13 @@ mod tests {
             &dir,
             "p1",
             &id,
-            PushRequest { origin: None, note: None, bundle: None, content: content(&["101", "150"]) },
+            PushRequest {
+                room: None,
+                origin: None,
+                note: None,
+                bundle: None,
+                content: content(&["101", "150"]),
+            },
         )
         .unwrap();
 
@@ -440,6 +446,7 @@ mod tests {
             size_mm: None,
             room_outline: Vec::new(),
             rooms: vec![],
+            covers: Vec::new(),
             sheet: json!({ "view_ports": [] }),
         };
         crate::sheets::push(dir, "p1", crate::sheets::PushRequest { sheets: vec![pushed] }).unwrap();

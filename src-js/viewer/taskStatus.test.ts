@@ -29,6 +29,23 @@ describe("task status colouring", () => {
     expect(taskColourForRoom(room("2"), index)).toBe(NO_DATA_COLOUR);
   });
 
+  it("colours every room of a set task, each by its own number", () => {
+    const set: TaskRow = {
+      ...task("1", "completed", "2026-10-01T00:00:00Z", "01"),
+      set_rooms: [{ room_id: "1", number: "01" }, { room_id: "2", number: "02" }],
+    };
+    const index = indexTasks([set]);
+    expect(lastTaskState(room("1", "01"), index)).toBe("completed");
+    expect(lastTaskState(room("2", "02"), index)).toBe("completed");
+    expect(lastTaskState(room("2", "09"), index)).toBeNull();
+  });
+
+  it("keeps a task to its own model", () => {
+    const index = indexTasks([{ ...task("1", "queued", "2026-10-01T00:00:00Z"), model_id: "a" }]);
+    expect(lastTaskState({ ...room("1"), model_id: "b" }, index)).toBeNull();
+    expect(lastTaskState({ ...room("1"), model_id: "a" }, index)).toBe("queued");
+  });
+
   it("refuses a task whose number disagrees with the room's", () => {
     const index = indexTasks([task("7", "failed", "2026-10-01T00:00:00Z", "01.06")]);
     expect(lastTaskState(room("7", "02.01"), index)).toBeNull();

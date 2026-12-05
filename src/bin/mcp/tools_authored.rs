@@ -140,6 +140,17 @@ impl RoommateMcp {
         json_result(&task)
     }
 
+    /// Which sheets and blueprints each room has -- see `service::room_documents`.
+    #[tool(
+        description = "List which room layout sheets and blueprints each room of a project has, and how each arrived. One row per room that has anything, by `model_id` and `room_id` (a room id is unique only within a model): `sheets` (by sheet number) and `blueprints` (by name), each entry with `name`, `from_revit` (a person pushed it: a library sheet naming the room, or a blueprint captured from it) and `from_task` (a Revit session reported a task of the room done: a sheet it made, or a blueprint it laid in). Both can be true. A blueprint merely ASSIGNED to a room is neither and is not listed (list_assignments). A task counts once done, even if resent or dismissed since; a dry run never counts. A sheet named \"(number not reported)\" was made by a plug-in too old to say its number. For columns beside other room data use build_report with $sheets, $sheets_from, $blueprints and $blueprints_from."
+    )]
+    fn list_room_documents(&self, Parameters(p): Parameters<ListParams>) -> Result<CallToolResult, McpError> {
+        let dir = self.projects_dir()?;
+        let rows = roommate::service::room_documents::rows(&dir, &p.project_id)
+            .map_err(|e| McpError::internal_error(e.to_string(), None))?;
+        list_result(&rows, "rooms", p.limit, p.offset)
+    }
+
     /// The project's room layout sheet library -- see `sheets::list`.
     #[tool(
         description = "List the room layout sheets in one project's sheet LIBRARY: sheets a person chose to export from Revit and keep as exported, so the closest one can be offered for a room. It is authored data, kept apart from blueprints, not read from the model. Each row has `id`, `taken_at` (the record's version), `revit_sheet_id` and `document_title` (together a sheet's identity: a sheet id is unique only within its document), `sheet_number`, `sheet_name`, `blueprint` (the room blueprint the sheet is bound to, absent for a GENERIC sheet), `room_key` (a generic sheet's identifier: its room's bounding rectangle in mm and its item count, like `4000x3000-12`), `size_mm` (the paper size measured from the title block), `rooms` (labels of the rooms it covers), `room_summary` (their combined figures), `room` (the room it was made for, set by a blueprint push: a reference that may no longer resolve), `viewports` (how many) and `pending` (pushes held back for a person to confirm, because the sheet number changed). Read one with get_sheet; to find the sheets closest to a room use suggest_sheets. Writing is HTTP-only (POST /projects/{id}/sheets)."

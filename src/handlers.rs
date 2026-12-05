@@ -42,8 +42,8 @@ use crate::service::stacking;
 use crate::service::surfaces::{SurfaceKind, SurfacePayloadKind};
 use crate::service::validation::ValidationResponse;
 use crate::service::{
-    milestones, openings, projects, reference, reports, rooms, scope_cursor, snapshots, surfaces, validation,
-    ServiceError,
+    milestones, openings, projects, reference, reports, room_documents, rooms, scope_cursor, snapshots, surfaces,
+    validation, ServiceError,
 };
 use crate::state::{ModelKey, Shared, StreamingSnapshot};
 use crate::storage::SnapshotKind;
@@ -3357,6 +3357,15 @@ pub async fn build_project_report(
 #[derive(Deserialize)]
 pub struct ColumnsQuery {
     pub entity: String,
+}
+
+/// Which sheets and blueprints each room has and how each arrived — `GET /projects/{id}/room-documents`.
+pub async fn get_room_documents(
+    State(state): State<Shared>,
+    Path(project_id): Path<String>,
+) -> Result<Json<Vec<room_documents::RoomDocumentsRow>>, (StatusCode, String)> {
+    let dir = crate::http_error::projects_dir(&state)?;
+    room_documents::rows(&dir, &project_id).map(Json).map_err(map_service_error)
 }
 
 /// What a report over one entity may name — `GET /projects/{id}/reports/columns`.

@@ -90,9 +90,10 @@ pub(super) fn read_elements(
     state: &AppState,
     scope: &ReportScope<'_>,
     entity: Entity,
+    documents: Option<&DocumentIndex>,
 ) -> Result<Option<Vec<Element>>, ServiceError> {
     match entity {
-        Entity::Rooms => read_rooms(state, scope),
+        Entity::Rooms => read_rooms(state, scope, documents),
         Entity::Doors => read_openings::<DoorPayload>(state, scope, OpeningKind::Doors),
         Entity::Windows => read_openings::<WindowPayload>(state, scope, OpeningKind::Windows),
         Entity::Ceilings => read_surfaces::<CeilingPayload>(state, scope),
@@ -102,14 +103,19 @@ pub(super) fn read_elements(
     }
 }
 
-pub(super) fn read_rooms(state: &AppState, scope: &ReportScope<'_>) -> Result<Option<Vec<Element>>, ServiceError> {
+pub(super) fn read_rooms(
+    state: &AppState,
+    scope: &ReportScope<'_>,
+    documents: Option<&DocumentIndex>,
+) -> Result<Option<Vec<Element>>, ServiceError> {
     let room_scope = RoomScope {
         project: scope.project,
         building: scope.building,
         milestone: scope.milestone,
         filter: None,
     };
-    Ok(rooms::assemble_rooms(state, &room_scope)?.map(|result| {
+    Ok(rooms::assemble_rooms(state, &room_scope)?.map(|mut result| {
+        attach_documents(&mut result.rooms, documents);
         let names: LevelNames = Arc::new(result.levels.iter().map(|l| (l.id.clone(), l.name.clone())).collect());
         result
             .rooms

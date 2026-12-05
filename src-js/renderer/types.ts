@@ -46,6 +46,8 @@ export interface ClassificationTier {
 
 export interface Room {
   id: string;
+  /** The model the room is from: a room id is unique only within one. */
+  model_id?: string;
   name?: string;
   level_id?: string;
   /** `loops[0]` is the outer ring; `loops[1..]` are voids. May be empty or

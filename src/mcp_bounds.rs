@@ -98,6 +98,7 @@ pub const TOOL_KINDS: &[(&str, Kind)] = &[
     ("list_blueprints", Kind::Paged),
     ("list_assignments", Kind::Paged),
     ("list_tasks", Kind::Paged),
+    ("list_room_documents", Kind::Paged),
     ("list_sheets", Kind::Paged),
     ("list_tag_rules", Kind::Paged),
     ("list_saved_reports", Kind::Paged),

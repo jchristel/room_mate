@@ -41,6 +41,7 @@ use crate::storage::SnapshotKind;
 
 use super::items::{self, ItemScope};
 use super::openings::{self, OpeningKind, OpeningScope};
+use super::room_documents::{self, DocumentIndex};
 use super::rooms::{self, holds_for, FilterTarget, Mode, Op, Predicate, RoomResponse, RoomScope};
 use super::spaces::{self, SpaceScope};
 use super::surfaces::{self, SurfaceScope};
@@ -248,11 +249,13 @@ pub fn build_report(
 
     let revision = super::scope_cursor(state, scope.project, scope.milestone, &def.entity.kinds(def.by_room))?;
 
-    let elements = read_elements(state, scope, def.entity)?;
+    let documents = room_documents_for(state, scope, def)?;
+
+    let elements = read_elements(state, scope, def.entity, documents.as_ref())?;
     let Some(elements) = elements else { return Ok(None) };
 
     let mut result = if def.by_room {
-        by_room_rows(state, scope, def, &builtin, elements)?
+        by_room_rows(state, scope, def, &builtin, elements, documents.as_ref())?
     } else {
         schedule_rows(def, &builtin, &elements)
     };
@@ -271,16 +274,42 @@ pub fn build_report(
     Ok(Some(result))
 }
 
+/// The sheets and blueprints of every room, when the report names one as a column or in its filter, and the
+/// project has authored files to read; `None` otherwise, so no other report reads them.
+fn room_documents_for(
+    state: &AppState,
+    scope: &ReportScope<'_>,
+    def: &ReportDefinition,
+) -> Result<Option<DocumentIndex>, ServiceError> {
+    let named = |name: &str| ROOM_DOCUMENT_COLUMNS.contains(&name);
+    let mut asked = def.columns.iter().chain(&def.room_columns).any(|c| named(c));
+    if let Some(filter) = &def.filter {
+        filter_fields(filter, &mut |_, field| asked |= named(field));
+    }
+    match (asked, scope.project, state.projects_dir()) {
+        (true, Some(project), Some(dir)) => Ok(Some(room_documents::index(dir, project)?)),
+        _ => Ok(None),
+    }
+}
+
+/// Give each room what names it. Every room gets an answer once the index was read: none is an answer.
+fn attach_documents(rooms: &mut [RoomResponse], documents: Option<&DocumentIndex>) {
+    let Some(index) = documents else { return };
+    for room in rooms {
+        let key = (room.model_id.clone(), room.room.id.clone());
+        room.documents = Some(index.get(&key).cloned().unwrap_or_default());
+    }
+}
+
 /// Refuse a `$` name nothing answers.
 ///
 /// **An unknown intrinsic used to read as an empty cell**, which looks exactly like a field the data
 /// leaves blank: `$level` once returned a column of nothing and no error. A `$` name is never a
 /// property of the model (those are named plainly), so a stranger is a typo and is said so, with
-/// the names that exist. The room side of a by-room report has fewer than the entity side: a room
-/// is read as a stored room there, which has no level NAME, only `$level_id`.
+/// the names that exist. The room side of a by-room report names what a rooms schedule does.
 fn check_intrinsics(def: &ReportDefinition) -> Result<(), ServiceError> {
     let entity: Vec<String> = intrinsics(def.entity).into_iter().map(|c| c.name).collect();
-    let room: Vec<String> = ["$id", "$name", "$level_id"].iter().map(|s| (*s).to_string()).collect();
+    let room: Vec<String> = intrinsics(Entity::Rooms).into_iter().map(|c| c.name).collect();
     let mut asked: Vec<(&str, &[String], &'static str)> = Vec::new();
     asked.extend(def.columns.iter().map(|c| (c.as_str(), entity.as_slice(), def.entity.one())));
     asked.extend(def.room_columns.iter().map(|c| (c.as_str(), room.as_slice(), "room")));
@@ -436,7 +465,11 @@ mod tests {
                 phase: Some("New Construction".to_string()),
                 model_to_shared: None,
                 room_boundary: None,
-                levels: vec![],
+                levels: vec![crate::contract::Level {
+                    id: "1".to_string(),
+                    name: "LEVEL 1".to_string(),
+                    elevation: 0.0,
+                }],
                 rooms,
             })
             .unwrap();
@@ -477,6 +510,52 @@ mod tests {
 
     fn run(state: &AppState, def: &ReportDefinition) -> ReportResult {
         build_report(state, &scope(), def).unwrap().expect("the store has data")
+    }
+
+    /// `$sheets`, `$blueprints` and their `_from` columns read the project's authored files, on a rooms schedule and on the room side of a
+    /// by-room report, as columns and as filters; a room nothing names reads blank.
+    #[test]
+    fn test_sheets_of_a_room_are_columns_and_filterable() {
+        let dir = std::env::temp_dir().join(format!("roommate-report-documents-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        std::fs::create_dir_all(&dir).unwrap();
+        let sheets = serde_json::from_value(serde_json::json!({ "sheets": [{
+            "revit_sheet_id": "1", "document_title": "m1", "sheet_number": "R-1", "sheet_name": "",
+            "covers": [{ "model_id": "m1", "room_id": "r1" }], "sheet": {}
+        }] }))
+        .unwrap();
+        crate::sheets::push(&dir, "p1", sheets).unwrap();
+        let state = state_with(
+            vec![room("r1", "Bed", &[]), room("r2", "Bath", &[])],
+            vec![door("d1", Some("r1"), &[]), door("d2", Some("r2"), &[])],
+        )
+        .with_projects_dir(dir.clone());
+
+        let mut rooms = definition(Entity::Rooms, false);
+        rooms.columns = ["$id", "$sheets", "$sheets_from", "$blueprints"].map(String::from).to_vec();
+        assert_eq!(
+            run(&state, &rooms).rows,
+            vec![vec!["r1", "R-1", "From Revit", ""], vec!["r2", "", "", ""]]
+        );
+
+        let mut by_room = definition(Entity::Doors, true);
+        by_room.room_columns = vec!["$sheets".to_string()];
+        assert_eq!(run(&state, &by_room).rows, vec![vec!["R-1", "d1"], vec!["", "d2"]]);
+
+        by_room.filter = Some(ReportFilter::Condition(Condition {
+            side: Side::Room,
+            predicate: Predicate {
+                source: None,
+                property: "$sheets".to_string(),
+                op: Op::Blank,
+                value: String::new(),
+                value2: None,
+                case_sensitive: false,
+            },
+        }));
+        by_room.room_columns = vec![];
+        assert_eq!(run(&state, &by_room).rows, vec![vec!["d2"]]);
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     /// Only the columns asked for are read. That IS the reason this module
@@ -689,6 +768,22 @@ mod tests {
         assert!(err.contains("$levle") && err.contains("$level_id") && err.contains("$level,"), "{err}");
         def.columns = vec!["$level".to_string(), "Mark".to_string()];
         assert!(build_report(&state, &scope(), &def).is_ok(), "$level and a plain property are fine");
+    }
+
+    /// Every `$` name the room side offers is one it answers, `$level` among them.
+    #[test]
+    fn test_the_room_side_of_a_by_room_report_reads_the_level_name() {
+        let state = state_with(vec![room("r1", "ENTRY", &[])], vec![door("d1", Some("r1"), &[])]);
+        let mut def = definition(Entity::Doors, true);
+        def.room_columns = column_catalog(&state, Some("p1"), Entity::Doors)
+            .rooms
+            .into_iter()
+            .map(|c| c.name)
+            .filter(|n| n.starts_with('$'))
+            .collect();
+        let result = run(&state, &def);
+        let at = def.room_columns.iter().position(|c| c == "$level").expect("offered");
+        assert_eq!(result.rows[0][at], "LEVEL 1");
     }
 
     #[test]

@@ -5,6 +5,11 @@
 // rows because it is a first-order question about the room, and those rows are
 // what a reader scrolls past to reach anything else.
 
+import { useEffect } from "react";
+
+import { describeDocuments, documentsOf, type DocumentIndex } from "../../roomDocuments.js";
+import type { Room } from "../../../renderer/types.js";
+import { watchRoomDocuments } from "../documentData.js";
 import {
   applyFilters,
   detectReferenceSources,
@@ -20,8 +25,19 @@ import { Head, Note, Section } from "./parts.js";
 import { RoomContents } from "./RoomContents.js";
 import type { Selection } from "../store.js";
 
+/** Nothing until the lists are read: "none" is an answer, and not yet one. */
+function documentRows(room: Room, index: DocumentIndex | null): (readonly [string, string])[] {
+  if (!index) return [];
+  const { sheets, blueprints } = documentsOf(room, index);
+  return [
+    ["Sheets", describeDocuments(sheets)],
+    ["Blueprints", describeDocuments(blueprints)],
+  ];
+}
+
 export function RoomInspector({ selection }: { selection: Selection }) {
-  const { payload, inspector, zones, hiddenProperties } = useViewer();
+  const { payload, inspector, zones, hiddenProperties, roomDocuments } = useViewer();
+  useEffect(() => watchRoomDocuments(), []);
   const room = payload?.rooms?.find((r) => r.id === selection.id);
   if (!room) return <Note>Room {selection.id} is not in the current scope.</Note>;
 
@@ -62,6 +78,7 @@ export function RoomInspector({ selection }: { selection: Selection }) {
           property NAMES, and letting them cut element rows would make a room
           look empty because someone was searching for a property. */}
       <RoomContents room={room} storeyShown={storeyShown} />
+      <Section title="Sheets and blueprints" rows={documentRows(room, roomDocuments)} />
       <Section title="Model" rows={shown} source="model" />
       {sources.map((name, i) => {
         const rows = referenceRows(room, name);

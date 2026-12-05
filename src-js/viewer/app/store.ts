@@ -18,6 +18,7 @@ import type { ColourPlan } from "../colour.js";
 import type { ElementKind } from "../../renderer/seam.js";
 import type { FilterState } from "../properties.js";
 import type { AreasData } from "../areas.js";
+import type { DocumentIndex } from "../roomDocuments.js";
 import type { TaskIndex } from "../taskStatus.js";
 import type { ValidationReport } from "../validation.js";
 import type { HoverProperties, ViewerAppearance } from "./appearance.js";
@@ -222,6 +223,8 @@ export interface ViewerState {
   areas: AreasData | null;
   /** The project's live room tasks by room, while some zone colours by them (`taskData.ts`). */
   roomTasks: TaskIndex | null;
+  /** The sheets and blueprint of each room, while something shows them (`documentData.ts`). */
+  roomDocuments: DocumentIndex | null;
   /** The tier the BAND's figures are at. Separate from a zone's overlay tier
    *  on purpose: the overlay answers "what does this floor look like by
    *  department", the figures "what do the departments total across the job". */
@@ -334,6 +337,7 @@ const initial: ViewerState = {
   search: { query: "", fields: new Set(), seen: new Set(), matches: null, active: false },
   areas: null,
   roomTasks: null,
+  roomDocuments: null,
   areasBandTier: 0,
   pickList: null,
   validation: null,
@@ -776,6 +780,10 @@ export function setAreas(data: AreasData | null): void {
 
 export function setRoomTasks(index: TaskIndex | null): void {
   setState({ roomTasks: index });
+}
+
+export function setRoomDocuments(index: DocumentIndex | null): void {
+  setState({ roomDocuments: index });
 }
 
 export function setAreasBandTier(depth: number): void {
