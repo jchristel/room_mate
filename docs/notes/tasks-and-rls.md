@@ -17,14 +17,14 @@ warnings; pure, tested on CPython in `extractor/tests`) and its transport (`post
 is written (`tasks_entry`, below): `apply_run` is the sequence (claim, check, ask once, report aborts before any work,
 write and report each task, report any stranded one failed; tested with fakes), `apply_facts` answers the planner from
 Revit, `apply_write` writes one task per `TransactionGroup` so a failed task leaves no trace, `apply_geometry` is the
-pure arithmetic. **Of the item-placing half (`apply_*`), only an `update_room` move has run for real in Revit** (below); placing items has not. The sheet handler has run (below). The `update_room` kind is built on the server, the tasks page and the plug-in (items or
+pure arithmetic. **Of the item-placing half (`apply_*`), only `update_room` has run for real in Revit** (move and add, below); a populate task has not. The sheet handler has run (below). The `update_room` kind is built on the server, the tasks page and the plug-in (items or
 locations only, a dry run unless turned off, made from an assignment, no sheets or tags). **The SERVER compares and the session checks**:
 `update_from_assignment` audits the room (`blueprint_audit`) and the task holds only what it found to do, per item (`TaskItem::action`): `add` a `missing` item,
 or `move` the element a `moved` verdict names (`element_id`, `unique_id`, `reach_mm` = the audit's near tolerance). Nothing else is acted on without a ledger
 (extra, surplus, foreign, retype, kit) and a finding says how many. It is refused for a room the blueprint does not fit, a held nudge, and a room that already
 looks like the blueprint. The plug-in (`room_m/apply_update.py`, pure and tested on CPython; written by `apply_write._update`) re-checks each move against the
 LIVE element before touching it (still in the room, the same `UniqueId`, within reach of its place), because the server's snapshot may be older than the open
-model, and a failed check is a note, never a guess at another element. A dry run does every check and writes nothing. **Run in Revit on House A** (2026-11-29): dry runs, and a real run whose two moved items landed correctly (confirmed 2026-12-05). **An `add` run for real (2026-12-05) put a bedside table 113 m above its level**: position, facing, type and level were right. The height is fixed and **not run in Revit since**. The server
+model, and a failed check is a note, never a guess at another element. A dry run does every check and writes nothing. **Run in Revit on House A** (2026-11-29): dry runs, and a real run whose two moved items landed correctly (confirmed 2026-12-05). **An `add` run for real (2026-12-05) put a bedside table 113 m above its level**: position, facing, type and level were right. The height was fixed and **an `add` is confirmed in Revit** (2026-12-05, `9eca18ae`, House A BED 01: two items back in place, facing and room, audit `in_place`). The server
 leaves an empty list out of a task, so the page reads a task back with its lists filled in. Plan decisions 21 to 26.
 
 - **A populate or update task's phase is its room's model's, never typed** (`tasks_api::model_phase_of`, `AppState::model_phase`): a phase that disagrees with the project would make the session read and write another phase's content, and an overwrite deletes it. A request that still sends one is accepted and ignored; a model with no phase on the server is a row saying so.
@@ -182,7 +182,9 @@ checked before anything is made, then one transaction group per task (`duHast...
   there put a table 113 m up), and passes a wall-hosted one the room's `level_z_ft`. **Its height is then set from the item's own
   `Offset from Host` / `Elevation from Level`** (read as mm), on whichever of the two the new instance has and may write (they differ
   by family: of 514 House A blueprint items 459 record both, 53 only the elevation, 2 neither; 57 are off their level), with a warning
-  where it ends up elsewhere. A blueprint records no height of its own and the audit judges none. **Not run in Revit.** The level elevation duHast puts in the rooms export has not been checked against this.
+  where it ends up elsewhere. A blueprint records no height of its own and the audit judges none. **Run in Revit** (2026-12-05) for a
+  table set to 300 through `Offset from Host` and a chair at 0 with only `Elevation from Level`; **a non-zero height on a family with only
+  the elevation, and the wall-hosted path, have not been run**. The level elevation duHast puts in the rooms export has not been checked against this.
 - **An elevation's crop box is bottom-aligned with THIS room's floor** (the room's level elevation plus its Base Offset, `ROOM_LOWER_OFFSET`),
   **unless the task says to ignore the offset** (`ignore_base_offset`, then the level; `apply_geometry.elevation_bottom_ft`). A person chooses
   per room when the task is made: the viewer's RLS tool flags every picked room with a "Base Offset" and honours it unless told otherwise, and

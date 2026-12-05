@@ -21,8 +21,8 @@ calls, one task per `TransactionGroup`, so a task that fails leaves the model as
 - Sheets are not made here: a `create_rls` task goes through the Tasks button (`room_m.rls_task`,
   `room_m.rls_write`); a populate task that asks for sheets is warned about and places items only.
 
-**Run in Revit** only through `update_room` (2026-11-29 moves, 2026-12-05 adds). The height of an added
-item was fixed after that run and has not been run since; neither has a populate task.
+**Run in Revit** only through `update_room` (moves 2026-11-29; adds, with a height set, 2026-12-05). A
+populate task and a wall-hosted item have not been run.
 """
 
 from Autodesk.Revit.DB import (
