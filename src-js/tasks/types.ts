@@ -66,6 +66,9 @@ export interface TaskItem {
   facing_x: number;
   facing_y: number;
   size_mm: [number, number];
+  /** An update task only: place this item, or move the element the server found for it. */
+  action?: "add" | "move";
+  element_id?: string;
 }
 
 /** A viewport of a set sheet: its box centre from the paper's bottom left (y up) and its size, mm. */

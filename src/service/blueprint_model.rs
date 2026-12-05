@@ -140,6 +140,39 @@ pub struct Property {
     pub value: String,
 }
 
+/// How an item is hosted, as the model said it when the item was captured: the facts the room-state audit
+/// needs to tell a level-based item from one hung on a wall, a face or a line (`blueprint_audit::supported`).
+///
+/// **Absent on a blueprint captured before it existed, and absent means cannot tell** -- never "level-based".
+/// The three fields are the ones an FF&E item carries (`Item::placement_type`, `ItemHost::kind`,
+/// `ItemHost::face_hosted`), copied whole so the audit judges a layout item and a room's element by one rule.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Hosting {
+    /// The family's `FamilyPlacementType` by name (`OneLevelBased`, `WorkPlaneBased`, ...).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub placement_type: Option<String>,
+    /// The category of the element hosting it (`Levels`, `Walls`, `Ceilings`), when something does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host_kind: Option<String>,
+    /// Hosted on a face of another element rather than the element as a whole.
+    #[serde(default)]
+    pub face_hosted: bool,
+}
+
+/// One shared nested family inside an item, as its host's family defines it: what comes with the host.
+///
+/// **By family, type and depth, never by element id**: an id names an instance in one model, and the question is
+/// whether two hosts carry the same parts. Depth is how many families down it sits (1 for a direct child), so a
+/// bracket nested in a bracket is not the same part as one beside it.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct KitPart {
+    pub depth: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub family_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub type_name: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BlueprintItem {
     /// The Revit element id in the model it was captured from. Identifies the item within
@@ -166,6 +199,48 @@ pub struct BlueprintItem {
     /// Type properties as exported, in name order.
     #[serde(default)]
     pub type_properties: Vec<Property>,
+    /// How it was hosted when captured (see `Hosting`); absent on a blueprint captured before this existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hosting: Option<Hosting>,
+    /// What its family brings with it, sorted. **`None` is "not recorded", which is not "no parts"**: an item
+    /// captured from a snapshot that cannot say (see `blueprint_capture::kit_of`) and a blueprint captured before
+    /// this existed both read `None`, and the audit then says `kit_unknown` rather than agreeing. `Some(vec![])`
+    /// is a family with no nested parts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kit: Option<Vec<KitPart>>,
+    /// Where the family's origin (the point Revit places and moves) is from the middle of the item's footprint, in the item's
+    /// own frame: along its facing, then to its left, millimetres. **A recipe puts the MIDDLE; Revit places the ORIGIN**, and
+    /// for a bed or a desk they are a metre apart, so a placement that put the origin on the middle landed the item off by
+    /// that offset. `None` is "not recorded" (a blueprint captured before this, or an item with no facing), never "zero":
+    /// a task places such an item by its middle and says so.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin_mm: Option<[f64; 2]>,
+}
+
+impl BlueprintItem {
+    /// A short, stable fingerprint of WHERE this item's recipe puts it: the edge, how far along and how far in (each
+    /// with its mode), the edge length and depth they were measured against, and the facing.
+    ///
+    /// What a room's override is made against (`ItemOverride::base`). When a new revision moves the item, the hash
+    /// changes and a nudge that was right for the old recipe is held and flagged instead of riding silently on the
+    /// new one. **Not the item's type or size**: a re-specified item that stays where it was must not strand its room's
+    /// nudges. Distances to a tenth of a millimetre and the facing to a hundredth of a degree, so a re-capture's
+    /// float noise does not change it.
+    pub fn recipe_hash(&self) -> String {
+        let p = &self.placement;
+        let text = format!(
+            "{}|{:.1}|{:?}|{:.1}|{:?}|{:.1}|{:.1}|{:.2}",
+            p.edge, p.along_mm, p.along_mode, p.off_mm, p.off_mode, p.edge_len_mm, p.depth_mm, p.facing_deg
+        );
+        // FNV-1a, 64 bit: nothing here is secret, and it must not change between Rust versions the way the std
+        // hasher is free to.
+        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+        for b in text.bytes() {
+            h ^= u64::from(b);
+            h = h.wrapping_mul(0x0100_0000_01b3);
+        }
+        format!("{h:016x}")
+    }
 }
 
 /// A door of the room the blueprint was captured from. **Orientation only**: doors are already

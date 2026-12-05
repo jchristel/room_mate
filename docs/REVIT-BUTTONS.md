@@ -71,7 +71,7 @@ points at the log: `%APPDATA%\RoomMate\RoomMate.log`, where every step is record
 | The log | `%APPDATA%\RoomMate\RoomMate.log` |
 
 What has and has not been run in Revit is in [The extractor](EXTRACTOR.md); the rules behind each button are
-in [`CLAUDE.md`](../CLAUDE.md).
+in [`notes/`](notes/) (indexed from [`CLAUDE.md`](../CLAUDE.md)).
 
 ## Renaming models already pushed
 

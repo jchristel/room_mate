@@ -59,12 +59,22 @@ pub enum TaskKind {
     PopulateRoom,
     /// Make room layout sheets from a library sheet; nothing is placed.
     CreateRls,
-    /// Update a room populated earlier from its blueprint: the task holds the layout as the
-    /// resolver now places it, and the session matches it to what is in the room by the
-    /// marker each placed item carries (blueprint id, revision, item id).
+    /// Update a room populated earlier from its blueprint. The SERVER compared the room with the layout when the task
+    /// was made (`blueprint_audit`, by code and place) and the task holds only what it found to do: an item to
+    /// add, or an element to move (`TaskItem::action`). No marker rides the elements; the session never matches.
     UpdateRoom,
     /// Make the sheets of a set of adjacent rooms, laid out in the composer (`rls_set`).
     CreateRlsSet,
+}
+
+/// What an update task asks of one item. A populate task's items carry none: they are all placed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ItemAction {
+    /// Nothing in the room is this item: place it.
+    Add,
+    /// The right element is near its place: move it (and turn it) to the item's.
+    Move,
 }
 
 /// What an update changes in a room that already holds the blueprint's items.
@@ -129,9 +139,15 @@ pub struct TaskItem {
     /// The instance's `Host` property as exported (for example `Level : LEVEL 1`), when it has one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub host: Option<String>,
-    /// Centre in the target model's frame, millimetres.
+    /// **Where the instance's ORIGIN goes** (the point Revit places and moves), in the target model's frame, millimetres.
+    /// The resolver places the middle of the item's footprint and `origin_mm` is the family's offset from that middle to its
+    /// origin, so this is the middle plus the offset turned to the item's facing; without an offset it is the middle.
     pub x_mm: f64,
     pub y_mm: f64,
+    /// The offset from the footprint's middle to the family's origin, in the item's own frame (along its facing, then to its
+    /// left), millimetres, that `x_mm` and `y_mm` already include. Absent: not recorded, and they are the middle.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin_mm: Option<[f64; 2]>,
     /// Unit vector of the item's facing, in the same frame.
     pub facing_x: f64,
     pub facing_y: f64,
@@ -140,6 +156,26 @@ pub struct TaskItem {
     /// Instance and type properties as exported ("related data": elevation, mounting height ...).
     pub properties: Vec<Property>,
     pub type_properties: Vec<Property>,
+    /// An update task only: what to do with this item.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub action: Option<ItemAction>,
+    /// For `move`: the element of the room to move, as the server last read it, and its `UniqueId` when the snapshot
+    /// had one. The session CHECKS both against the live element before touching it: the snapshot may be old.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub element_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unique_id: Option<String>,
+    /// For `move`: where the element's origin was when the server read it, in the target model's frame. The session
+    /// checks the live element is still within a few millimetres of it: if it has moved since, the room no longer is
+    /// what the audit judged and nothing is moved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seen_x_mm: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seen_y_mm: Option<f64>,
+    /// For `move` with no `seen` point (a task made before it): how far from its place the element may stand now (the
+    /// audit's `near_tolerance_mm`; absent for a pair made by count). Superseded by `seen` when both are there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reach_mm: Option<f64>,
 }
 
 /// One go at a task by a Revit session.

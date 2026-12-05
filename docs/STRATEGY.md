@@ -3,7 +3,7 @@
 The index to the strategy docs, plus the principles that govern what gets built
 next. **These documents record outstanding work and the rules that constrain it,
 not what already ships** — what ships is documented where it is implemented, in
-`src/` module headers, `src-js/`, `extractor/pyRevit/`, and `CLAUDE.md` for the
+`src/` module headers, `src-js/`, `extractor/pyRevit/`, and `CLAUDE.md` with `docs/notes/` for the
 invariants that are expensive to rediscover.
 
 - **This doc** — the split principle that governs all three layers, and the

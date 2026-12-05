@@ -46,6 +46,76 @@ pub(super) fn bound_sheets(
     Ok(bound)
 }
 
+/// Where a family's origin goes when the middle of its footprint is at `centre` and it faces `facing`: the middle plus the
+/// offset (along the facing, then to its left) turned to the facing. No offset recorded: the middle itself.
+fn origin_point(centre: (f64, f64), facing: (f64, f64), origin: Option<[f64; 2]>) -> (f64, f64) {
+    let Some([along, left]) = origin else {
+        return centre;
+    };
+    (
+        centre.0 + along * facing.0 - left * facing.1,
+        centre.1 + along * facing.1 + left * facing.0,
+    )
+}
+
+/// Give an item a different origin offset, keeping the middle of its footprint where it is.
+fn with_origin(item: &mut TaskItem, origin: Option<[f64; 2]>) {
+    let facing = (item.facing_x, item.facing_y);
+    let before = origin_point((0.0, 0.0), facing, item.origin_mm);
+    let after = origin_point((0.0, 0.0), facing, origin);
+    item.x_mm += after.0 - before.0;
+    item.y_mm += after.1 - before.1;
+    item.origin_mm = origin;
+}
+
+/// One placement as the task's item, in the target model's frame (the resolver answers in the project's).
+fn task_item(
+    p: &super::super::blueprint_resolve::Placed,
+    source: &super::super::blueprint_model::BlueprintItem,
+    to_model: &ToModel,
+) -> TaskItem {
+    let centre = to_model.point((p.centre.x, p.centre.y));
+    let (facing_x, facing_y) = to_model.direction((p.facing.x, p.facing.y));
+    // The resolver places the middle of the footprint; Revit places the family's origin. For a socket they are one point,
+    // for a bed or a desk they are a metre apart.
+    let (x_mm, y_mm) = origin_point(centre, (facing_x, facing_y), source.origin_mm);
+    TaskItem {
+        item_id: p.item_id.clone(),
+        family_name: source.family_name.clone(),
+        type_name: p.type_name.clone(),
+        category: p.category.clone(),
+        placement_type: p.class,
+        host: source.properties.iter().find(|q| q.name == "Host").map(|q| q.value.clone()),
+        x_mm,
+        y_mm,
+        origin_mm: source.origin_mm,
+        facing_x,
+        facing_y,
+        size_mm: p.size_mm,
+        properties: source.properties.clone(),
+        type_properties: source.type_properties.clone(),
+        action: None,
+        element_id: None,
+        unique_id: None,
+        seen_x_mm: None,
+        seen_y_mm: None,
+        reach_mm: None,
+    }
+}
+
+/// The finding for items placed by the middle of their footprint because no origin offset is recorded for them.
+fn origin_finding(items: &[TaskItem]) -> Option<Value> {
+    let unknown = items.iter().filter(|i| i.origin_mm.is_none()).count();
+    (unknown > 0).then(|| {
+        finding(
+            "origin_unknown",
+            format!(
+                "{unknown} item(s) are placed by the middle of their footprint because the blueprint does not record where each family's origin is: one whose origin is not its middle (a bed, a desk) lands off by that offset. Push the blueprint from Revit again"
+            ),
+        )
+    })
+}
+
 /// A populate task for one assignment, from the pinned revision and the room as it stands.
 pub fn populate_from_assignment(
     state: &AppState,
@@ -71,8 +141,15 @@ pub fn populate_from_assignment(
         return refuse("the room is not in the model any more");
     };
     let mapping = edge_map_of(&assignment.mapping);
-    let Some((_, resolution)) =
-        resolve_in_room_with(state, project, &revision.content, &room, &mapping, &assignment.overrides)?
+    let Some((_, resolution)) = resolve_in_room_changes(
+        state,
+        project,
+        &revision.content,
+        &room,
+        &mapping,
+        &assignment.overrides,
+        &assignment.additions,
+    )?
     else {
         return refuse("the room is not in the model any more");
     };
@@ -89,28 +166,14 @@ pub fn populate_from_assignment(
         .placements
         .iter()
         .filter_map(|p| {
-            let source = revision.content.items.iter().find(|i| i.id == p.item_id)?;
-            let (x_mm, y_mm) = to_model.point((p.centre.x, p.centre.y));
-            let (facing_x, facing_y) = to_model.direction((p.facing.x, p.facing.y));
-            let host = source.properties.iter().find(|q| q.name == "Host").map(|q| q.value.clone());
-            Some(TaskItem {
-                item_id: p.item_id.clone(),
-                family_name: source.family_name.clone(),
-                type_name: p.type_name.clone(),
-                category: p.category.clone(),
-                placement_type: p.class,
-                host,
-                x_mm,
-                y_mm,
-                facing_x,
-                facing_y,
-                size_mm: p.size_mm,
-                properties: source.properties.clone(),
-                type_properties: source.type_properties.clone(),
-            })
+            // A room's addition is a copy: its family and properties are the item it clones.
+            let source_id = p.clone_of.as_deref().unwrap_or(&p.item_id);
+            let source = revision.content.items.iter().find(|i| i.id == source_id)?;
+            Some(task_item(p, source, &to_model))
         })
         .collect();
     let mut findings: Vec<Value> = resolution.findings.iter().filter_map(|f| serde_json::to_value(f).ok()).collect();
+    findings.extend(origin_finding(&items));
     if !to_model.is_identity() && to_model.degenerate {
         findings.push(finding(
             "frame_unknown",
@@ -147,8 +210,15 @@ pub fn populate_from_assignment(
     })
 }
 
-/// An update task for one assignment: the layout as the resolver places it now, with no sheets
-/// and no tags (an update moves and changes items; it does not make a layout sheet).
+/// An update task for one assignment: what the room needs to look like the blueprint as the resolver places it now,
+/// worked out HERE and not in the session. The room is audited (`blueprint_audit`: by code, then by place) and the task
+/// holds only what the audit found to do, each with its action: a `missing` item is an `add`, a `moved` element is a
+/// `move` of that element. In `Locations` mode only the moves. Everything else the audit found (an extra, a surplus, a
+/// foreign element, a different type, a different kit) is not acted on without a ledger of what Revit placed, and is
+/// a finding saying how many.
+///
+/// Refused, naming why: a room the blueprint does not fit (nothing is placed to compare with), and a nudge held
+/// against a recipe the revision moved (a person decides it in the assign view first).
 pub fn update_from_assignment(
     state: &AppState,
     projects_dir: &std::path::Path,
@@ -156,6 +226,7 @@ pub fn update_from_assignment(
     assignment: &Assignment,
     params: &UpdateParams,
 ) -> Result<NewTask, ServiceError> {
+    use crate::service::blueprint_audit::{audit_assignment, PairedBy, RoomState, VerdictKind};
     let populate = PopulateParams {
         phase: params.phase.clone(),
         overwrite_layout: false,
@@ -163,8 +234,170 @@ pub fn update_from_assignment(
         overwrite_rls: false,
     };
     let mut new = populate_from_assignment(state, projects_dir, project, assignment, &populate)?;
+    if new
+        .findings
+        .iter()
+        .any(|f| f.get("kind").and_then(Value::as_str) == Some("override_stale"))
+    {
+        return refuse(
+            "a nudge is held against a recipe this revision moved: keep or drop it in the assign view first",
+        );
+    }
+    let Some(audited) = audit_assignment(state, projects_dir, project, &assignment.id)? else {
+        return refuse("the room is not in the model any more");
+    };
+    if audited.audit.state == RoomState::CannotJudge {
+        return refuse(format!(
+            "the blueprint does not fit the room ({:?}), so there is nothing to compare: map its edges by hand in the assign view first",
+            audited.fit
+        ));
+    }
+
+    let to_model = project_to_model(state, project, &assignment.room.model_id)?;
+    let mut acted = 0usize;
+    let mut reported = 0usize;
+    let mut items = Vec::new();
+    for verdict in &audited.audit.verdicts {
+        let Some(item_id) = verdict.item_id.as_deref() else {
+            if matches!(verdict.kind, VerdictKind::Extra | VerdictKind::Surplus | VerdictKind::Foreign) {
+                reported += 1;
+            }
+            continue;
+        };
+        let action = match verdict.kind {
+            VerdictKind::Missing if params.mode == UpdateMode::Items => ItemAction::Add,
+            VerdictKind::Moved => ItemAction::Move,
+            VerdictKind::Missing | VerdictKind::InPlace | VerdictKind::PresentByCode => continue,
+            VerdictKind::NoCode | VerdictKind::UnsupportedHost => continue,
+            _ => {
+                reported += 1;
+                continue;
+            }
+        };
+        let Some(mut item) = new.items.iter().find(|i| i.item_id == item_id).cloned() else {
+            continue;
+        };
+        item.action = Some(action);
+        if action == ItemAction::Move {
+            item.element_id = verdict.element_id.clone();
+            item.unique_id = verdict.unique_id.clone();
+            // The origin offset is the family's, so the element's own (measured) is the truest; the blueprint's is the
+            // fallback. Either way the item's MIDDLE stays where the resolver put it.
+            if let Some(origin) = verdict.origin_mm {
+                with_origin(&mut item, Some(origin));
+            }
+            // Where the element's origin was when the server read it: the session moves it only if it is still there.
+            if let Some(seen) = verdict.seen_mm {
+                let (sx, sy) = to_model.point(seen);
+                item.seen_x_mm = Some(sx);
+                item.seen_y_mm = Some(sy);
+            } else {
+                // Nothing to compare with, so the old rule: a pair made by place within the near tolerance of its place;
+                // a pair made by count has no limit (the count named it and the `UniqueId` still guards it).
+                item.reach_mm = match verdict.paired_by {
+                    Some(PairedBy::Count) => None,
+                    None => Some(audited.audit.near_tolerance_mm),
+                };
+            }
+        }
+        acted += 1;
+        items.push(item);
+    }
+    new.items = items;
+    new.findings.retain(|f| f.get("kind").and_then(Value::as_str) != Some("origin_unknown"));
+    new.findings.extend(origin_finding(&new.items));
+    if reported > 0 {
+        new.findings.push(finding(
+            "not_acted_on",
+            format!(
+                "{reported} thing(s) differ in ways this update does not act on (extra, surplus or foreign elements, a different type or kit): they need a record of what Revit placed"
+            ),
+        ));
+    }
+    if acted == 0 {
+        return refuse("the room already looks like the blueprint: there is nothing to add or move");
+    }
     new.kind = TaskKind::UpdateRoom;
     new.update_mode = Some(params.mode);
     new.dry_run = params.dry_run;
     Ok(new)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn item_at(x: f64, y: f64, facing: (f64, f64), origin: Option<[f64; 2]>) -> TaskItem {
+        TaskItem {
+            item_id: "i".into(),
+            family_name: None,
+            type_name: "T".into(),
+            category: "Furniture".into(),
+            placement_type: crate::service::blueprint_model::ItemClass::Free,
+            host: None,
+            x_mm: x,
+            y_mm: y,
+            origin_mm: origin,
+            facing_x: facing.0,
+            facing_y: facing.1,
+            size_mm: [1000.0, 500.0],
+            properties: vec![],
+            type_properties: vec![],
+            action: None,
+            element_id: None,
+            unique_id: None,
+            seen_x_mm: None,
+            seen_y_mm: None,
+            reach_mm: None,
+        }
+    }
+
+    #[test]
+    fn test_the_origin_is_the_middle_plus_the_offset_turned_to_the_facing() {
+        // 300 ahead and 100 to the left of the middle.
+        let o = Some([300.0, 100.0]);
+        let (x, y) = origin_point((1000.0, 2000.0), (1.0, 0.0), o);
+        assert!((x - 1300.0).abs() < 1e-9 && (y - 2100.0).abs() < 1e-9, "{x} {y}");
+        // Facing +y: ahead is +y, left is -x.
+        let (x, y) = origin_point((1000.0, 2000.0), (0.0, 1.0), o);
+        assert!((x - 900.0).abs() < 1e-9 && (y - 2300.0).abs() < 1e-9, "{x} {y}");
+        assert_eq!(
+            (1000.0, 2000.0),
+            origin_point((1000.0, 2000.0), (0.0, 1.0), None),
+            "no offset: the middle"
+        );
+    }
+
+    #[test]
+    fn test_changing_the_offset_keeps_the_middle_where_it_was() {
+        // The bed of BED 01: the middle goes to (9028, 3277), the family's origin is 460 behind and 950 to the left.
+        let mut it = item_at(9028.0, 3277.0, (1.0, 0.0), None);
+        with_origin(&mut it, Some([-460.0, 950.0]));
+        assert!(
+            (it.x_mm - 8568.0).abs() < 1e-9 && (it.y_mm - 4227.0).abs() < 1e-9,
+            "{} {}",
+            it.x_mm,
+            it.y_mm
+        );
+        // Back to no offset: the middle again.
+        with_origin(&mut it, None);
+        assert!((it.x_mm - 9028.0).abs() < 1e-9 && (it.y_mm - 3277.0).abs() < 1e-9);
+        // A turned item: the same offset lands elsewhere, and the middle is still the middle.
+        let mut turned = item_at(0.0, 0.0, (0.0, 1.0), None);
+        with_origin(&mut turned, Some([100.0, 0.0]));
+        assert!((turned.x_mm).abs() < 1e-9 && (turned.y_mm - 100.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn test_items_without_an_offset_are_counted_in_a_finding() {
+        let with = item_at(0.0, 0.0, (1.0, 0.0), Some([0.0, 0.0]));
+        let without = item_at(0.0, 0.0, (1.0, 0.0), None);
+        assert!(
+            origin_finding(std::slice::from_ref(&with)).is_none(),
+            "an offset of zero is a recorded offset"
+        );
+        let f = origin_finding(&[with, without.clone(), without]).unwrap();
+        assert_eq!(f["kind"], "origin_unknown");
+        assert!(f["message"].as_str().unwrap().starts_with("2 item(s)"), "{f}");
+    }
 }

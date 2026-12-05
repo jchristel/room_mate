@@ -43,7 +43,7 @@ deferred until the stacked-rooms measurement; vertical zones as stored data stay
 
 **Reach (built 2026-10-15 to 17; closed, no further work asked).** A distance field over
 the same graph: server read, GL heat map, SVG export, saved reaches and two tag types
-(route hop lengths, reach cell distances). The rules are in CLAUDE.md's "Reach" section.
+(route hop lengths, reach cell distances). The rules are in docs/notes/viewer.md, "Reach".
 **Saved reaches are requests, never grids**, in the connections document beside routes,
 and a save with no `reaches` key keeps them. *Not built, by choice:* rename, edit or
 colour for a saved reach; several reaches in one SVG; a per-cell source count; an

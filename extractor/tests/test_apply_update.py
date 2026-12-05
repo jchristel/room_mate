@@ -1,0 +1,138 @@
+"""The steps of an update_room task (`room_m.apply_update`), with Revit replaced by a dict. Stdlib unittest, CPython."""
+
+import math
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "pyRevit"))
+
+from room_m import apply_update as au  # noqa: E402
+from room_m import task_plan  # noqa: E402
+
+
+def item(action, x=1000.0, y=2000.0, **extra):
+    base = {
+        "item_id": "i1", "family_name": "Bed", "type_name": "Queen", "action": action,
+        "x_mm": x, "y_mm": y, "facing_x": 1.0, "facing_y": 0.0,
+    }
+    if action == "move":
+        base.update({"element_id": "77", "unique_id": "u-77", "reach_mm": 600.0})
+    base.update(extra)
+    return base
+
+
+def live(x=1100.0, y=2000.0, angle=0.0, unique_id="u-77", element="77"):
+    return {element: {"unique_id": unique_id, "x_mm": x, "y_mm": y, "angle": angle, "instance": object()}}
+
+
+def task(*items, **extra):
+    t = {"id": "t1", "kind": "update_room", "update_mode": "items", "items": list(items)}
+    t.update(extra)
+    return t
+
+
+def warnings(notes):
+    return [n for n in notes if not isinstance(n, task_plan.Info)]
+
+
+class Seen(unittest.TestCase):
+    """A move is checked against where the server READ the element, not against how far it has to go."""
+
+    def test_a_long_move_is_made_when_the_element_is_where_the_server_read_it(self):
+        # 1700 mm to go, past any reach, and the element has not moved since the read
+        wanted = item("move", x=1000.0, y=2000.0, seen_x_mm=2700.0, seen_y_mm=2000.0)
+        (s,), notes = au.plan(task(wanted), live(x=2700.0, y=2000.0))
+        self.assertEqual([], notes)
+        self.assertAlmostEqual(1700.0, s["distance_mm"])
+
+    def test_an_element_that_moved_since_the_read_is_not_moved(self):
+        wanted = item("move", seen_x_mm=2700.0, seen_y_mm=2000.0)
+        steps, notes = au.plan(task(wanted), live(x=2900.0, y=2000.0))
+        self.assertEqual([], steps)
+        (note,) = warnings(notes)
+        self.assertIn("push the FF&E again", note)
+        self.assertIn("200 mm", note)
+
+    def test_a_small_drift_is_rounding_not_a_change(self):
+        wanted = item("move", seen_x_mm=2700.0, seen_y_mm=2000.0)
+        steps, _ = au.plan(task(wanted), live(x=2710.0, y=2000.0))
+        self.assertEqual(1, len(steps))
+
+    def test_the_seen_point_supersedes_the_reach(self):
+        wanted = item("move", reach_mm=10.0, seen_x_mm=2700.0, seen_y_mm=2000.0)
+        steps, _ = au.plan(task(wanted), live(x=2700.0, y=2000.0))
+        self.assertEqual(1, len(steps), "10 mm of reach would refuse a 1700 mm move; the seen point decides")
+
+    def test_a_task_with_neither_has_no_distance_limit(self):
+        wanted = item("move")
+        wanted.pop("reach_mm")
+        steps, _ = au.plan(task(wanted), live(x=9000.0))
+        self.assertEqual(1, len(steps))
+
+
+class Moves(unittest.TestCase):
+    def test_a_move_is_the_offset_to_the_items_place(self):
+        steps, notes = au.plan(task(item("move")), live())
+        self.assertEqual([], notes)
+        (s,) = steps
+        self.assertEqual((au.MOVE, "77"), (s["op"], s["element_id"]))
+        self.assertAlmostEqual(-100.0, s["dx_mm"])
+        self.assertAlmostEqual(0.0, s["dy_mm"])
+        self.assertAlmostEqual(100.0, s["distance_mm"])
+        self.assertAlmostEqual(0.0, s["turn"])
+
+    def test_a_turn_is_the_shortest_way_round(self):
+        # the element faces 170 degrees and the item 190 (= -170): 20 degrees on, not 340 back
+        wanted = item("move", facing_x=math.cos(math.radians(190)), facing_y=math.sin(math.radians(190)))
+        (s,), _ = au.plan(task(wanted), live(angle=math.radians(170)))
+        self.assertAlmostEqual(20.0, math.degrees(s["turn"]), places=6)
+
+    def test_an_element_already_in_place_is_a_note_and_no_step(self):
+        steps, notes = au.plan(task(item("move", x=1100.4)), live())
+        self.assertEqual([], steps)
+        self.assertEqual([], warnings(notes))
+        self.assertEqual(1, len(notes))
+
+    def test_what_cannot_be_checked_is_never_moved(self):
+        cases = {
+            "gone": live(element="99"),
+            "another element": live(unique_id="u-other"),
+            "too far": live(x=1000.0 + 601.0),
+        }
+        for name, now in cases.items():
+            steps, notes = au.plan(task(item("move")), now)
+            self.assertEqual([], steps, name)
+            self.assertEqual(1, len(warnings(notes)), name)
+
+    def test_a_snapshot_without_a_unique_id_still_matches_by_element_id(self):
+        steps, _ = au.plan(task(item("move", unique_id=None)), live(unique_id="whatever"))
+        self.assertEqual(1, len(steps))
+        steps, _ = au.plan(task(item("move")), live(unique_id=None))
+        self.assertEqual(1, len(steps), "the live element states none: no evidence against")
+
+    def test_an_item_with_no_facing_is_not_turned(self):
+        (s,), _ = au.plan(task(item("move", facing_x=0.0, facing_y=0.0)), live(angle=1.0))
+        self.assertEqual(0.0, s["turn"])
+
+
+class Adds(unittest.TestCase):
+    def test_an_add_is_a_step_and_an_item_with_no_action_is_left_alone(self):
+        steps, notes = au.plan(task(item("add"), item(None)), {})
+        self.assertEqual([au.ADD], [s["op"] for s in steps])
+        self.assertEqual(1, len(warnings(notes)))
+
+    def test_locations_mode_adds_nothing(self):
+        steps, notes = au.plan(task(item("add"), update_mode="locations"), {})
+        self.assertEqual([], steps)
+        self.assertEqual([], warnings(notes))
+
+    def test_a_dry_run_line_says_what_would_be_done(self):
+        (move,), _ = au.plan(task(item("move")), live())
+        (add,), _ = au.plan(task(item("add")), {})
+        self.assertIn("would move element 77", au.describe(move))
+        self.assertIn("would add", au.describe(add))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -191,11 +191,12 @@ export function TaskDetail({ task, busy, onDismiss, onResend, onMoveViewports, o
 
       {t.items.length > 0 ? (
         <>
-          <h3>Items to place ({t.items.length})</h3>
+          <h3>{t.kind === "update_room" ? `What the update does (${t.items.length})` : `Items to place (${t.items.length})`}</h3>
           <p className="hint">Positions are in the target model's own frame, millimetres.</p>
           <table>
             <thead>
               <tr>
+                {t.kind === "update_room" ? <th>Does</th> : null}
                 <th>Family</th>
                 <th>Type</th>
                 <th>Placement</th>
@@ -207,6 +208,7 @@ export function TaskDetail({ task, busy, onDismiss, onResend, onMoveViewports, o
             <tbody>
               {t.items.map((i) => (
                 <tr key={i.item_id}>
+                  {t.kind === "update_room" ? <td>{i.action === "move" ? `move element ${i.element_id ?? "?"}` : "add"}</td> : null}
                   <td>{i.family_name ?? "—"}</td>
                   <td>{i.type_name}</td>
                   <td>{i.placement_type === "wall_device" ? "wall device" : "free"}</td>

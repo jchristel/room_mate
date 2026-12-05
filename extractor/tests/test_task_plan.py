@@ -72,8 +72,21 @@ class AbortRules(unittest.TestCase):
         self.assertEqual([], over["aborts"])
 
     def test_an_unknown_kind_aborts(self):
-        (v,) = tp.plan_tasks([populate(kind="update_room")], Facts())
+        (v,) = tp.plan_tasks([populate(kind="rearrange_room")], Facts())
         self.assertEqual([tp.UNKNOWN_KIND], codes(v["aborts"]))
+
+    def test_an_update_checks_the_phase_and_room_but_not_for_content_and_needs_only_the_families_it_adds(self):
+        items = [
+            {"family_name": "Bed", "type_name": "Queen", "action": "add"},
+            {"family_name": "Lamp", "type_name": "Tall", "action": "move", "element_id": "5"},
+        ]
+        task = populate(kind="update_room", items=items)
+        (v,) = tp.plan_tasks([task], Facts(content=("01.02",), families={("Bed", "Queen")}))
+        self.assertEqual(([], []), (v["aborts"], v["warnings"]), "content is the point of an update, and a moved item needs no family")
+        (v,) = tp.plan_tasks([task], Facts(families=set()))
+        self.assertEqual([tp.FAMILY_MISSING], codes(v["warnings"]), "only the added one is short")
+        (v,) = tp.plan_tasks([populate(kind="update_room", phase="Future")], Facts())
+        self.assertEqual([tp.PHASE_MISSING], codes(v["aborts"]))
 
 
 class SheetRules(unittest.TestCase):
@@ -154,6 +167,22 @@ class Reporting(unittest.TestCase):
         self.assertEqual("completed_with_warnings", mixed["status"])
         self.assertEqual(3, len(mixed["messages"]))
 
+    def test_a_long_clean_dry_run_is_not_a_warning_for_its_count(self):
+        v = {"task": {"id": "t"}, "warnings": [], "aborts": []}
+        steps = [tp.info("dry run: step {}".format(i)) for i in range(8)]
+        notes = tp.capped(steps, 5, "steps") + [tp.info("dry run: 8 step(s) found, nothing was changed")]
+        self.assertEqual("... and 3 more steps", notes[5])
+        self.assertIsInstance(notes[5], tp.Info)
+        self.assertEqual("completed", tp.result_report(v, notes=notes)["status"])
+
+    def test_a_cap_over_warnings_ends_in_a_plain_count_and_stays_a_warning(self):
+        problems = ["could not add {}".format(i) for i in range(7)]
+        out = tp.capped(problems, 5, "steps not done")
+        self.assertEqual("... and 2 more steps not done", out[-1])
+        self.assertNotIsInstance(out[-1], tp.Info)
+        self.assertEqual(["a"], tp.capped(["a"], 5, "steps"))
+
 
 if __name__ == "__main__":
     unittest.main()
+

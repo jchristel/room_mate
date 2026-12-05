@@ -22,6 +22,7 @@ from duHast.Revit.Family.family_instance_facts import get_instances_by_room_id
 from duHast.Revit.Family.family_symbol_lookup import get_family_symbols_by_names
 from duHast.Revit.Rooms.rooms import get_all_placed_rooms
 
+from room_m.apply_geometry import MM_PER_FT
 from room_m.utils.generic import element_id_str, phase_by_name
 from room_m.utils.items import items_in_phase
 
@@ -90,6 +91,30 @@ class RevitFacts(object):
         allowed = set(int(i) for i in items_in_phase(self.doc, phase_name, DEFAULT_ITEM_CATEGORIES))
         by_room = get_instances_by_room_id(self.doc, phase, DEFAULT_ITEM_CATEGORIES, allowed)
         return dict((str(room_id), instances) for room_id, instances in by_room.items())
+
+    def live_items(self, room, phase_name):
+        """What an update needs to know of each FF&E instance in the room: `{element id (text): {"unique_id",
+        "x_mm", "y_mm", "angle", "instance"}}`. An instance with no point location (a line based or hosted
+        family) is left out: an update moves only the ones that have a point. `angle` is the rotation in
+        radians, or None when it cannot be read."""
+        out = {}
+        for instance in self.room_items(room, phase_name):
+            location = getattr(instance, "Location", None)
+            point = getattr(location, "Point", None)
+            if point is None:
+                continue
+            try:
+                angle = float(location.Rotation)
+            except Exception:
+                angle = None
+            out[element_id_str(instance.Id)] = {
+                "unique_id": instance.UniqueId,
+                "x_mm": point.X * MM_PER_FT,
+                "y_mm": point.Y * MM_PER_FT,
+                "angle": angle,
+                "instance": instance,
+            }
+        return out
 
     def room_has_content(self, room, phase_name):
         return len(self.room_items(room, phase_name)) > 0

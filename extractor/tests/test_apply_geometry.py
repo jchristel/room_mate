@@ -227,5 +227,36 @@ class MarkerSlots(unittest.TestCase):
         self.assertEqual(self.slots([0, 5], [self.WEST, (0.707, -0.707)], 4), [0, 5])
 
 
+class PlacementHeight(unittest.TestCase):
+    def test_an_instance_on_a_level_is_placed_at_no_offset_from_it(self):
+        # The level's elevation passed here put a table 113 m above its floor.
+        self.assertEqual(g.placement_z_ft(False, 371.4), 0.0)
+
+    def test_a_wall_hosted_one_is_placed_at_the_levels_own_height(self):
+        self.assertEqual(g.placement_z_ft(True, 11.5), 11.5)
+
+    def test_the_height_an_item_records_is_read_from_either_parameter(self):
+        def with_properties(**values):
+            return {"properties": [{"name": n.replace("_", " "), "value": v} for n, v in values.items()]}
+
+        self.assertEqual(g.recorded_height_mm(with_properties(Offset_from_Host="900.000", Elevation_from_Level="1.0")), 900.0)
+        self.assertEqual(g.recorded_height_mm(with_properties(Elevation_from_Level="2700.0")), 2700.0)
+        self.assertIsNone(g.recorded_height_mm(with_properties(Elevation_from_Level="None")))
+        self.assertIsNone(g.recorded_height_mm({}))
+
+    def test_an_instance_not_at_its_height_is_said(self):
+        note = g.height_note(item(), 0.0, 113195.0 / g.MM_PER_FT)
+        self.assertIn("is 113195 mm from its level and belongs at 0 mm", note)
+        self.assertIn("belongs at 910 mm", g.height_note(item(), 910.0, 0.0))
+
+    def test_an_instance_at_its_height_is_not(self):
+        self.assertIsNone(g.height_note(item(), 910.0, 910.0 / g.MM_PER_FT))
+        self.assertIsNone(g.height_note(item(), None, 0.0))
+
+    def test_no_parameter_to_read_matters_only_when_a_height_was_wanted(self):
+        self.assertIsNone(g.height_note(item(), 0.0, None))
+        self.assertIsNone(g.height_note(item(), None, None))
+        self.assertIn("has no height to set", g.height_note(item(), 910.0, None))
+
 if __name__ == "__main__":
     unittest.main()

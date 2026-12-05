@@ -35,19 +35,13 @@ import urllib.request
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROJECT = "House A"
-MODEL = "Building_BF_Framing_jan.r.christel"
+MODEL = "Building_BF_Framing_detached"
 
-# The snapshots the sample keeps, by entity folder ("" is rooms). Two points in time, so the milestone
-# comparison has something to compare: an earlier set (what was pushed in August and September) and the
-# current one (all seven entities, pushed 2026-11-19 in one run). Names are the files' own.
-EARLIER = {
-    "": "2026-08-23T00-44-17.490000Z.json",
-    "doors": "2026-08-23T00-44-17.490000Z.json",
-    "windows": "2026-09-04T12-41-04.924000Z.json",
-    "ffe": "2026-09-05T12-57-49.149000Z.json",
-}
+# The snapshot the sample keeps, by entity folder ("" is rooms): one push of all seven entities (2026-11-29, from a
+# clean store, with the placement type and UniqueId the audit reads). One push means one milestone: there is no
+# earlier state to compare, and the sample does not invent one. Names are the files' own.
 CURRENT = {
-    entity: "2026-11-19T09-33-52.288000Z.json"
+    entity: "2026-11-29T00-38-12.740000Z.json"
     for entity in ("", "doors", "windows", "ffe", "spaces", "ceilings", "floors")
 }
 
@@ -56,7 +50,7 @@ BLUEPRINT_ROOM = "BED 01"
 ASSIGN_ROOM = "BED 02"
 BLUEPRINT_NAME = "Bedroom layout"
 
-TAG_TYPE_CODE = "Assembly Code"
+TAG_TYPE_CODE = "ItemCode"
 
 
 def stamp(name):
@@ -67,36 +61,31 @@ def stamp(name):
 
 
 def milestones_block():
-    def attachments(chosen):
-        lines = []
-        for table, entity in (
-            ("attachments", ""),
-            ("door_attachments", "doors"),
-            ("window_attachments", "windows"),
-            ("ffe_attachments", "ffe"),
-            ("space_attachments", "spaces"),
-            ("ceiling_attachments", "ceilings"),
-            ("floor_attachments", "floors"),
-        ):
-            lines.append(f"[milestones.{table}]")
-            if entity in chosen:
-                lines.append(f'"{MODEL}" = "{stamp(chosen[entity])}"')
-            lines.append("")
-        return "\n".join(lines)
-
+    lines = []
+    for table, entity in (
+        ("attachments", ""),
+        ("door_attachments", "doors"),
+        ("window_attachments", "windows"),
+        ("ffe_attachments", "ffe"),
+        ("space_attachments", "spaces"),
+        ("ceiling_attachments", "ceilings"),
+        ("floor_attachments", "floors"),
+    ):
+        lines.append(f"[milestones.{table}]")
+        lines.append(f'"{MODEL}" = "{stamp(CURRENT[entity])}"')
+        lines.append("")
     return (
-        "# Two milestones over the snapshots in this sample: an earlier push, and the current one. The earlier set\n"
-        "# has no spaces, ceilings or floors (they were not exported yet), which the comparison reports as added.\n"
-        '[[milestones]]\nname = "Earlier push"\ndate = "2026-09-05"\n\n[milestones.reference_snapshots]\n\n'
-        + attachments(EARLIER)
-        + '[[milestones]]\nname = "Current push"\ndate = "2026-11-19"\n\n[milestones.reference_snapshots]\n\n'
-        + attachments(CURRENT)
+        "# One milestone over the snapshots in this sample: the current push.\n"
+        '[[milestones]]\nname = "Current push"\ndate = "2026-11-29"\n\n[milestones.reference_snapshots]\n\n'
+        + "\n".join(lines)
+        + "\n"
     )
 
 
 def project_settings(source_toml):
     """The dev project settings with this sample's milestones and the tag type code."""
     text = open(source_toml, encoding="utf-8").read()
+    text = "".join(l for l in text.splitlines(keepends=True) if not l.startswith("tag_type_code"))
     start = text.index("# Two milestones over the data actually in the store.")
     end = text.index("[appearance.rooms]")
     text = text[:start] + milestones_block() + text[end:]
@@ -221,7 +210,7 @@ def read_sheets(sheets_dir, numbers):
 def build(args, work):
     source = os.path.join(args.source, MODEL)
     model_dir = os.path.join(work, "data", "snapshots", PROJECT, MODEL)
-    for chosen in (EARLIER, CURRENT):
+    for chosen in (CURRENT,):
         for entity, name in chosen.items():
             src = os.path.join(source, entity, name)
             if not os.path.exists(src):

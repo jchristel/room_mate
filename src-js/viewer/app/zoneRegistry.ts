@@ -91,13 +91,28 @@ export function commitView(originId: string, view: Rect, linked: boolean): void 
  * the room is already wholly visible gets no commit at all.
  */
 export function panToRoom(room: Room): void {
+  panToExtent(room, room.level_id || UNKNOWN_LEVEL);
+}
+
+/**
+ * Bring one element (an FF&E item) into view on `storey`, by the same rule as a room.
+ *
+ * An item's own `level_id` is per document and is not the storey a zone is keyed on, so the caller names the storey
+ * (the room it stands in). **An item with no footprint is its insertion point**, a one-point loop, which
+ * `fittedBounds` pads: "show me where" must work for the items that are only a marker too.
+ */
+export function panToElement(element: { loops?: Room["loops"]; insertion_point?: { x: number; y: number } | null }, storey: string): void {
+  const loop = element.loops?.[0]?.points?.length ? element.loops : element.insertion_point ? [{ points: [element.insertion_point] }] : [];
+  panToExtent({ loops: loop } as unknown as Room, storey);
+}
+
+function panToExtent(room: Room, storey: string): void {
   const { zones, linkViews } = getState();
   // The room's own extent, with `fittedBounds`' 4% margin — which is wanted
   // here: a room flush against the frame edge reads as clipped, so the margin
   // is what "wholly inside" should mean rather than an artefact of reusing it.
   const target = fittedBounds([room]);
   if (!target) return; // a room with no loops: selectable, not locatable
-  const storey = room.level_id || UNKNOWN_LEVEL;
   for (const zone of zones) {
     if (zone.levelId !== storey) continue;
     const handle = handles.get(zone.id);

@@ -42,7 +42,7 @@ in the main viewer** (a ghost, a best fit and a box laid by hand: see stage 6).
 
 Not built: a mirrored copy (left out on purpose, decision 7); view template in the sheet export; the Revit side
 of the update kind; running a **set of rooms** (`create_rls_set`, built 2026-11-14 on server, viewer and plug-in: see
-CLAUDE.md, Create-RLS) in Revit, with item tags and hidden walls in a set and the title block's real drawable area
+docs/notes/tasks-and-rls.md, Create-RLS) in Revit, with item tags and hidden walls in a set and the title block's real drawable area
 still open; and running the item-placing half in Revit (room layout sheet creation has run end to end since
 2026-11-01; the 3D views' wall hiding and transparency, nested tags, the plan crop offsets and Title on Sheet since 2026-11-08).
 
@@ -59,7 +59,7 @@ Grounded in the code as of 2026-10-18; rows marked *now* were true then and have
 | FF&E **vertical extent and sizes** | **Not needed as separate fields** (decided): they are part of the type and instance properties, which a blueprint item carries as exported. |
 | FF&E **hosting kind** | Weak: `Host` is a display string (`Level : LEVEL 1`); which wall, and where on it, is not stated. *Now:* `host` is read from Revit by the extractor (built, not yet run in Revit). |
 | Family name | **Not exported.** `type_name` is on every item; a `Family` key exists on 2 of 16,161 and holds something else. *Now:* read from Revit by the extractor (`item_facts`), built, not yet run in Revit. |
-| Units of parameter values | Display strings (`"0.0"`, `"420.0"`), not typed. The trap `CLAUDE.md` records for the ceiling height offset. |
+| Units of parameter values | Display strings (`"0.0"`, `"420.0"`), not typed. The trap `docs/notes/entities.md` records for the ceiling height offset. |
 | Doors: position, `through_wall_normal`, width | Have. |
 | Authored, per-project, user-made data | Precedent: connections document (zones, passages, saved routes, reaches): one JSON per project, optimistic concurrency, replace-whole-list, "authored data outlives geometry; a stale reference is a finding, never an error". |
 | Revit extractor | pyRevit, one-way (Revit → server) for every export. *Now:* it also claims tasks from the server (the `roomtasks` channel) and writes them (the Tasks button, which now lists the queued tasks and claims only the ones ticked); room layout sheets have run in Revit, item placement has not. |
@@ -405,7 +405,7 @@ Revit (B4) stays in the plan but is not scheduled.
 exactly what it returns: sheets, views and view types, viewport positions and extents, view
 templates, tags and their positions, schedules. Output: a note of what is real, what is a
 stub and what is missing, in the style of the door and ceiling probes (run against a House A
-sheet set; "which duHast" means the one loaded in memory, see `CLAUDE.md`). *Everything
+sheet set; "which duHast" means the one loaded in memory, see `CLAUDE.md`, Traps). *Everything
 else in this track depends on it.*
 
 **B0 findings so far (read 2026-10-19, SampleCodeRevitBatchProcessor `370038c6`, code only,
