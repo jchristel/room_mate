@@ -297,7 +297,7 @@ fn test_an_update_task_holds_only_what_the_audit_found_to_do() {
         &projects,
         PROJECT,
         &before.blueprint_id,
-        PushRequest { origin: None, note: None, bundle: None, content },
+        PushRequest { room: None, origin: None, note: None, bundle: None, content },
     )
     .unwrap();
     let blueprint = blueprints::load(&projects, PROJECT, &before.blueprint_id).unwrap();
@@ -366,7 +366,7 @@ fn test_the_impact_of_a_pushed_revision_names_the_item_and_holds_a_stale_nudge()
         &projects,
         PROJECT,
         &before.blueprint_id,
-        PushRequest { origin: None, note: None, bundle: None, content },
+        PushRequest { room: None, origin: None, note: None, bundle: None, content },
     )
     .unwrap();
 
