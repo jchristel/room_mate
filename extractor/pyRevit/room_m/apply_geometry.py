@@ -37,6 +37,53 @@ def facing_angle(item):
     return math.atan2(fy, fx)
 
 
+# The parameters an instance's height above its level is read from, the one a family can usually set
+# first. Not every family has both, and some have neither (53 and 2 of 514 on House A).
+OFFSET_PARAMETERS = ("Offset from Host", "Elevation from Level")
+HEIGHT_TOLERANCE_MM = 1.0
+
+
+def placement_z_ft(hosted, level_z):
+    """The z of the point a new instance is placed with, feet. **The two kinds read it differently.** An
+    instance placed on a level takes it as its offset FROM that level, so it is 0 (its height is set
+    afterwards, where it can be): passing the level's elevation put a bedside table 113 m above its floor
+    (measured 2026-12-05). A wall-hosted one takes a point in the model's own coordinates, so it is
+    `level_z` (`utils.rooms.level_z_ft`, never `Level.Elevation`, which can be a shared coordinate)."""
+    return level_z if hosted else 0.0
+
+
+def recorded_height_mm(item):
+    """How far above its level the item stood where it was captured, mm, from the properties the task
+    carries; None when they do not say. The values are the export's own, taken to be millimetres."""
+    values = dict((p.get("name"), p.get("value")) for p in item.get("properties") or [])
+    for name in OFFSET_PARAMETERS:
+        try:
+            return float(values[name])
+        except (KeyError, TypeError, ValueError):
+            pass
+    return None
+
+
+def height_differs(wanted_mm, actual_ft):
+    return abs(actual_ft * MM_PER_FT - wanted_mm) > HEIGHT_TOLERANCE_MM
+
+
+def height_note(item, wanted_mm, actual_ft):
+    """A warning for a level-based instance that is not at its height, else None. `wanted_mm` None means the
+    item records none, so it belongs on its level; `actual_ft` None means the new instance has no parameter
+    to read, which is a finding only when a height was wanted."""
+    wanted = wanted_mm or 0.0
+    name = "item '{}' / '{}'".format(item.get("family_name"), item.get("type_name"))
+    if actual_ft is None:
+        if abs(wanted) <= HEIGHT_TOLERANCE_MM:
+            return None
+        return "{} has no height to set: it belongs {:.0f} mm from its level".format(name, wanted)
+    if not height_differs(wanted, actual_ft):
+        return None
+    return "{} is {:.0f} mm from its level and belongs at {:.0f} mm: check its height".format(
+        name, actual_ft * MM_PER_FT, wanted)
+
+
 def to_model(item, offset, scale):
     """A rule's `offset` (`{x, y}` paper mm, element frame) as a model point in mm, for `item`
     drawn at `scale` (50 for 1:50)."""

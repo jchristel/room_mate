@@ -12,7 +12,8 @@ calls, one task per `TransactionGroup`, so a task that fails leaves the model as
   family placed on a level is rotated to the item's facing; one hosted on a wall is put on the
   nearest wall within `WALL_REACH_MM` and flipped to face the right way. Anything else (face
   or work plane based) is reported and left out. The task's instance and type parameters are
-  NOT applied yet, and the height is the level's.
+  NOT applied yet, with one exception: a level-based instance is given the height above its level that the
+  item records, where it has a parameter that can be set; where it ends up anywhere else it is said.
 - An `update_room` task (`room_m.apply_update`): the SERVER compared the room with the layout and named, per item,
   one to add or one element to move. Each move is checked against the live element first (still in the room, the
   same `UniqueId`, within reach of its place) and made with `MoveElement` and `RotateElement`. Nothing is removed,
@@ -20,10 +21,12 @@ calls, one task per `TransactionGroup`, so a task that fails leaves the model as
 - Sheets are not made here: a `create_rls` task goes through the Tasks button (`room_m.rls_task`,
   `room_m.rls_write`); a populate task that asks for sheets is warned about and places items only.
 
-**Not yet run in Revit.**
+**Run in Revit** only through `update_room` (2026-11-29 moves, 2026-12-05 adds). The height of an added
+item was fixed after that run and has not been run since; neither has a populate task.
 """
 
 from Autodesk.Revit.DB import (
+    BuiltInParameter,
     ElementTransformUtils,
     FamilyPlacementType,
     Line,
@@ -46,6 +49,7 @@ from room_m import apply_update
 from room_m import task_log
 from room_m import task_plan
 from room_m.utils.generic import phase_by_name
+from room_m.utils.rooms import level_z_ft
 
 # How far from a wall's centre line a hosted item may sit and still be put on that wall.
 WALL_REACH_MM = 450.0
@@ -89,7 +93,7 @@ class TaskWriter(object):
         if task.get("kind") == task_plan.POPULATE:
             if task.get("overwrite_layout"):
                 self._clear_room(room, task["phase"], notes)
-            self._place_items(task, level, phase, notes)
+            self._place_items(task, room, level, phase, notes)
         elif task.get("kind") == task_plan.UPDATE:
             self._update(task, room, level, phase, notes)
         return notes
@@ -135,15 +139,16 @@ class TaskWriter(object):
         self.facts.refresh()
         notes.append(task_plan.info("removed {} existing item(s) from the room before placing".format(gone)))
 
-    def _place_items(self, task, level, phase, notes):
+    def _place_items(self, task, room, level, phase, notes):
         items = task.get("items") or []
         placed = []
         problems = []
+        problems_of_height = []
 
         def work():
             for item in items:
                 try:
-                    instance = self._place_item(item, level, phase)
+                    instance = self._place_item(item, room, level, phase, problems_of_height)
                     if instance is not None:
                         placed.append(instance)
                 except Exception as e:
@@ -151,6 +156,7 @@ class TaskWriter(object):
 
         self._in_transaction("RoomMate: place items", work)
         self._capped(notes, "items not placed", problems)
+        self._capped(notes, "items at the wrong height", problems_of_height)
         # a shortfall is a warning; its reasons are the notes above
         placed_note = "placed {} of {} item(s)".format(len(placed), len(items))
         notes.append(task_plan.info(placed_note) if len(placed) == len(items) else placed_note)
@@ -186,7 +192,7 @@ class TaskWriter(object):
                 task_log.step("update: " + apply_update.describe(step))
                 try:
                     if step["op"] == apply_update.ADD:
-                        self._place_item(step["item"], level, phase)
+                        self._place_item(step["item"], room, level, phase, problems)
                     else:
                         self._move(step, live[step["element_id"]]["instance"])
                     done.append(step)
@@ -228,10 +234,13 @@ class TaskWriter(object):
                 raise ValueError("the loaded family has no type '{}'".format(type_name))
         return symbol
 
-    def _place_item(self, item, level, phase):
+    def _place_item(self, item, room, level, phase, notes):
+        """A new instance of `item`; what it should be told about it goes into `notes`."""
         symbol = self._symbol(item)
-        point = XYZ(geo.mm_to_ft(item["x_mm"]), geo.mm_to_ft(item["y_mm"]), level.Elevation)
         kind = symbol.Family.FamilyPlacementType
+        hosted = kind == FamilyPlacementType.OneLevelBasedHosted
+        z = geo.placement_z_ft(hosted, level_z_ft(room, level) if hosted else None)
+        point = XYZ(geo.mm_to_ft(item["x_mm"]), geo.mm_to_ft(item["y_mm"]), z)
         if kind == FamilyPlacementType.OneLevelBased:
             instance = place_instance_on_level_without_transaction_wrapper(
                 self.doc, symbol, point, level, geo.facing_angle(item))
@@ -246,4 +255,32 @@ class TaskWriter(object):
         else:
             raise ValueError("placement type {} is not supported".format(kind))
         set_created_phase_without_transaction_wrapper(instance, phase)
+        if not hosted:
+            note = self._set_height(item, instance)
+            if note:
+                notes.append(note)
         return instance
+
+    def _set_height(self, item, instance):
+        """Give a new level-based instance the height its item records, on the first of its offset parameters
+        that can be set; return a warning where it is not at that height afterwards, else None. Which of the
+        parameters an instance has, and whether it may be written, differs by family, so both are asked."""
+        wanted = geo.recorded_height_mm(item)
+        found = []
+        for name in ("INSTANCE_FREE_HOST_OFFSET_PARAM", "INSTANCE_ELEVATION_PARAM"):
+            try:
+                parameter = instance.get_Parameter(getattr(BuiltInParameter, name))
+            except Exception:
+                parameter = None
+            if parameter is not None:
+                found.append(parameter)
+        if not found:
+            return geo.height_note(item, wanted, None)
+        writable = [p for p in found if not p.IsReadOnly]
+        read = (writable or found)[0]
+        if writable and geo.height_differs(wanted or 0.0, read.AsDouble()):
+            try:
+                read.Set(geo.mm_to_ft(wanted or 0.0))
+            except Exception:
+                task_log.exception("could not set the height of '{}'".format(item.get("type_name")))
+        return geo.height_note(item, wanted, read.AsDouble())
