@@ -211,7 +211,7 @@ def translate_item(item, contribution):
         # level here would silently discard whatever duHast sends, which is how
         # a correct upstream fix produces a byte-identical bad export -- the
         # same trap the door footprint fell into, and it is written up in
-        # CLAUDE.md under "Traps in the door export".
+        # docs/notes/openings.md under "Traps in the door export".
         "level_id": str(level.get("id", "unknown")),
         # Absent rather than guessed. A category the extractor could not read is
         # an empty string, which the server's filter reports as Empty rather

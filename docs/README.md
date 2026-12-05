@@ -28,6 +28,7 @@ strategy doc documents what is not".
 
 | Document | Description |
 |---|---|
+| [Working notes](notes/) | The per-area rules that are expensive to get wrong, split out of [`CLAUDE.md`](../CLAUDE.md): blueprints, tasks and RLS, sheets and tags, openings, entities, extractor, viewer. Read the matching file before changing that area |
 | [Coding Conventions](CODING-CONVENTIONS.md) | The engineering rules this codebase follows (module structure, testing, dependency direction, error stance) |
 | [Plan: shortest path between rooms](PLAN-connectivity.md) | **Start here for a new session on routing.** Everything planned there is built (doors, open areas with cuts and a hub, vertical links and the stack view, routing methods, saved routes, the width check, the SVG export); it records where things stand, the open decisions (storage type, wall clearance and corridor width inside rooms), the measurements, the routing-method research and its sources, and practical notes. Retired when the storage type is decided |
 | [Plan: connectors](PLAN-connectors.md) | A read-only dRofus connection for rooms and FF&E in rooms, refreshed by hand, as the first connector type. **Nothing built**; decisions, design, phases and what to check against real data |

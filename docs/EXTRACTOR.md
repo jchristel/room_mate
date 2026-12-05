@@ -37,7 +37,7 @@ Two constraints follow from where the extractor runs:
   A checkout is not loadable as it stands: `installer\build-extension.ps1 -Deploy`
   assembles an extension (`room_m` plus a pinned duHast, or a local one with `-DuHastPath`) into
   `%APPDATA%\pyRevit\Extensions`. The Tasks button, which makes room layout sheets
-  from the server's tasks, has run in Revit end to end (2026-11-01); see [`CLAUDE.md`](../CLAUDE.md) for what has and has not.
+  from the server's tasks, has run in Revit end to end (2026-11-01); see [`notes/tasks-and-rls.md`](notes/tasks-and-rls.md) for what has and has not.
 
 ## Revit-side status
 
@@ -64,5 +64,5 @@ push, the project, the phase, whole model or chosen levels), **Blueprint**, **Sh
 | Shared nested families on export | Built. A choice per entity in the Export window, and every door, window and FF&E item lists the nested families it holds. **Run in Revit for FF&E** (2026-11-08); doors and windows not checked. |
 
 What each Revit-side rule rests on (including the measured facts about elevation markers and
-`Level.Elevation`) is in [`CLAUDE.md`](../CLAUDE.md); the design is in
+`Level.Elevation`) is in [`notes/tasks-and-rls.md`](notes/tasks-and-rls.md); the design is in
 [the blueprints plan](PLAN-blueprints.md).

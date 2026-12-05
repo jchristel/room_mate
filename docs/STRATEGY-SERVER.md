@@ -9,7 +9,7 @@ Part of the Roommate strategy docs: [Index](STRATEGY.md) ·
 What the server already does is documented where it is built: every module under
 `src/` carries its rationale in a header doc comment, the house rules live in
 [Coding Conventions](CODING-CONVENTIONS.md), and the invariants that are
-expensive to rediscover live in `CLAUDE.md`. A description restated here would
+expensive to rediscover live in `CLAUDE.md` and `docs/notes/`. A description restated here would
 be a second copy, free to drift from the first — which is what this document had
 become.
 

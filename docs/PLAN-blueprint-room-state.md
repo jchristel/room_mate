@@ -314,7 +314,7 @@ changed by the same update.
 
 ## 6. Overrides: what is left
 
-This is built and described in `CLAUDE.md` under Blueprints: exclude, nudge and turn, **additions** (the third corner
+This is built and described in `docs/notes/blueprints.md`: exclude, nudge and turn, **additions** (the third corner
 guard), the **`base`** recipe hash with `override_stale`, and **item-frame nudges**. What remains:
 
 - **Built, not driven in a browser:** the assign view adds, edits and previews additions, writes item-frame nudges, and resolves a held nudge (keep or drop).
@@ -347,7 +347,7 @@ flowchart TD
 
 ### 7.1 The revision diff: built
 
-`service::blueprint_diff` and the impact read (`service::blueprint_impact`) are built and described in `CLAUDE.md`. What the diff does
+`service::blueprint_diff` and the impact read (`service::blueprint_impact`) are built and described in `docs/notes/blueprints.md`. What the diff does
 not do: `kit_changed` is silent when either revision recorded no kit, and `properties_changed` compares instance properties as
 exported, so it names a change without saying whether the plug-in could set it.
 
@@ -404,7 +404,7 @@ resolver cannot map the edges, the audit says so rather than inventing a mapping
 ## 9. What gets built, in order (each step is useful alone)
 
 0. **Built (2026-11-28):** `placement_type` and `unique_id` on every FF&E item (duHast `get_item_facts`, `Item`), and `BlueprintItem::hosting`.
-   **Built, and in `CLAUDE.md` under Blueprints: step 1's audit read** (`service::blueprint_audit`, the `[blueprint_audit]` settings, the HTTP read and
+   **Built, and in `docs/notes/blueprints.md`: step 1's audit read** (`service::blueprint_audit`, the `[blueprint_audit]` settings, the HTTP read and
    `audit_assignment`) **without** the ledger rows and `height_differs`. **Step 1b is built too** (`BlueprintItem::kit`, `kit_differs`); `component_edited` is not, because a blueprint stores no nested instances.
 1. **Audit read** (`service::blueprint_audit`, `GET .../assignments/{id}/audit`, one MCP read): effective layout vs content,
    verdicts of section 5.2 by code and location, hosts only, level-based items only, with `no_code` and `unsupported_host`

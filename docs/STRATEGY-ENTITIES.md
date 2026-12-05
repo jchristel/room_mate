@@ -13,7 +13,7 @@ the ceilings stack everywhere except QA, probed on House A and measured on Sampl
 are expensive to rediscover (tier precedence, opening ownership, item
 attribution, the model-scoped element→room join, the phase rules, the three
 rules that are spaces' alone, and the geometry-only attribution that is
-ceilings' alone), live in the code and in `CLAUDE.md`.
+ceilings' alone), live in the code and in `docs/notes/`.
 
 What is left here is the **entity dimension**: the test that decides whether the
 next candidate is an entity at all, what seven entities proved comes for free,
@@ -246,7 +246,7 @@ have. **Do not re-add an ingest-time gate for the next dependent entity.**
 
 - **Ceilings: the QA report.** The entity ships otherwise -- contract, ingest,
   storage, `/ceilings`, MCP tool, exporter, pyRevit button and the plan layer --
-  and what it proved is in `CLAUDE.md` and in `service::surfaces`. Probed on
+  and what it proved is in `docs/notes/entities.md` and in `service::surfaces`. Probed on
   House A (30 ceilings) and Sample Project (1,833 across 9 documents, 2026-09-12), so the
   design now rests on two documents rather than one.
 
@@ -267,7 +267,7 @@ have. **Do not re-add an ingest-time gate for the next dependent entity.**
 
 - **Floors: what is left.** Probed on House A (85 floors, 2026-09-13) and
   measured on the sample project's four interior models (1,749 floors, 2026-09-14); what both
-  proved is in `CLAUDE.md`. Left open:
+  proved is in `docs/notes/entities.md`. Left open:
 
   **Scope (F2).** Every exported floor sat beside its rooms, but the base-build model
   was not in the run, so whether its slabs exist and would be roomless is
