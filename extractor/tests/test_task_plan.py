@@ -126,6 +126,16 @@ class Reporting(unittest.TestCase):
         self.assertEqual(["t-01.02", "t-01.05"], [v["task"]["id"] for v in run])
         self.assertEqual("completed_with_warnings", tp.result_report(run[0])["status"])
 
+    def test_a_done_sheet_task_reports_the_numbers_it_made(self):
+        verdict = {"task": {"id": "t", "kind": "create_rls"}, "aborts": [], "warnings": [], "plan": {"number": "R-1"}}
+        self.assertEqual(["R-1"], tp.result_report(verdict)["sheets"])
+        self.assertNotIn("sheets", tp.result_report(verdict, error="Revit refused"))
+        verdict["task"]["kind"] = "create_rls_set"
+        verdict["plan"] = {"sheets": [{"number": "R-1"}, {"number": "R-2"}]}
+        self.assertEqual(["R-1", "R-2"], tp.result_report(verdict)["sheets"])
+        verdict["task"]["kind"] = "populate_room"
+        self.assertNotIn("sheets", tp.result_report(verdict))
+
     def test_a_clean_run_completes_and_an_error_fails(self):
         (v,) = tp.plan_tasks([populate()], Facts())
         self.assertEqual("completed", tp.result_report(v)["status"])

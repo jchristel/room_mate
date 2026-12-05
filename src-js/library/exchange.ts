@@ -1,9 +1,9 @@
 // The library's sheets as a file, and a file back into the library through the extractor's own push (`POST /sheets`):
 // identity, renumbering and the pending decision are the server's, so an import needs no endpoint of its own.
 //
-// **A file is room-agnostic.** A sheet is self-contained: its room outline, figures and labels ride the record. The two
-// REFERENCES it may also carry, `room` (a model and room id) and `blueprint` (an id), mean something only in the project
-// that holds them and the server never checks either on a push, so an export leaves both out. An import is then a bare
+// **A file is room-agnostic.** A sheet is self-contained: its room outline, figures and labels ride the record. The
+// REFERENCES it may also carry, `room` and `covers` (model and room ids) and `blueprint` (an id), mean something only in
+// the project that holds them and the server never checks them on a push, so an export leaves them out. An import is then a bare
 // push, which never unbinds a sheet the library already has bound to a blueprint.
 
 import { safeName } from "../ui/file.js";

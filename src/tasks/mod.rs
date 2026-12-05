@@ -152,6 +152,10 @@ pub struct Attempt {
     pub status: Option<TaskState>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub messages: Vec<String>,
+    /// The numbers of the sheets the session made. Absent from a plug-in that predates it, and from any task that
+    /// makes none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sheets: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -303,6 +307,9 @@ pub struct Report {
     pub status: TaskState,
     #[serde(default)]
     pub messages: Vec<String>,
+    /// The numbers of the sheets made (`Attempt::sheets`).
+    #[serde(default)]
+    pub sheets: Vec<String>,
 }
 
 /// What reporting did with one task.
@@ -374,7 +381,12 @@ mod tests {
     }
 
     fn report_of(id: &str, status: TaskState) -> Report {
-        Report { task_id: id.to_string(), status, messages: vec!["done".to_string()] }
+        Report {
+            task_id: id.to_string(),
+            status,
+            messages: vec!["done".to_string()],
+            sheets: vec![],
+        }
     }
 
     #[test]

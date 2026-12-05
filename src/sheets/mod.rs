@@ -113,6 +113,11 @@ pub struct PendingSheet {
     /// only: the figures in `room_summary` already cover all of them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub rooms: Vec<String>,
+    /// The rooms the person ticked for the sheet, by model and id: what says which rooms HAVE a sheet. `rooms` is
+    /// their labels, and `room` the one room a sheet's views are read against; this is neither. A reference, not
+    /// validated against the model, and left out of an exported file.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub covers: Vec<SheetRoom>,
     pub sheet: Value,
 }
 
@@ -161,6 +166,11 @@ pub struct SheetRecord {
     /// only: the figures in `room_summary` already cover all of them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub rooms: Vec<String>,
+    /// The rooms the person ticked for the sheet, by model and id: what says which rooms HAVE a sheet. `rooms` is
+    /// their labels, and `room` the one room a sheet's views are read against; this is neither. A reference, not
+    /// validated against the model, and left out of an exported file.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub covers: Vec<SheetRoom>,
     /// A GENERIC sheet's identifier: the size of its room's bounding rectangle and the number of
     /// items in it (`room_key`), so sheets made for alike rooms share one. Absent for a sheet
     /// bound to a blueprint (the blueprint is its identity) and for one with no room figures.
@@ -182,6 +192,20 @@ fn is_zero(n: &u32) -> bool {
     *n == 0
 }
 
+impl SheetRecord {
+    /// The rooms this sheet is for: those ticked when it was pushed, and the room it is linked to (a blueprint
+    /// push links one and ticks none). Each once.
+    pub fn covered_rooms(&self) -> Vec<SheetRoom> {
+        let mut out: Vec<SheetRoom> = Vec::new();
+        for room in self.covers.iter().chain(self.room.as_ref()) {
+            if !out.contains(room) {
+                out.push(room.clone());
+            }
+        }
+        out
+    }
+}
+
 /// A record without the sheet body: what a list shows.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SheetSummary {
@@ -192,6 +216,9 @@ pub struct SheetSummary {
     pub sheet_number: String,
     pub sheet_name: String,
     pub room: Option<SheetRoom>,
+    /// Every room the sheet is for (`SheetRecord::covered_rooms`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub covers: Vec<SheetRoom>,
     /// The room blueprint the sheet belongs to; absent for a generic sheet.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub blueprint: Option<String>,
@@ -217,6 +244,7 @@ impl From<&SheetRecord> for SheetSummary {
             sheet_number: r.sheet_number.clone(),
             sheet_name: r.sheet_name.clone(),
             room: r.room.clone(),
+            covers: r.covered_rooms(),
             blueprint: r.blueprint.clone(),
             room_key: r.room_key.clone(),
             room_summary: r.room_summary,
@@ -256,6 +284,10 @@ pub struct PushedSheet {
     pub room_outline: Vec<[f64; 2]>,
     #[serde(default)]
     pub rooms: Vec<String>,
+    /// The ticked rooms by model and id (`SheetRecord::covers`). Absent from a plug-in that predates it, an
+    /// imported file and a blueprint bundle, none of which say anything about it.
+    #[serde(default)]
+    pub covers: Vec<SheetRoom>,
     pub sheet: Value,
 }
 
@@ -325,6 +357,7 @@ mod tests {
             size_mm: None,
             room_outline: Vec::new(),
             rooms: Vec::new(),
+            covers: Vec::new(),
             sheet: json!({ "view_ports": [{}, {}, {}] }),
         }
     }
@@ -358,6 +391,31 @@ mod tests {
         again.room_summary = Some(summary(8));
         push_one(&dir, again);
         assert_eq!(load(&dir, "p1", &pushed.id).unwrap().room_summary, Some(summary(8)));
+    }
+
+    /// The ticked rooms are stored by id and listed with the linked room, each once; a push that names none keeps
+    /// them, so an imported file cannot wipe what Revit said.
+    #[test]
+    fn test_covered_rooms_are_the_ticked_and_the_linked_and_a_bare_push_keeps_them() {
+        let dir = temp_dir("covers");
+        let at = |room: &str| SheetRoom { model_id: "Doc".into(), room_id: room.into() };
+        let mut s = sheet("1", "Doc", "RLS-01");
+        s.covers = vec![at("7"), at("8")];
+        s.room = Some(at("7"));
+        let pushed = push_one(&dir, s);
+        assert_eq!(list(&dir, "p1").unwrap()[0].covers, vec![at("7"), at("8")]);
+
+        push_one(&dir, sheet("1", "Doc", "RLS-01"));
+        assert_eq!(load(&dir, "p1", &pushed.id).unwrap().covers, vec![at("7"), at("8")]);
+
+        let mut again = sheet("1", "Doc", "RLS-01");
+        again.covers = vec![at("9")];
+        push_one(&dir, again);
+        assert_eq!(load(&dir, "p1", &pushed.id).unwrap().covered_rooms(), vec![at("9"), at("7")]);
+
+        let mut bad = sheet("2", "Doc", "RLS-02");
+        bad.covers = vec![at(" ")];
+        assert!(push(&dir, "p1", PushRequest { sheets: vec![bad] }).is_err());
     }
 
     /// The outline of a one-room sheet is stored with its figures, kept by a bare re-push, and goes when a re-push

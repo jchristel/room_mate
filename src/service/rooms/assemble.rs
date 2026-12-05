@@ -106,6 +106,8 @@ pub(in crate::service) fn assemble_room(
         source: source.to_string(),
         project_id: key.project_id.clone(),
         model_id: key.model_id.clone(),
+        level_name: None,
+        documents: None,
     }
 }
 

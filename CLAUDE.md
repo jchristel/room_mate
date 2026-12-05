@@ -963,6 +963,19 @@ scale are read: see Tag rules).** Rules that are expensive to get wrong:
   generic run driver has no per-entity choosing step. **Not yet run in Revit**: the pyRevit
   side was checked for syntax, ASCII and duHast-import closure only.
 
+## Which rooms have a sheet or a blueprint
+
+One rule, on the server (`service::room_documents`, `GET /projects/{id}/room-documents`, MCP `list_room_documents`): a room has a sheet or
+blueprint **From Revit** (pushed: a library sheet's `covered_rooms`, being the ticked `covers` and the linked `room`; a blueprint's `source` and
+`pushed_from`, the rooms of accepted pushes) or **From Task** (a session reported a task of the room done, with or without warnings: counted by
+the ATTEMPTS, so a resend or dismiss keeps it; a dry run never counts), and often both. **An assignment counts for neither**: it is a request.
+Sheet numbers of a task come from the report's `sheets` (`task_plan.made_sheets`); an older plug-in sends none and the sheet reads "(number not
+reported)". The viewer colours has / has not ("Room sheets", "Room blueprints", `viewer/roomDocuments.ts`) and lists both in the room panel; a
+rooms schedule and the room side of a by-room report have `$sheets`, `$sheets_from`, `$blueprints`, `$blueprints_from` (a `_from` cell is one value
+when all arrived alike, else one per name in order). `/rooms` rows carry `model_id` for this join. A sheets push naming no rooms keeps `covers`
+(an imported file, a bundle, an older plug-in), and a library export leaves it out. **Sheets pushed before `covers` count for no room until pushed
+again.** A set task colours every room of its set under "Room tasks". **The plug-in side is not run in Revit.**
+
 ## RLS settings: kept in the model, edited in a window
 
 The settings of how an RLS is made in one model (title block per sheet size, view types, schedule base, tags, sheet number/name and per-kind view-name

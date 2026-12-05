@@ -162,7 +162,24 @@ def result_report(verdict, error=None, notes=None):
     warnings = _messages(verdict["warnings"]) + [n for n in notes or [] if not isinstance(n, Info)]
     status = "completed_with_warnings" if warnings else "completed"
     messages = _messages(verdict["warnings"]) + [str(n) for n in notes or []]
-    return {"task_id": task_id, "status": status, "messages": messages}
+    report = {"task_id": task_id, "status": status, "messages": messages}
+    sheets = made_sheets(verdict)
+    if sheets:
+        report["sheets"] = sheets
+    return report
+
+
+SHEET_KINDS = ("create_rls", "create_rls_set")
+
+
+def made_sheets(verdict):
+    """The numbers of the sheets a done sheet task made, from its plan (a failed one is rolled back, so made none).
+    The server keeps them: it is how a room's sheet is known to have come from a task."""
+    if verdict["task"].get("kind") not in SHEET_KINDS:
+        return []
+    plan = verdict.get("plan") or {}
+    sheets = plan.get("sheets") if "sheets" in plan else [plan]
+    return [s["number"] for s in sheets or [] if s.get("number")]
 
 
 def summarise(verdicts):

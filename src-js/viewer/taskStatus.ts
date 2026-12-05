@@ -29,7 +29,15 @@ export type TaskState =
 export interface TaskRow {
   state: TaskState;
   updated_at: string;
-  room: { room_id: string; number?: string | null };
+  model_id?: string;
+  room: TaskRoomRef;
+  /** A set-of-rooms task: every room of the set, `room` (the lead) among them. */
+  set_rooms?: TaskRoomRef[];
+}
+
+export interface TaskRoomRef {
+  room_id: string;
+  number?: string | null;
 }
 
 export const TASK_STATE_COLOUR: Readonly<Record<Exclude<TaskState, "dismissed">, string>> = {
@@ -52,14 +60,17 @@ export const TASK_STATE_LABEL: Readonly<Record<keyof typeof TASK_STATE_COLOUR, s
 
 export type TaskIndex = ReadonlyMap<string, readonly TaskRow[]>;
 
-/** Live tasks by room id, newest first. */
+/** Live tasks by room id, newest first. A set task is under every room of its set, each entry naming that room. */
 export function indexTasks(tasks: readonly TaskRow[]): TaskIndex {
   const byRoom = new Map<string, TaskRow[]>();
   for (const t of tasks) {
     if (t.state === "dismissed") continue;
-    const list = byRoom.get(t.room.room_id);
-    if (list) list.push(t);
-    else byRoom.set(t.room.room_id, [t]);
+    for (const room of t.set_rooms?.length ? t.set_rooms : [t.room]) {
+      const entry = { ...t, room };
+      const list = byRoom.get(room.room_id);
+      if (list) list.push(entry);
+      else byRoom.set(room.room_id, [entry]);
+    }
   }
   for (const list of byRoom.values()) list.sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
   return byRoom;
@@ -73,14 +84,17 @@ function numberOf(room: Room): string | null {
 
 /** The state a room's last task is in, or null when it has none.
  *
- *  A room id is unique only within a model and a viewer room does not name its model, so a task
- *  that carries a number must agree with the room's number too. A task without one matches on the
- *  id alone: that is the weaker test, and the only one there is. */
+ *  A room id is unique only within a model, so the task's model must be the room's, and a task that
+ *  carries a number must agree with the room's number too (a model re-numbered since). */
 export function lastTaskState(room: Room, index: TaskIndex): TaskState | null {
   const list = index.get(room.id);
   if (!list) return null;
   const number = numberOf(room);
-  const hit = list.find((t) => !t.room.number || number === null || t.room.number === number);
+  const hit = list.find(
+    (t) =>
+      (!t.model_id || !room.model_id || t.model_id === room.model_id) &&
+      (!t.room.number || number === null || t.room.number === number),
+  );
   return hit ? hit.state : null;
 }
 

@@ -230,8 +230,13 @@ pub fn claim_chosen(
         let stamp = now();
         task.state = TaskState::InProgress;
         task.updated_at = stamp.clone();
-        task.attempts
-            .push(Attempt { started_at: stamp, finished_at: None, status: None, messages: Vec::new() });
+        task.attempts.push(Attempt {
+            started_at: stamp,
+            finished_at: None,
+            status: None,
+            messages: Vec::new(),
+            sheets: Vec::new(),
+        });
         write(projects_dir, project, &task)?;
         claimed.push(task);
     }
@@ -281,6 +286,7 @@ pub(super) fn record_one(projects_dir: &Path, project: &str, r: &Report) -> Resu
         a.finished_at = Some(stamp);
         a.status = Some(r.status);
         a.messages = clean_messages(r.messages.clone());
+        a.sheets = clean_messages(r.sheets.clone());
     }
     write(projects_dir, project, &task)
 }

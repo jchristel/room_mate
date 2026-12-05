@@ -46,6 +46,8 @@ export interface SheetSummary {
   viewports: number;
   /** Pushes waiting for a decision (the sheet number changed). */
   pending: number;
+  /** Every room the sheet is for, by model and id. */
+  covers?: SheetRoom[];
 }
 
 export interface PendingSheet {

@@ -99,6 +99,7 @@ pub fn bind_to_library(
             size_mm: s.size_mm,
             room_outline: if outline.is_empty() { s.room_outline.clone() } else { outline.clone() },
             rooms: Vec::new(),
+            covers: Vec::new(),
             sheet: s.sheet.clone(),
         })
         .collect();
@@ -616,6 +617,7 @@ mod tests {
             size_mm: None,
             room_outline: Vec::new(),
             rooms: vec![],
+            covers: Vec::new(),
             sheet: json!({ "view_ports": [] }),
         };
         sheets::push(dir, "p1", SheetsPush { sheets: vec![pushed] }).unwrap();
@@ -672,6 +674,7 @@ mod tests {
             size_mm: None,
             room_outline: Vec::new(),
             rooms: vec![],
+            covers: Vec::new(),
             sheet: json!({ "view_ports": [] }),
         };
         sheets::push(&dir, "p1", SheetsPush { sheets: vec![generic] }).unwrap();
@@ -721,7 +724,8 @@ mod tests {
 
         // A revision of another blueprint: refused, and nothing is pending.
         let b = make_blueprint(&dir, "p1", "1 BED B", &["101"]);
-        let push = crate::blueprints::PushRequest { origin: None, note: None, bundle: Some(bundle), content };
+        let push =
+            crate::blueprints::PushRequest { room: None, origin: None, note: None, bundle: Some(bundle), content };
         let refused = http_push_revision(State(state.clone()), UrlPath(("p1".into(), b.id.clone())), Json(push))
             .await
             .unwrap_err();

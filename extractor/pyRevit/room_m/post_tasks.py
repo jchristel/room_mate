@@ -5,7 +5,8 @@ ASCII only, and no em-dashes: IronPython 2.7 will not parse a file containing on
 `POST /projects/{id}/roomtasks {"model_id"}` hands over every queued task of the model, in
 full, and marks them in progress: asking changes them, so it is a POST and a session that
 asks and then dies leaves tasks a person must resend. `POST .../roomtasks/report
-{"reports": [{"task_id", "status", "messages"}]}` records a status each; the server refuses
+{"reports": [{"task_id", "status", "messages", "sheets"}]}` records a status each
+(`sheets`: the numbers a done sheet task made); the server refuses
 one for a task that is not in progress. The checking and the writing are not here: see
 `room_m.task_plan`.
 """

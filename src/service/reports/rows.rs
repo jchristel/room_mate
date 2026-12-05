@@ -131,6 +131,7 @@ pub(super) fn by_room_rows(
     def: &ReportDefinition,
     builtin: &[BuiltinPropertyDef],
     elements: Vec<Element>,
+    documents: Option<&DocumentIndex>,
 ) -> Result<ReportResult, ServiceError> {
     let room_scope = RoomScope {
         project: scope.project,
@@ -138,7 +139,14 @@ pub(super) fn by_room_rows(
         milestone: scope.milestone,
         filter: None,
     };
-    let rooms = rooms::assemble_rooms(state, &room_scope)?.map(|r| r.rooms).unwrap_or_default();
+    let (mut rooms, levels) = rooms::assemble_rooms(state, &room_scope)?
+        .map(|r| (r.rooms, r.levels))
+        .unwrap_or_default();
+    // assembly has already put every room on its project's canonical level id
+    for room in &mut rooms {
+        room.level_name = levels.iter().find(|l| l.id == room.room.level_id).map(|l| l.name.clone());
+    }
+    attach_documents(&mut rooms, documents);
     // Keyed by (model, room), never by room id alone: a room id is unique only
     // within its model, and a bare key would resolve an element against a
     // same-numbered room in a linked model — a wrong answer that looks right.

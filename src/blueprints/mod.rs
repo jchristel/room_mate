@@ -99,6 +99,9 @@ pub struct PendingRevision {
     /// they wait with it and are applied when it is accepted (plan decision 27). Dropped on rejection.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bundle: Option<serde_json::Value>,
+    /// The room a push from Revit was captured from; recorded on the blueprint when the push is accepted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub room: Option<SourceRoom>,
     #[serde(flatten)]
     pub content: RevisionContent,
 }
@@ -120,6 +123,9 @@ pub struct Blueprint {
     pub taken_at: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<SourceRoom>,
+    /// Other rooms an ACCEPTED push from Revit was captured from. `source` stays the first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pushed_from: Vec<SourceRoom>,
     /// The revision new assignments use. Always one of `revisions`.
     pub current_revision: u32,
     /// Whether the blueprint is in use (plan decision 27). **A blueprint is never deleted, only marked
@@ -161,6 +167,9 @@ pub struct BlueprintSummary {
     pub name: String,
     pub taken_at: String,
     pub source: Option<SourceRoom>,
+    /// Every room the blueprint was pushed from Revit out of: `source` and `Blueprint::pushed_from`.
+    #[serde(default)]
+    pub revit_rooms: Vec<SourceRoom>,
     pub current_revision: u32,
     pub in_use: bool,
     pub revisions: usize,
@@ -180,6 +189,7 @@ impl From<&Blueprint> for BlueprintSummary {
             name: b.name.clone(),
             taken_at: b.taken_at.clone(),
             source: b.source.clone(),
+            revit_rooms: b.source.iter().chain(&b.pushed_from).cloned().collect(),
             current_revision: b.current_revision,
             in_use: b.in_use,
             revisions: b.revisions.len(),
@@ -233,6 +243,9 @@ pub struct PushRequest {
     /// The revision's sheets and tags, kept with it until it is accepted.
     #[serde(default)]
     pub bundle: Option<serde_json::Value>,
+    /// The room the Revit push captured. Never read off the wire: only that push sets it.
+    #[serde(skip)]
+    pub room: Option<SourceRoom>,
     #[serde(flatten)]
     pub content: RevisionContent,
 }
@@ -327,7 +340,13 @@ mod tests {
         let dir = temp_dir("bundle");
         let v1 = create(&dir, "p1", create_req("A", 1)).unwrap();
         let bundle = serde_json::json!({ "sheets": [] });
-        let with = |n| PushRequest { origin: None, note: None, bundle: Some(bundle.clone()), content: content(n) };
+        let with = |n| PushRequest {
+            room: None,
+            origin: None,
+            note: None,
+            bundle: Some(bundle.clone()),
+            content: content(n),
+        };
         let a = push(&dir, "p1", &v1.id, with(2)).unwrap();
         let b = push(&dir, "p1", &v1.id, with(3)).unwrap();
         assert!(b.pending.iter().all(|p| p.bundle.as_ref() == Some(&bundle)), "waits with the revision");
@@ -562,7 +581,13 @@ mod tests {
             &dir,
             "p1",
             &v1.id,
-            PushRequest { origin: Some("project Q".into()), note: None, bundle: None, content: content(5) },
+            PushRequest {
+                room: None,
+                origin: Some("project Q".into()),
+                note: None,
+                bundle: None,
+                content: content(5),
+            },
         )
         .unwrap();
         assert_eq!(pushed.current_revision, 1);
@@ -575,6 +600,37 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
+    /// The room a Revit push captured counts once the push is accepted, once each, and not for a rejected one.
+    #[test]
+    fn test_accepting_a_push_from_another_room_records_it() {
+        let dir = temp_dir("pushed-from");
+        let at = |room: &str| SourceRoom { model_id: "m".into(), room_id: room.into(), room_name: String::new() };
+        let mut first = create_req("A", 1);
+        first.source = Some(at("1"));
+        let mut bp = create(&dir, "p1", first).unwrap();
+        for (room, take) in [("2", true), ("1", true), ("3", false), ("2", true)] {
+            let sent = PushRequest {
+                room: Some(at(room)),
+                origin: None,
+                note: None,
+                bundle: None,
+                content: content(1),
+            };
+            let pushed = push(&dir, "p1", &bp.id, sent).unwrap();
+            let id = pushed.last_pending_id;
+            let base = DecideRequest { base: pushed.taken_at.clone() };
+            bp = if take {
+                accept(&dir, "p1", &bp.id, id, base)
+            } else {
+                reject(&dir, "p1", &bp.id, id, base)
+            }
+            .unwrap();
+        }
+        let rooms: Vec<String> = BlueprintSummary::from(&bp).revit_rooms.into_iter().map(|r| r.room_id).collect();
+        assert_eq!(rooms, vec!["1", "2"]);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
     #[test]
     fn test_accepting_a_pending_revision_makes_it_the_next_and_current() {
         let dir = temp_dir("accept");
@@ -583,7 +639,13 @@ mod tests {
             &dir,
             "p1",
             &v1.id,
-            PushRequest { origin: None, note: Some("from Q".into()), bundle: None, content: content(5) },
+            PushRequest {
+                room: None,
+                origin: None,
+                note: Some("from Q".into()),
+                bundle: None,
+                content: content(5),
+            },
         )
         .unwrap();
         let accepted = accept(&dir, "p1", &v1.id, 1, DecideRequest { base: pushed.taken_at.clone() }).unwrap();
@@ -595,7 +657,7 @@ mod tests {
             &dir,
             "p1",
             &v1.id,
-            PushRequest { origin: None, note: None, bundle: None, content: content(1) },
+            PushRequest { room: None, origin: None, note: None, bundle: None, content: content(1) },
         )
         .unwrap();
         assert_eq!(next.pending[0].pending_id, 2, "an accepted revision's id is not handed out again");
@@ -610,7 +672,7 @@ mod tests {
             &dir,
             "p1",
             &v1.id,
-            PushRequest { origin: None, note: None, bundle: None, content: content(5) },
+            PushRequest { room: None, origin: None, note: None, bundle: None, content: content(5) },
         )
         .unwrap();
         let rejected = reject(&dir, "p1", &v1.id, 1, DecideRequest { base: pushed.taken_at.clone() }).unwrap();
@@ -622,7 +684,7 @@ mod tests {
             &dir,
             "p1",
             &v1.id,
-            PushRequest { origin: None, note: None, bundle: None, content: content(1) },
+            PushRequest { room: None, origin: None, note: None, bundle: None, content: content(1) },
         )
         .unwrap();
         assert_eq!(again.pending[0].pending_id, 2);
@@ -637,7 +699,7 @@ mod tests {
             &dir,
             "p1",
             &v1.id,
-            PushRequest { origin: None, note: None, bundle: None, content: content(2) },
+            PushRequest { room: None, origin: None, note: None, bundle: None, content: content(2) },
         )
         .unwrap();
         let stale = accept(&dir, "p1", &v1.id, 1, DecideRequest { base: v1.taken_at.clone() });
@@ -658,7 +720,7 @@ mod tests {
             &dir,
             "p1",
             &v1.id,
-            PushRequest { origin: None, note: None, bundle: None, content: bad_content }
+            PushRequest { room: None, origin: None, note: None, bundle: None, content: bad_content }
         )
         .is_err());
         assert!(matches!(
@@ -666,7 +728,7 @@ mod tests {
                 &dir,
                 "p1",
                 "nope",
-                PushRequest { origin: None, note: None, bundle: None, content: content(1) }
+                PushRequest { room: None, origin: None, note: None, bundle: None, content: content(1) }
             ),
             Err(BlueprintError::NotFound(_))
         ));

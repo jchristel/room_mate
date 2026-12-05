@@ -36,6 +36,9 @@ import { ExportMenu } from "./ExportMenu.js";
 import { loadAreas } from "./areasData.js";
 import { watchRoomTasks } from "./taskData.js";
 import { TASKS_PLAN, TASK_STATE_COLOUR, TASK_STATE_LABEL, taskColourForRoom } from "../taskStatus.js";
+import { NO_DATA_COLOUR } from "../colour.js";
+import { BLUEPRINT_PLAN, DOCUMENTS_KEY, SHEETS_PLAN, documentColourForRoom, isDocumentsPlan } from "../roomDocuments.js";
+import { watchRoomDocuments } from "./documentData.js";
 import { tierNames } from "../areas.js";
 import { elementsOnStorey, layerPayload, typePropertiesOf, zoneAwaitsLayers, type ElementOf } from "./layers.js";
 import { tagsRequest } from "../elementTags.js";
@@ -74,6 +77,7 @@ export function Zone({ zone }: { zone: ZoneRow }) {
     roomsLoading,
     tagSettings,
     roomTasks,
+    roomDocuments,
   } = useViewer();
   // This zone's own visibility, since C1 — see `ZoneRow.layers`.
   const { layers, showRooms, showLabels, spacesModel, ffeModelsOff } = zone;
@@ -141,9 +145,11 @@ export function Zone({ zone }: { zone: ZoneRow }) {
   const rooms = useMemo(() => (payload ? roomsOnLevel(payload, levelId) : []), [payload, levelId]);
   const levelName = levels.find((l) => l.id === levelId)?.name ?? levelId ?? "";
   const byTasks = zone.colourPlan === TASKS_PLAN;
-  const plan = byTasks ? null : (colourPlans.find((p) => p.name === zone.colourPlan) ?? null);
+  const byDocuments = isDocumentsPlan(zone.colourPlan) ? zone.colourPlan : null;
+  const plan = byTasks || byDocuments ? null : (colourPlans.find((p) => p.name === zone.colourPlan) ?? null);
   // Read the tasks only while this zone colours by them.
   useEffect(() => (byTasks ? watchRoomTasks() : undefined), [byTasks]);
+  useEffect(() => (byDocuments ? watchRoomDocuments() : undefined), [byDocuments]);
   // Which joined sources this payload carries. A plan names a field as
   // `<source>.<field>` and the lookup binds the prefix only against this list, so
   // leaving it out colours every room "no data" without an error.
@@ -214,6 +220,9 @@ export function Zone({ zone }: { zone: ZoneRow }) {
           showErrors,
           ...(plan && ctx ? { colourFor: (room: Room) => colourForRoom(room, plan, ctx, sources) } : {}),
           ...(byTasks && roomTasks ? { colourFor: (room: Room) => taskColourForRoom(room, roomTasks) } : {}),
+          ...(byDocuments && roomDocuments
+            ? { colourFor: (room: Room) => documentColourForRoom(room, byDocuments, roomDocuments) }
+            : {}),
           doors: on("doors"),
           showDoors: layers.doors,
           windows: on("windows"),
@@ -256,7 +265,7 @@ export function Zone({ zone }: { zone: ZoneRow }) {
     // The GL context is created asynchronously; painting before it exists draws
     // nothing and looks exactly like a broken payload.
     void renderer.ready.then(draw);
-  }, [payload, levelId, rooms, layers, reachLayer, showRooms, showLabels, appearance, spacesModel, ffeModelsOff, layersRevision, plan, byTasks, roomTasks, sources, errorRooms, showErrors, zone.tags, tagSettings]);
+  }, [payload, levelId, rooms, layers, reachLayer, showRooms, showLabels, appearance, spacesModel, ffeModelsOff, layersRevision, plan, byTasks, roomTasks, byDocuments, roomDocuments, sources, errorRooms, showErrors, zone.tags, tagSettings]);
 
   // Search is applied to what is ALREADY drawn -- never by re-rendering. A
   // search can match thousands of rooms, and a keystroke must not re-upload a
@@ -322,12 +331,26 @@ export function Zone({ zone }: { zone: ZoneRow }) {
         >
           <option value="">No colour</option>
           <option value={TASKS_PLAN}>{TASKS_PLAN}</option>
+          <option value={SHEETS_PLAN}>{SHEETS_PLAN}</option>
+          <option value={BLUEPRINT_PLAN}>{BLUEPRINT_PLAN}</option>
           {colourPlans.map((p) => (
             <option key={p.name} value={p.name}>
               {p.name}
             </option>
           ))}
         </select>
+        {byDocuments ? (
+          <span className="taskKey" aria-label={`${byDocuments} colours`}>
+            <span className="taskKeyItem">
+              <i style={{ background: DOCUMENTS_KEY[byDocuments].colour }} />
+              {DOCUMENTS_KEY[byDocuments].has}
+            </span>
+            <span className="taskKeyItem">
+              <i style={{ background: NO_DATA_COLOUR }} />
+              {DOCUMENTS_KEY[byDocuments].none}
+            </span>
+          </span>
+        ) : null}
         {byTasks ? (
           <span className="taskKey" aria-label="Room task colours">
             {(Object.keys(TASK_STATE_COLOUR) as (keyof typeof TASK_STATE_COLOUR)[]).map((k) => (

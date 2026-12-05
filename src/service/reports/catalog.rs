@@ -27,6 +27,10 @@ pub struct ColumnCatalog {
     pub measures: Vec<ColumnInfo>,
 }
 
+/// The room columns answered from authored data rather than the model: the room's sheet numbers and blueprints, and
+/// how each arrived (`service::room_documents`). A rooms schedule and the room side of a by-room report offer them.
+pub(super) const ROOM_DOCUMENT_COLUMNS: [&str; 4] = ["$sheets", "$sheets_from", "$blueprints", "$blueprints_from"];
+
 /// The intrinsics each entity answers — fields of the record rather than
 /// properties of the model.
 ///
@@ -38,7 +42,12 @@ pub(super) fn intrinsics(entity: Entity) -> Vec<ColumnInfo> {
     let text = |name: &str| ColumnInfo { name: name.to_string(), kind: "intrinsic", value_type: "text" };
     let number = |name: &str| ColumnInfo { name: name.to_string(), kind: "intrinsic", value_type: "number" };
     match entity {
-        Entity::Rooms | Entity::Spaces => vec![text("$id"), text("$name"), text("$level_id"), text("$level")],
+        Entity::Rooms => {
+            let mut out = vec![text("$id"), text("$name"), text("$level_id"), text("$level")];
+            out.extend(ROOM_DOCUMENT_COLUMNS.iter().map(|name| text(name)));
+            out
+        }
+        Entity::Spaces => vec![text("$id"), text("$name"), text("$level_id"), text("$level")],
         Entity::Doors | Entity::Windows => vec![
             text("$id"),
             text("$type_name"),

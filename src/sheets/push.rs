@@ -43,6 +43,12 @@ pub(super) fn check_outline(number: &str, outline: &[[f64; 2]]) -> Result<(), Sh
 
 pub(super) fn check_pushed(p: &PushedSheet) -> Result<PushedSheet, SheetError> {
     check_room(&p.room)?;
+    if p.covers.len() > MAX_ROOM_LABELS {
+        return bad(format!("sheet {:?} covers at most {MAX_ROOM_LABELS} rooms", p.sheet_number));
+    }
+    for room in &p.covers {
+        check_room(&Some(room.clone()))?;
+    }
     check_outline(&p.sheet_number, &p.room_outline)?;
     if !p.sheet.is_object() {
         return bad(format!("sheet {:?}: the exported data must be an object", p.sheet_number));
@@ -69,6 +75,7 @@ pub(super) fn check_pushed(p: &PushedSheet) -> Result<PushedSheet, SheetError> {
             .filter(|r| !r.is_empty())
             .take(MAX_ROOM_LABELS)
             .collect(),
+        covers: p.covers.clone(),
         sheet: p.sheet.clone(),
     })
 }
@@ -115,6 +122,10 @@ pub(super) fn refresh_record(record: &mut SheetRecord, p: PushedSheet, received_
         record.room_summary = p.room_summary;
         record.room_outline = p.room_outline;
         record.rooms = p.rooms;
+    }
+    // only a push that names rooms says anything: an imported file or a bundle must not wipe what Revit said
+    if !p.covers.is_empty() {
+        record.covers = p.covers;
     }
     if p.size_mm.is_some() {
         record.size_mm = p.size_mm;
@@ -171,6 +182,7 @@ pub fn push(projects_dir: &Path, project: &str, request: PushRequest) -> Result<
                     size_mm: p.size_mm,
                     room_outline: p.room_outline,
                     rooms: p.rooms,
+                    covers: p.covers,
                     room_key: None,
                     received_at,
                     sheet: p.sheet,
@@ -212,6 +224,7 @@ pub fn push(projects_dir: &Path, project: &str, request: PushRequest) -> Result<
                     size_mm: p.size_mm,
                     room_outline: p.room_outline,
                     rooms: p.rooms,
+                    covers: p.covers,
                     sheet: p.sheet,
                 });
                 write(projects_dir, project, record)?;
@@ -273,6 +286,9 @@ pub fn accept(
         record.room_summary = accepted.room_summary;
         record.room_outline = accepted.room_outline;
         record.rooms = accepted.rooms;
+    }
+    if !accepted.covers.is_empty() {
+        record.covers = accepted.covers;
     }
     if accepted.size_mm.is_some() {
         record.size_mm = accepted.size_mm;

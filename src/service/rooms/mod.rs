@@ -121,8 +121,17 @@ pub struct RoomResponse {
     /// hierarchy tier is "Building" is per project.
     #[serde(skip)]
     pub project_id: String,
-    #[serde(skip)]
+    /// On the wire since the plan colours rooms by what names them (sheets, blueprint assignments), which name a
+    /// room by model and id.
     pub model_id: String,
+    /// The name of the level `room.level_id` points at, filled by a by-room report for `$level` and `None`
+    /// otherwise. Never on the wire: `/rooms` carries the levels once.
+    #[serde(skip)]
+    pub level_name: Option<String>,
+    /// The sheets and blueprint naming this room, filled by a report that asks for them
+    /// (`service::room_documents`) and `None` otherwise. Never on the wire.
+    #[serde(skip)]
+    pub documents: Option<super::room_documents::RoomDocuments>,
 }
 
 /// Sentinel `building` key for rooms whose "Building" tier didn't resolve —
@@ -1378,6 +1387,8 @@ mod tests {
             source: "revit".to_string(),
             project_id: "p1".to_string(),
             model_id: "m1".to_string(),
+            level_name: None,
+            documents: None,
         }
     }
 
