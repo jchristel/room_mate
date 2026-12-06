@@ -116,7 +116,13 @@ leaves an empty list out of a task, so the page reads a task back with its lists
   ceilings pushed. The plug-in places them (`TaskWriter._place_on_face`, duHast `family_instance_place_on_face`): a ceiling item on a
   ceiling at exactly its height, a floor item on a level's plane when its height is a level's, else on a floor's top face at that
   height, and says why when there is none; heights are above the room's level (`level_z_ft`), the direction is the item's facing.
-  **Not run in Revit**; mirroring a face based item is not done (said). Walls are not derived: a side cannot be read from the category, and capture would have to record the normal.
+  **Run in Revit 2026-12-06** (WC 01.11 on House A, populate task, 15 of 15 placed): the floor drain went on the level plane (the
+  next FF&E push says host `Levels`, in room 01.11) and the diffuser on the 2700 mm ceiling over the room (host `Ceilings` 2570597), each
+  at the task's x and y to the millimetre and its facing. The heights were not read back (the audit does not judge height). **Not
+  run**: a ceiling item with no ceiling at its height (the plug-in's refusal and the task's `no_ceiling_at_height` finding), a floor
+  item off a level, the audit of these (both still read `unsupported_host`, `face_hosted`). Mirroring a face based item is not done (said).
+  The MCP server is its own process: one started before this change drops `host_face` when it reads a task, so `get_task` through it
+  does not show the field the stored task has. Walls are not derived: a side cannot be read from the category, and capture would have to record the normal.
 - **Sheets, viewports and tags are not made by this button.** A `create_rls` task goes to the sheet handler of the Tasks button
   (below), which numbers, names and sizes everything from the model's RLS settings and the task's `rls` plan. A populate task
   that still asks for sheets (`create_rls` on it) is warned about (`task_plan.SHEETS_ELSEWHERE`) and places its items only. The
