@@ -90,6 +90,7 @@ fn task_item(
         x_mm,
         y_mm,
         origin_mm: source.origin_mm,
+        host_face: super::super::hosted_face::host_face_of(source.hosting.as_ref(), &source.properties),
         mirrored: source.mirrored,
         parameters: super::super::blueprint_parameters::ticked_values(
             &source.properties,
@@ -121,6 +122,54 @@ fn origin_finding(items: &[TaskItem]) -> Option<Value> {
             ),
         )
     })
+}
+
+/// The finding for ceiling items the room has no ceiling at the height of, and for the check not being possible. A ceiling item
+/// goes only on a ceiling at its recorded height (`service::hosted_face`), so the task says before it is applied which will be
+/// left out. Nothing is read when no item hangs from a ceiling.
+fn ceiling_finding(
+    state: &AppState,
+    project: &str,
+    room: &RoomRef,
+    items: &[TaskItem],
+) -> Result<Option<Value>, ServiceError> {
+    use super::super::hosted_face::{has_ceiling_at, room_ceiling_heights, FaceKind};
+    let hung: Vec<(&TaskItem, f64)> = items
+        .iter()
+        .filter_map(|i| i.host_face.filter(|f| f.kind == FaceKind::Ceiling).map(|f| (i, f.height_mm)))
+        .collect();
+    if hung.is_empty() {
+        return Ok(None);
+    }
+    let Some(heights) = room_ceiling_heights(state, project, room)? else {
+        return Ok(Some(finding(
+            "ceiling_unchecked",
+            format!(
+                "{} item(s) hang from a ceiling, and the project has no ceilings pushed to check the room against: each is placed only if the model has a ceiling at its height",
+                hung.len()
+            ),
+        )));
+    };
+    let missing: Vec<String> = hung
+        .iter()
+        .filter(|(_, h)| !has_ceiling_at(&heights, *h))
+        .map(|(i, h)| format!("{} at {h:.0} mm", i.family_name.as_deref().unwrap_or(&i.type_name)))
+        .collect();
+    Ok((!missing.is_empty()).then(|| {
+        let have = if heights.is_empty() {
+            "has no ceiling".to_string()
+        } else {
+            format!("has ceilings at {} mm", heights.iter().map(|h| format!("{h:.0}")).collect::<Vec<_>>().join(", "))
+        };
+        finding(
+            "no_ceiling_at_height",
+            format!(
+                "the room {have}, so {} ceiling item(s) will not be placed (an item goes only on a ceiling at its height, never the nearest): {}",
+                missing.len(),
+                missing.join("; ")
+            ),
+        )
+    }))
 }
 
 /// The finding for items whose handedness the blueprint does not record.
@@ -215,6 +264,7 @@ pub fn populate_from_assignment(
     let mut findings: Vec<Value> = resolution.findings.iter().filter_map(|f| serde_json::to_value(f).ok()).collect();
     findings.extend(origin_finding(&items));
     findings.extend(mirror_finding(&items));
+    findings.extend(ceiling_finding(state, project, &room, &items)?);
     if !to_model.is_identity() && to_model.degenerate {
         findings.push(finding(
             "frame_unknown",
@@ -383,6 +433,7 @@ mod tests {
             y_mm: y,
             origin_mm: origin,
             mirrored: None,
+            host_face: None,
             parameters: vec![],
             facing_x: facing.0,
             facing_y: facing.1,

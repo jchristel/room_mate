@@ -108,6 +108,12 @@ leaves an empty list out of a task, so the page reads a task back with its lists
   its host. (5) Of 3 mixers on a finish only 1 found the finish's face again (the others' only face with the right normal is 15 mm from
   the point); not explained. (6) Items hosted on a Level (2) have no face and were not tried on the level plane; a ruled (curved) face
   reproduces with its X axis reversed.
+  **Server side built (not yet placed by the plug-in)**: `service::hosted_face` derives, at read time and from what every blueprint with
+  hosting already records (WorkPlaneBased, face hosted, host category Ceilings or Floors, and `Elevation from Level`), the face an item
+  hangs on; `TaskItem.host_face` carries it. A ceiling item follows an EXACT height (1 mm): the populate task's finding
+  `no_ceiling_at_height` names the items the room has no ceiling at the height of (the room's own ceilings, `height_offset`, covering at
+  least 5% of the room: House A's grazes are 0.1 to 0.3%, its smallest real one 11%), and `ceiling_unchecked` says the project has no
+  ceilings pushed. Walls are not derived: a side cannot be read from the category, and capture would have to record the normal.
 - **Sheets, viewports and tags are not made by this button.** A `create_rls` task goes to the sheet handler of the Tasks button
   (below), which numbers, names and sizes everything from the model's RLS settings and the task's `rls` plan. A populate task
   that still asks for sheets (`create_rls` on it) is warned about (`task_plan.SHEETS_ELSEWHERE`) and places its items only. The

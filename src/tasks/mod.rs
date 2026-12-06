@@ -148,6 +148,11 @@ pub struct TaskItem {
     /// left), millimetres, that `x_mm` and `y_mm` already include. Absent: not recorded, and they are the middle.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin_mm: Option<[f64; 2]>,
+    /// For an item hung on the underside of a ceiling or the top of a floor: which, and how high above its level (derived
+    /// from the blueprint's hosting, `service::hosted_face`). A ceiling item is placed only on a ceiling at that height. Absent:
+    /// not such an item.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host_face: Option<crate::service::hosted_face::HostFace>,
     /// Whether the instance is to be mirrored, as the blueprint item was captured. Absent: not recorded.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mirrored: Option<bool>,
