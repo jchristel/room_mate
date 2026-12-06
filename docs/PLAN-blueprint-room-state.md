@@ -429,6 +429,14 @@ already exist). 4 and 5 depend on Revit.
 
 ## 10. Decisions and what is still open
 
+- **Instance parameters are applied by choice, per project (agreed 2026-12-06, not built).** A person ticks, in the project's
+  settings, which instance parameters blueprint tasks write, on **both populate and update**; nothing else is copied. Needed because
+  a family's size can be an instance parameter (a wall finish's width). The list is expected to be **per family**, an exception for
+  the families that need it, with nothing ticked by default. To settle before building: a value that follows the room's shape (that
+  width) is only right in a room the size of the source. Comparing it in the audit would report a correct element elsewhere, and
+  writing the captured value would make it wrong, or undo a width a person fitted. Proposed: each ticked parameter says whether it is
+  the same in every room (written and compared) or follows the room (not compared; how it is given a value is open).
+
 Decided (2026-11-23): identity by ledger and `UniqueId`, no Revit marker; type code is the content identity; tolerances 5 mm /
 600 mm / 5 degrees as user settings; remove only ledgered elements; update scope is ticked rooms with "all not overridden"; a
 kit mismatch is never `in_place`; nested families are acted on only through their host; **a kit change is reported only and a family reload is refused**;
@@ -439,3 +447,8 @@ Still open:
 1. **The server's frame conversion**, in both directions, on elements Revit placed from a task: the probe shows Revit itself adds no
    error, so any offset on a ledgered element would come from the plan frame, which is the first thing to check when one reads
    `drifted` after a real update.
+
+## To do
+
+- **After the Revit-side problems are solved: discuss where a populate task is made.** It is made on the tasks page, while "Update
+  assigned rooms" is on the blueprints page, which reads as two places for one job (raised 2026-12-06).

@@ -17,7 +17,7 @@ warnings; pure, tested on CPython in `extractor/tests`) and its transport (`post
 is written (`tasks_entry`, below): `apply_run` is the sequence (claim, check, ask once, report aborts before any work,
 write and report each task, report any stranded one failed; tested with fakes), `apply_facts` answers the planner from
 Revit, `apply_write` writes one task per `TransactionGroup` so a failed task leaves no trace, `apply_geometry` is the
-pure arithmetic. **Of the item-placing half (`apply_*`), only `update_room` has run for real in Revit** (move and add, below); a populate task has not. The sheet handler has run (below). The `update_room` kind is built on the server, the tasks page and the plug-in (items or
+pure arithmetic. **Of the item-placing half (`apply_*`), `update_room` (move and add, below) and a populate task into an empty room have run in Revit** (the populate run, and what it got wrong, under "Applying a task"). The sheet handler has run (below). The `update_room` kind is built on the server, the tasks page and the plug-in (items or
 locations only, a dry run unless turned off, made from an assignment, no sheets or tags). **The SERVER compares and the session checks**:
 `update_from_assignment` audits the room (`blueprint_audit`) and the task holds only what it found to do, per item (`TaskItem::action`): `add` a `missing` item,
 or `move` the element a `moved` verdict names (`element_id`, `unique_id`, `reach_mm` = the audit's near tolerance). Nothing else is acted on without a ledger
@@ -55,6 +55,16 @@ leaves an empty list out of a task, so the page reads a task back with its lists
 - **A family not in the model is loaded from `ROOMMATE_FAMILY_LIBRARY`** (a folder of `<family>.rfa`), else it is a
   warning. Items are placed on the room's level with the facing's rotation; wall-hosted ones go on the nearest wall
   within 450 mm; face and work plane based ones are reported, not placed. Instance and type parameters are not applied.
+- **The first populate run** (2026-12-06, House A WC 01.11, 15 items): 13 placed, each at the original's point and facing, 2 work-plane
+  families refused. Only 6 hosts were read back in the room. (a) Seven were put by Revit in the hall, the pantry or no room: the
+  washbasin's nested trap came out on the other side of its origin, so that original is taken to be mirrored or flipped, which nothing
+  exports; for the others that is unconfirmed. (b) The wall finishes came in at the family's default width (1140 for 1182 and 2002 mm),
+  one reading as `moved` by half the difference. Do not run an update on a room in that state: the strays are `missing` to the audit
+  and would be added again, and an overwrite would not clear them.
+- **After writing, the room of every instance placed or moved is asked** (`apply_write._check_rooms`, words in `room_m/placed_check.py`,
+  duHast `get_room_or_space_id`, as the FF&E push asks it); one not in the task's room is a warning with its element id. **Not run in Revit.**
+- **What reproduces a mirrored item is not known yet**: `scripts/probe_mirroring.py` (run on the model with the originals; it rolls back)
+  and `scripts/analyse_mirroring_probe.py` are written, **not run in Revit**.
 - **Sheets, viewports and tags are not made by this button.** A `create_rls` task goes to the sheet handler of the Tasks button
   (below), which numbers, names and sizes everything from the model's RLS settings and the task's `rls` plan. A populate task
   that still asks for sheets (`create_rls` on it) is warned about (`task_plan.SHEETS_ELSEWHERE`) and places its items only. The

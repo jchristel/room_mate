@@ -14,6 +14,8 @@ calls, one task per `TransactionGroup`, so a task that fails leaves the model as
   or work plane based) is reported and left out. The task's instance and type parameters are
   NOT applied yet, with one exception: a level-based instance is given the height above its level that the
   item records, where it has a parameter that can be set; where it ends up anywhere else it is said.
+- After writing, Revit is asked which room each instance placed or moved is in, and any that is not in the task's
+  room is a warning with its element id (`room_m.placed_check`).
 - An `update_room` task (`room_m.apply_update`): the SERVER compared the room with the layout and named, per item,
   one to add or one element to move. Each move is checked against the live element first (still in the room, the
   same `UniqueId`, within reach of its place) and made with `MoveElement` and `RotateElement`. Nothing is removed,
@@ -21,8 +23,9 @@ calls, one task per `TransactionGroup`, so a task that fails leaves the model as
 - Sheets are not made here: a `create_rls` task goes through the Tasks button (`room_m.rls_task`,
   `room_m.rls_write`); a populate task that asks for sheets is warned about and places items only.
 
-**Run in Revit** only through `update_room` (moves 2026-11-29; adds, with a height set, 2026-12-05). A
-populate task and a wall-hosted item have not been run.
+**Run in Revit**: `update_room` (moves 2026-11-29; adds, with a height set, 2026-12-05) and a populate task into
+an empty room (2026-12-06, before the room check existed). The room check, an overwrite and a wall-hosted item have
+not been run.
 """
 
 from Autodesk.Revit.DB import (
@@ -36,6 +39,7 @@ from Autodesk.Revit.DB import (
     XYZ,
 )
 
+from duHast.Revit.Family.family_instance_facts import get_family_name, get_room_or_space_id
 from duHast.Revit.Family.family_instance_place import (
     flip_facing_towards_without_transaction_wrapper,
     place_instance_on_level_without_transaction_wrapper,
@@ -46,9 +50,10 @@ from duHast.Revit.Family.family_utils import load_family
 
 from room_m import apply_geometry as geo
 from room_m import apply_update
+from room_m import placed_check
 from room_m import task_log
 from room_m import task_plan
-from room_m.utils.generic import phase_by_name
+from room_m.utils.generic import element_id_str, phase_by_name
 from room_m.utils.rooms import level_z_ft
 
 # How far from a wall's centre line a hosted item may sit and still be put on that wall.
@@ -163,6 +168,7 @@ class TaskWriter(object):
         self._in_transaction("RoomMate: regenerate", self.doc.Regenerate)
         # The room's content now includes what was placed; the next read must see it.
         self.facts.refresh()
+        self._check_rooms(placed, room, phase, notes)
         return placed
 
     def _update(self, task, room, level, phase, notes):
@@ -186,15 +192,18 @@ class TaskWriter(object):
             return
         problems = []
         done = []
+        written = []
 
         def work():
             for step in steps:
                 task_log.step("update: " + apply_update.describe(step))
                 try:
                     if step["op"] == apply_update.ADD:
-                        self._place_item(step["item"], room, level, phase, problems)
+                        written.append(self._place_item(step["item"], room, level, phase, problems))
                     else:
-                        self._move(step, live[step["element_id"]]["instance"])
+                        instance = live[step["element_id"]]["instance"]
+                        self._move(step, instance)
+                        written.append(instance)
                     done.append(step)
                     task_log.info("update: done: " + apply_update.describe(step).replace("would ", "", 1))
                 except Exception as e:
@@ -207,6 +216,37 @@ class TaskWriter(object):
         notes.append(task_plan.info(summary) if len(done) == len(steps) else summary)
         self._in_transaction("RoomMate: regenerate", self.doc.Regenerate)
         self.facts.refresh()
+        self._check_rooms(written, room, phase, notes)
+
+    def _check_rooms(self, instances, room, phase, notes):
+        """Say which of the instances just written Revit does not put in `room` (`room_m.placed_check`), asked the
+        way the FF&E push asks it. Called after the regenerate. A check that fails is a warning, never a reason to
+        roll the task back."""
+        try:
+            wanted = element_id_str(room.Id)
+            strays = []
+            for instance in instances:
+                try:
+                    found = get_room_or_space_id(instance, phase, "Room")
+                except Exception:
+                    task_log.exception("room check: lookup failed")
+                    found = placed_check.UNREAD
+                if found is not None and str(found) == wanted:
+                    continue
+                if found is not None and found != placed_check.UNREAD:
+                    other = self.facts.find_room(None, found)
+                    found = str(other.Number) if other is not None else "id {}".format(found)
+                strays.append({"family": get_family_name(instance), "element_id": element_id_str(instance.Id), "found": found})
+            if not strays:
+                return
+            lines = [placed_check.describe(s) for s in strays]
+            for line in lines:
+                task_log.info("room check: " + line)
+            notes.append(placed_check.summary(strays, len(instances), room.Number))
+            self._capped(notes, "items outside the room", lines)
+        except Exception as e:
+            task_log.exception("room check: failed")
+            notes.append("could not check which room the items are in: {}".format(e))
 
     def _move(self, step, instance):
         """Move an instance by the step's offset, then turn it about its new point."""
