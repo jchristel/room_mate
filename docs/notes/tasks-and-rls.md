@@ -113,7 +113,10 @@ leaves an empty list out of a task, so the page reads a task back with its lists
   hangs on; `TaskItem.host_face` carries it. A ceiling item follows an EXACT height (1 mm): the populate task's finding
   `no_ceiling_at_height` names the items the room has no ceiling at the height of (the room's own ceilings, `height_offset`, covering at
   least 5% of the room: House A's grazes are 0.1 to 0.3%, its smallest real one 11%), and `ceiling_unchecked` says the project has no
-  ceilings pushed. Walls are not derived: a side cannot be read from the category, and capture would have to record the normal.
+  ceilings pushed. The plug-in places them (`TaskWriter._place_on_face`, duHast `family_instance_place_on_face`): a ceiling item on a
+  ceiling at exactly its height, a floor item on a level's plane when its height is a level's, else on a floor's top face at that
+  height, and says why when there is none; heights are above the room's level (`level_z_ft`), the direction is the item's facing.
+  **Not run in Revit**; mirroring a face based item is not done (said). Walls are not derived: a side cannot be read from the category, and capture would have to record the normal.
 - **Sheets, viewports and tags are not made by this button.** A `create_rls` task goes to the sheet handler of the Tasks button
   (below), which numbers, names and sizes everything from the model's RLS settings and the task's `rls` plan. A populate task
   that still asks for sheets (`create_rls` on it) is warned about (`task_plan.SHEETS_ELSEWHERE`) and places its items only. The

@@ -61,6 +61,23 @@ def room_rule(head=(20.0, 10.0), vp="floor plan"):
     }
 
 
+class HostedFaces(unittest.TestCase):
+    def test_a_ceiling_or_floor_face_is_read_from_the_task(self):
+        self.assertEqual(("ceiling", 2700.0), g.face_plan({"host_face": {"kind": "ceiling", "height_mm": 2700}}))
+        self.assertEqual(("floor", 0.0), g.face_plan({"host_face": {"kind": "floor", "height_mm": "0.0"}}))
+
+    def test_anything_else_is_not_a_face_and_no_height_is_guessed(self):
+        for face in (None, "ceiling", {}, {"kind": "wall", "height_mm": 1}, {"kind": "ceiling"},
+                     {"kind": "ceiling", "height_mm": "x"}, {"kind": "ceiling", "height_mm": float("nan")}):
+            self.assertIsNone(g.face_plan({"host_face": face}), face)
+        self.assertIsNone(g.face_plan({}))
+
+    def test_the_direction_is_the_facing_and_an_item_with_none_runs_along_x(self):
+        self.assertEqual((0.0, -1.0), g.face_direction({"facing_x": 0.0, "facing_y": -1.0}))
+        self.assertEqual((1.0, 0.0), g.face_direction({}))
+        self.assertEqual((1.0, 0.0), g.face_direction({"facing_x": 0.0, "facing_y": 0.0}))
+
+
 class RoomTags(unittest.TestCase):
     def test_a_room_rule_is_the_rooms_by_viewport_type_alone(self):
         rules = [room_rule(), room_rule(vp="elevation"), rule()]

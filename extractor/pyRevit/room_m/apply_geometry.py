@@ -93,6 +93,33 @@ def recorded_height_mm(item):
     return None
 
 
+def face_plan(item):
+    """What a work plane based item is to be hung on, from the task: `(kind, height_mm)` with `kind` 'ceiling' or 'floor' and the
+    height above the room's level, or None when the server did not derive one (a wall, another family's face, or a blueprint that did
+    not record the hosting): such an item is not placed. A malformed entry is None too, never a guessed height."""
+    face = item.get("host_face")
+    if not isinstance(face, dict):
+        return None
+    kind = face.get("kind")
+    try:
+        height = float(face.get("height_mm"))
+    except (TypeError, ValueError):
+        return None
+    if kind not in ("ceiling", "floor") or height != height:
+        return None
+    return kind, height
+
+
+def face_direction(item):
+    """The way the family's X axis runs along the face it is hung on, as `(x, y)`: the item's facing, which the export takes from the
+    instance's X axis in plan. An item with no facing runs along +X."""
+    fx = item.get("facing_x") or 0.0
+    fy = item.get("facing_y") or 0.0
+    if fx == 0.0 and fy == 0.0:
+        return 1.0, 0.0
+    return fx, fy
+
+
 def height_differs(wanted_mm, actual_ft):
     return abs(actual_ft * MM_PER_FT - wanted_mm) > HEIGHT_TOLERANCE_MM
 

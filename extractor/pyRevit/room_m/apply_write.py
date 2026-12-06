@@ -10,8 +10,9 @@ calls, one task per `TransactionGroup`, so a task that fails leaves the model as
 
 - Items: places each task item as a new instance, in the task's phase, on the room's level. A
   family placed on a level is rotated to the item's facing; one hosted on a wall is put on the
-  nearest wall within `WALL_REACH_MM` and flipped to face the right way. Anything else (face
-  or work plane based) is reported and left out. The task's instance and type parameters are
+  nearest wall within `WALL_REACH_MM` and flipped to face the right way. A work plane based one that the server
+  says hangs on a ceiling or a floor (`host_face`) goes on a ceiling at exactly its height, or a floor or level plane (`_place_on_face`).
+  Anything else (a wall face, another family's face, a blueprint that does not say) is reported and left out. The task's instance and type parameters are
   NOT applied yet, with one exception: a level-based instance is given the height above its level that the
   item records, where it has a parameter that can be set; where it ends up anywhere else it is said.
 - The instance parameters the project ticked for the family (the task's `parameters`) are copied onto each new instance as the
@@ -51,6 +52,12 @@ from duHast.Revit.Family.family_instance_place import (
     place_instance_on_level_without_transaction_wrapper,
     place_instance_on_nearest_wall_without_transaction_wrapper,
     set_created_phase_without_transaction_wrapper,
+)
+from duHast.Revit.Family.family_instance_place_on_face import (
+    find_horizontal_face_at_height,
+    get_level_at_height,
+    place_instance_on_face_without_transaction_wrapper,
+    place_instance_on_level_plane_without_transaction_wrapper,
 )
 from duHast.Revit.Family.family_utils import load_family
 from duHast.Revit.Common.parameter_set_utils import set_parameter_without_transaction_wrapper_by_name
@@ -299,19 +306,56 @@ class TaskWriter(object):
                 raise ValueError("no wall within {:.0f} mm to host it".format(WALL_REACH_MM))
             flip_facing_towards_without_transaction_wrapper(
                 instance, item.get("facing_x") or 0.0, item.get("facing_y") or 0.0)
+        elif kind == FamilyPlacementType.WorkPlaneBased:
+            instance = self._place_on_face(item, symbol, room, level)
         else:
             raise ValueError("placement type {} is not supported".format(kind))
         # the parameters first: some change the shape (a width), and the mirror is about the instance as it will be
         notes.extend(self._set_parameters(item, instance))
-        note = self._set_mirrored(item, instance, hosted)
+        # a face based instance is mirrored no more than a wall hosted one: neither has been measured
+        note = self._set_mirrored(item, instance, hosted or kind == FamilyPlacementType.WorkPlaneBased)
         if note:
             notes.append(note)
         set_created_phase_without_transaction_wrapper(instance, phase)
-        if not hosted:
+        if not hosted and kind != FamilyPlacementType.WorkPlaneBased:
             note = self._set_height(item, instance)
             if note:
                 notes.append(note)
         return instance
+
+    def _place_on_face(self, item, symbol, room, level):
+        """A new instance of a work plane based item, hung where the server said it hangs (`host_face`), or a ValueError saying
+        why it is not placed.
+
+        - A **ceiling** item goes on the underside of a ceiling at EXACTLY its height above the room's level, over its plan position:
+          never the nearest ceiling (a search by nearest height put a ceiling item on a floor 2967 mm below). No such ceiling is
+          reported and nothing is placed.
+        - A **floor** item whose height is a level's goes on THAT LEVEL'S PLANE, not on a floor: the floor finish was 70 and 85 mm below
+          the level in the instances measured. Any other height is searched on the top of a floor, exactly.
+
+        Measured in Revit 2026 with the same calls (scripts/probe_hosted_faces.py), not run through this plug-in."""
+        plan = geo.face_plan(item)
+        label = "'{}' / '{}'".format(item.get("family_name"), item.get("type_name"))
+        if plan is None:
+            raise ValueError("{} hangs on something other than a ceiling or a floor (a wall or another family's face, or the "
+                             "blueprint does not say), which is not placed yet".format(label))
+        face, height = plan
+        base = level_z_ft(room, level)
+        z = base + geo.mm_to_ft(height)
+        tolerance = geo.mm_to_ft(geo.HEIGHT_TOLERANCE_MM)
+        dx, dy = geo.face_direction(item)
+        direction = XYZ(dx, dy, 0.0)
+        at = XYZ(geo.mm_to_ft(item["x_mm"]), geo.mm_to_ft(item["y_mm"]), z)
+        if face == "floor":
+            on_level = get_level_at_height(self.doc, z, tolerance)
+            if on_level is not None:
+                return place_instance_on_level_plane_without_transaction_wrapper(
+                    self.doc, symbol, on_level, XYZ(at.X, at.Y, on_level.ProjectElevation), direction)
+        found = find_horizontal_face_at_height(self.doc, at, z, "Ceilings" if face == "ceiling" else "Floors", tolerance)
+        if found is None:
+            raise ValueError("no {} at {:.0f} mm above the room's level under this point, so {} is not placed".format(
+                face, height, label))
+        return place_instance_on_face_without_transaction_wrapper(self.doc, symbol, found["reference"], found["point"], direction)
 
     def _set_parameters(self, item, instance):
         """Copy the instance parameters the task lists onto a new instance, as the blueprint had them, in whatever room: a
