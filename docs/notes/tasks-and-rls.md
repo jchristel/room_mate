@@ -89,7 +89,15 @@ leaves an empty list out of a task, so the page reads a task back with its lists
   owner: a horizontal face at the SAME reduced level as a model level is meant to be on that level, so it is placed on the level's plane and
   no floor or ceiling element is looked for; only a face at another height looks for the element's face. Wall faces are to be covered, and
   House A has no family on one, so a face based family is added to a wall of WC 01.11 for the probe. `scripts/probe_hosted_faces.py`
-  (written, **not run**) reads every work plane based instance and tries five ways to put a copy on a face, rolled back.
+  reads every work plane based instance and tries five ways to put a copy on a face, rolled back. **First run** (2026-12-06, Revit 2026,
+  `scripts/fixtures/room-hosted-faces-probe.json`, 198 instances, 31 loaded work plane families): `NewFamilyInstance(reference, point,
+  direction, symbol)` with the ORIGINAL'S OWN face reproduces a copy exactly (0 mm, X axis dot 1.0, same host, right room) on a face of a
+  wall finish family and on a WALL; searching the same wall's geometry for the matching face also reproduced it exactly. Floors: 8 of 12
+  are at a level's height to the millimetre and 4 are not (-325, -500, +1300 mm), so the level rule covers two thirds; no ceiling is at a
+  level (102). Walls hold 5 instances in this model (3 wall lights, a linear light, a basin mixer). **Not measured**: the drain and the
+  diffuser (not in WC 01.11, a populate refused them), so the level plane and floor and ceiling face ways have no trial; the search of a
+  wall FINISH's geometry found no face; and the wall side search found nothing because it filtered on the instance's level (fixed).
+  Needs a second run.
 - **Sheets, viewports and tags are not made by this button.** A `create_rls` task goes to the sheet handler of the Tasks button
   (below), which numbers, names and sizes everything from the model's RLS settings and the task's `rls` plan. A populate task
   that still asks for sheets (`create_rls` on it) is warned about (`task_plan.SHEETS_ELSEWHERE`) and places its items only. The

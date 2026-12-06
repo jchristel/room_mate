@@ -215,15 +215,15 @@ def horizontal_faces(doc, z_ft_hint, at):
     return sorted(found, key=lambda f: abs(f["z_ft"] - z_ft_hint))
 
 
-def wall_side_faces(doc, at, level_id):
-    """The interior and exterior side faces of walls on the level within `WALL_REACH_MM` of `at` (plan), nearest first:
-    `[{"element", "side", "reference", "distance_mm", "point"}]`, `point` being `at` projected onto the face."""
-    from Autodesk.Revit.DB import FilteredElementCollector, HostObjectUtils, ShellLayerType, Wall, XYZ
+def wall_side_faces(doc, at):
+    """The interior and exterior side faces of walls within `WALL_REACH_MM` of `at` (in 3D, so a wall that does not reach
+    the point's height is too far), nearest first: `[{"element", "side", "reference", "distance_mm", "point"}]`, `point`
+    being `at` projected onto the face. **No filter on the wall's level**: the first run filtered on the instance's level
+    and found nothing, because a face hosted instance's level is not the level of the wall it is on."""
+    from Autodesk.Revit.DB import FilteredElementCollector, HostObjectUtils, ShellLayerType, Wall
 
     found = []
     for wall in FilteredElementCollector(doc).OfClass(Wall):
-        if level_id is not None and eid(safe(lambda: wall.LevelId)) != level_id:
-            continue
         for side, layer in (("interior", ShellLayerType.Interior), ("exterior", ShellLayerType.Exterior)):
             for reference in safe(lambda: list(HostObjectUtils.GetSideFaces(wall, layer)), []):
                 face = safe(lambda: wall.GetGeometryObjectFromReference(reference))
@@ -238,33 +238,73 @@ def wall_side_faces(doc, at, level_id):
 
 def refound_face(doc, host, normal, at):
     """The face of `host` (an element) whose normal matches `normal` and that holds `at`, found by searching its geometry:
-    `(reference, projected point)` or `(None, None)`."""
+    `(reference, point, how, stats)`; `reference` is None when none was found. `stats` counts what was looked at, so a miss
+    says why: faces seen, planar, with a reference, with the normal, holding the point.
+
+    Two routes, because a family instance's faces differ: its INSTANCE geometry is in the model's coordinates but its faces
+    may carry no reference; its SYMBOL geometry is in the family's own coordinates and its faces do, so the point and the
+    normal are turned into the family's coordinates (`GeometryInstance.Transform`) to test them, and the point back."""
     from Autodesk.Revit.DB import GeometryInstance, Options, PlanarFace
 
     options = Options()
     options.ComputeReferences = True
+    stats = {"instance": {}, "symbol": {}}
 
-    def faces(geometry):
+    def faces_of(geometry, into):
         for obj in geometry:
             if isinstance(obj, GeometryInstance):
-                for inner in faces(obj.GetInstanceGeometry()):
+                for inner in faces_of(safe(lambda: obj.GetInstanceGeometry(), []), into):
                     yield inner
             elif hasattr(obj, "Faces"):
                 for face in obj.Faces:
                     yield face
 
+    def judge(face, into, to_local, to_world):
+        into["faces"] = into.get("faces", 0) + 1
+        if not isinstance(face, PlanarFace):
+            return None
+        into["planar"] = into.get("planar", 0) + 1
+        if face.Reference is None:
+            return None
+        into["with_reference"] = into.get("with_reference", 0) + 1
+        face_normal = face.FaceNormal
+        wanted = normal if to_local is None else to_local.OfVector(normal)
+        if face_normal.DotProduct(wanted) < 0.99:
+            return None
+        into["normal_matches"] = into.get("normal_matches", 0) + 1
+        probe = at if to_local is None else to_local.OfPoint(at)
+        projected = safe(lambda: face.Project(probe))
+        if projected is None:
+            return None
+        gap = projected.Distance * FEET_TO_MM
+        into["nearest_mm"] = min(into.get("nearest_mm", 1e9), gap)
+        if gap > 1.0:
+            return None
+        into["holding_the_point"] = into.get("holding_the_point", 0) + 1
+        point = projected.XYZPoint if to_world is None else to_world.OfPoint(projected.XYZPoint)
+        return (face.Reference, point, gap)
+
+    geometry = safe(lambda: host.get_Geometry(options), None)
+    if geometry is None:
+        return None, None, None, stats
     best = None
-    for face in faces(safe(lambda: host.get_Geometry(options), [])):
-        if not isinstance(face, PlanarFace) or face.Reference is None:
-            continue
-        if face.FaceNormal.DotProduct(normal) < 0.99:
-            continue
-        projected = safe(lambda: face.Project(at))
-        if projected is None or projected.Distance > 1e-3:
-            continue
-        if best is None or projected.Distance < best[1].Distance:
-            best = (face.Reference, projected)
-    return (None, None) if best is None else (best[0], best[1].XYZPoint)
+    for face in faces_of(geometry, stats["instance"]):
+        hit = judge(face, stats["instance"], None, None)
+        if hit is not None and (best is None or hit[2] < best[2]):
+            best = hit + ("instance geometry",)
+    if best is None:
+        for obj in geometry:
+            if not isinstance(obj, GeometryInstance):
+                continue
+            transform = obj.Transform
+            for solid in safe(lambda: obj.GetSymbolGeometry(), []):
+                for face in (safe(lambda: list(solid.Faces), []) if hasattr(solid, "Faces") else []):
+                    hit = judge(face, stats["symbol"], transform.Inverse, transform)
+                    if hit is not None and (best is None or hit[2] < best[2]):
+                        best = hit + ("symbol geometry",)
+    if best is None:
+        return None, None, None, stats
+    return best[0], best[1], best[3], stats
 
 
 def place_on_face(doc, symbol, reference, point, direction):
@@ -337,9 +377,9 @@ def trial(doc, way, original, symbol, phase, room_numbers, levels):
         elif way == "found_wall_side":
             if not facts["face_vertical"]:
                 return {"way": way, "skipped": "the face is not vertical"}
-            found = wall_side_faces(doc, at, eid(original.LevelId))
+            found = wall_side_faces(doc, at)
             if not found:
-                return {"way": way, "skipped": "no wall within {} mm on the level".format(WALL_REACH_MM)}
+                return {"way": way, "skipped": "no wall within {} mm".format(WALL_REACH_MM)}
             chosen = found[0]
             target, point = chosen["reference"], chosen["point"]
             info.update({"element": chosen["element"], "side": chosen["side"], "distance_mm": chosen["distance_mm"], "candidates": len(found)})
@@ -348,9 +388,10 @@ def trial(doc, way, original, symbol, phase, room_numbers, levels):
             normal = None if facts["face_normal"] is None else XYZ(*facts["face_normal"])
             if host is None or normal is None:
                 return {"way": way, "skipped": "no host or no face normal"}
-            target, point = refound_face(doc, host, normal, at)
+            target, point, how, stats = refound_face(doc, host, normal, at)
             if target is None:
-                return {"way": way, "skipped": "no face of the host with that normal holds the point"}
+                return {"way": way, "skipped": "no face of the host with that normal holds the point", "searched": stats}
+            info.update({"found_in": how, "searched": stats})
         if target is None:
             return {"way": way, "skipped": "no reference"}
         copy = place_on_face(doc, symbol, target, point, x_axis)
@@ -420,17 +461,26 @@ def trials(doc, room_number, levels):
     phase = get_room_phase(doc, room)
     inside = get_instances_by_room_id(doc, phase, DEFAULT_ITEM_CATEGORIES).get(get_el_id_int(room.Id), [])
     work_plane = set(eid(i.Id) for i in work_plane_instances(doc))
-    hosts = [i for i in inside if eid(i.Id) in work_plane]
+    in_room = set(eid(i.Id) for i in inside if eid(i.Id) in work_plane)
+    # The room's own, and one example per (family, host category, face direction) elsewhere in the model, because the room
+    # holds only what a person put there and a populate never placed the drain and the diffuser.
+    hosts, seen = [], set()
+    for instance in work_plane_instances(doc):
+        facts = host_facts(doc, instance, levels)
+        kind = (str(safe(lambda: instance.Symbol.Family.Name)), facts["host_category"], facts["face_horizontal"], facts["face_vertical"])
+        if eid(instance.Id) in in_room or kind not in seen:
+            seen.add(kind)
+            hosts.append(instance)
 
     rows = []
     transaction = Transaction(doc, "RoomMate probe: hosted faces (rolled back)")
     transaction.Start()
     try:
         for original in hosts:
-            row = {"original": host_facts(doc, original, levels)}
+            row = {"original": read_copy(doc, original, phase, room_numbers, levels, None, None)}
             row["original"]["id"] = eid(original.Id)
             row["original"]["family"] = safe(lambda: str(original.Symbol.Family.Name))
-            row["original"]["room"] = room_number
+            row["original"]["in_the_room"] = eid(original.Id) in in_room
             row["trials"] = [trial(doc, way, original, original.Symbol, phase, room_numbers, levels) for way in WAYS]
             rows.append(row)
     finally:
