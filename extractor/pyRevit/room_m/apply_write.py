@@ -29,7 +29,7 @@ calls, one task per `TransactionGroup`, so a task that fails leaves the model as
 
 **Run in Revit**: `update_room` (moves 2026-11-29; adds, with a height set, 2026-12-05) and populate tasks into
 an empty room (2026-12-06, the second with mirroring and the room check). The room check's warning, an overwrite,
-a wall-hosted item, a mirrored `update_room` add and the copy of instance parameters have not been run.
+a wall-hosted item and a mirrored `update_room` add have not been run. The copy of instance parameters ran on House A (2026-12-06).
 """
 
 from Autodesk.Revit.DB import (

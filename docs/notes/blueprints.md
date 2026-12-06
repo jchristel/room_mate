@@ -144,7 +144,7 @@ get wrong:
     mirrored into a room of the other hand. A right-place pair that differs is `mirror_differs`, never `in_place`; a `moved` pair
     carries the flag and the update moves it without changing it (`mirror_not_fixed`). The revision diff says `mirror_changed`
     when both revisions recorded it.
-  - **Instance parameters are copied by choice, per family, as captured** (2026-12-06; the plug-in half is not run in Revit):
+  - **Instance parameters are copied by choice, per family, as captured** (2026-12-06; **run in Revit the same day**, see the end of this bullet):
     `Settings::blueprint_parameters` (`[[blueprint_parameters]]`: `family`, `parameters`; nothing ticked by default; a name is matched exactly
     and only for its own family) is ticked on the settings page, which lists each family's instance parameters from the blueprints
     (`GET /projects/{id}/blueprint-parameters`, MCP `list_blueprint_parameters`, `service::blueprint_parameters::list`). A task item carries
@@ -154,7 +154,7 @@ get wrong:
     finish's `WIDTH_BVN`) is right only in a room the size of the source, and the audit then says so. A value the export could not read
     (`None`, `no Value`, `Exception: ...`) is not a value: not written, not compared. An element whose push carried no properties at all is
     never called different. Numbers within 0.01 are equal (`1182.0` and `1182.00000000`). Measured on House A WC (2026-12-06, a copy of the
-    store): the four wall finishes carry `WIDTH_BVN` 1182 and 2002 on the task, and the audit of the first populate run flags all four.
+    store): the four wall finishes carry `WIDTH_BVN` 1182 and 2002 on the task, and the audit of the first populate run flags all four. **In Revit** (House A WC 01.11, 8 parameters of the wall finish family ticked): the finishes came in at the blueprint width, the audit read 13 `in_place`, none `moved`, none `parameters_differ`; two ticked parameters were read only (computed from another ticked one) and each placed finish warned about them, so tick only the writable source.
   - **`no_code` and `unsupported_host` are flags and nothing else**: no match, no suggestion, no action. A project with no `tag_type_code` is refused,
     because flagging every item `no_code` would be a wrong answer dressed as a finding.
   - **The viewer's Blueprint tool has an **Audit** chip for a room that has an assignment (`AuditPanel`, rows and wording in `viewer/auditRows.ts`): the verdicts grouped, each group saying what an update does about it (only `moved` and `missing` are acted on). It reads on open and on Refresh, never on a timer. A row with an element id selects that element (the plan marks it, the inspector names it, the zone goes to the room's storey and pans to it); a missing item is not in the room, so its row does nothing. **Driven in headless Chromium on House A (2026-11-29; not by a person).**
