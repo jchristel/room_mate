@@ -70,7 +70,7 @@ pub enum Support {
 /// about 90 face-hosted work-plane items, and `host` alone would accept the wall-hosted and line-based ones,
 /// whose `Host` is empty. So both are needed:
 /// supported = a placement type of `OneLevelBased`, `TwoLevelsBased` or `WorkPlaneBased`, **and** not
-/// face-hosted, **and** a host that is a Level (a work-plane family MUST name one; the other two may have none).
+/// face-hosted (except a work plane family on a ceiling, a floor or a level's plane, see below), **and** a host that is a Level (a work-plane family MUST name one; the other two may have none).
 ///
 /// A category is read by its English name (`Levels`), which is how the extractor sends it; a Revit run in
 /// another language would flag every work-plane item, which is the safe side and visible in the counts.
@@ -85,7 +85,19 @@ pub fn supported(hosting: Option<&Hosting>) -> Support {
         return Support::No(Unsupported::Placement);
     }
     if h.face_hosted {
-        return Support::No(Unsupported::FaceHosted);
+        // A work plane family on the underside of a ceiling, the top of a floor or a level's plane stands where its plan point
+        // is, like a level based one, and a populate task places it there (`service::hosted_face`). A level's plane reads
+        // face hosted too, so the copy of a floor item placed on one is judged against the original. HEIGHT is not judged, as for
+        // every item. Any other face (a roof, stairs, another family, a wall) still hangs on something the plan point cannot judge.
+        let plane_or_horizontal_face = placement == "WorkPlaneBased"
+            && h.host_kind.as_deref().is_some_and(|k| {
+                ["ceilings", "floors", "levels"].iter().any(|face| k.trim().eq_ignore_ascii_case(face))
+            });
+        return if plane_or_horizontal_face {
+            Support::Yes
+        } else {
+            Support::No(Unsupported::FaceHosted)
+        };
     }
     let on_level = h.host_kind.as_deref().is_some_and(|k| k.trim().eq_ignore_ascii_case("levels"));
     match (placement, h.host_kind.as_deref()) {

@@ -297,8 +297,23 @@ fn supported_needs_the_placement_type_and_the_host_together() {
     );
     assert_eq!(Support::Yes, h(Some("OneLevelBased"), Some("Levels"), false));
     // The cases measured on a real model that one fact alone gets wrong:
-    assert_eq!(Support::No(Unsupported::FaceHosted), h(Some("WorkPlaneBased"), Some("Ceilings"), true));
     assert_eq!(Support::No(Unsupported::FaceHosted), h(Some("WorkPlaneBased"), None, true));
+    for host in ["Roofs", "Stairs", "Walls", "Generic Models"] {
+        assert_eq!(
+            Support::No(Unsupported::FaceHosted),
+            h(Some("WorkPlaneBased"), Some(host), true),
+            "{host}"
+        );
+    }
+    // a ceiling's underside, a floor's top and a level's plane (where a floor item is placed) are judged by plan point
+    for host in ["Ceilings", "Floors", "Levels", " ceilings "] {
+        assert_eq!(Support::Yes, h(Some("WorkPlaneBased"), Some(host), true), "{host}");
+    }
+    assert_eq!(
+        Support::No(Unsupported::FaceHosted),
+        h(Some("OneLevelBased"), Some("Ceilings"), true),
+        "only a work plane family hangs on a face"
+    );
     assert_eq!(
         Support::No(Unsupported::Placement),
         h(Some("OneLevelBasedHosted"), None, false),

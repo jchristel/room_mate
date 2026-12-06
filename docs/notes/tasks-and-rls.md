@@ -121,6 +121,11 @@ leaves an empty list out of a task, so the page reads a task back with its lists
   at the task's x and y to the millimetre and its facing. The heights were not read back (the audit does not judge height). **Not
   run**: a ceiling item with no ceiling at its height (the plug-in's refusal and the task's `no_ceiling_at_height` finding), a floor
   item off a level, the audit of these (both still read `unsupported_host`, `face_hosted`). Mirroring a face based item is not done (said).
+  **The audit judges them** (`blueprint_audit::supported`): a work plane family on a ceiling's underside, a floor's top or a level's
+  plane is judged by plan point like a level based one (a level's plane reads face hosted, which is how a floor item placed on one is
+  matched with its original on a floor). On House A's WC the drain went from `unsupported_host` to `in_place`; the diffuser reads
+  `no_code` because its TYPE has no `ItemCode`, a modelling matter. Any other face (roof, stairs, wall, another family) is still
+  `unsupported_host`. Height is not judged.
   The MCP server is its own process: one started before this change drops `host_face` when it reads a task, so `get_task` through it
   does not show the field the stored task has. Walls are not derived: a side cannot be read from the category, and capture would have to record the normal.
 - **Sheets, viewports and tags are not made by this button.** A `create_rls` task goes to the sheet handler of the Tasks button
