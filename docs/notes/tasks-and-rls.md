@@ -134,7 +134,12 @@ leaves an empty list out of a task, so the page reads a task back with its lists
   have put it on the nearest wall), a ceiling or floor item with no readable height, and no host. A blueprint that recorded no hosting
   is never flagged (cannot be told). On House A only BED 01's ceiling fan is flagged. **Of interest next**: line based families (3 on
   House A; a blueprint stores recipes against edges and a line has two ends, so it needs a design first) and a wall's face (needs the
-  normal captured). The highlight is in the viewer's tool only, not the blueprints page.
+  normal captured). The highlight is in the viewer's tool only, not the blueprints page; it was driven headless 2026-12-06 (BED 01 in 01.06: 38 items
+  drawn, none marked until ticked, the fan marked after, its reason in the tooltip). The viewer starts on LEVEL 02, which has no rooms:
+  the overlay draws only on the room's storey. **Line based, the plan**: the export already has the curve's two ends
+  (`location_curve`) but the server's `Item` keeps only the midpoint; each end can be a `Placement` against the room's edges, as a point
+  item is, so the resolver places two points and the plug-in places by curve. Not built; House A's 3 are exterior shade flashings, so
+  it wants a test family (a rail) in a room first.
   The MCP server is its own process: one started before this change drops `host_face` when it reads a task, so `get_task` through it
   does not show the field the stored task has. Walls are not derived: a side cannot be read from the category, and capture would have to record the normal.
 - **Sheets, viewports and tags are not made by this button.** A `create_rls` task goes to the sheet handler of the Tasks button
