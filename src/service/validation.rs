@@ -2780,6 +2780,7 @@ mod tests {
             // `None` is the honest input rather than a stub.
             insertion_point: None,
             facing: None,
+            curve: None,
             loops: vec![],
             super_component_id: parent.map(str::to_string),
             sub_components: Vec::new(),

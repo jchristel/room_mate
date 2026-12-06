@@ -120,6 +120,20 @@ def plan_point_from_mm(translation):
         return None
 
 
+def curve_from_export(curve):
+    """`{"start": {"x","y"}, "end": {"x","y"}}` in decimal feet from duHast's `location_curve` (millimetres), or None.
+
+    Only a line based instance has one. Both ends or nothing: a curve with one readable end is no curve, and a consumer
+    that placed half a line would be worse off than one told there is none."""
+    if not isinstance(curve, dict):
+        return None
+    start = plan_point_from_mm(curve.get("start_point"))
+    end = plan_point_from_mm(curve.get("end_point"))
+    if start is None or end is None:
+        return None
+    return {"start": start, "end": end}
+
+
 def facing_from_rotation(rotation):
     """The instance's own X axis projected to plan and normalised, as
     `{"x", "y"}`, or None.
@@ -226,6 +240,8 @@ def translate_item(item, contribution):
         "owner_spaces": facts.get("owner_spaces") or [],
         "insertion_point": plan_point_from_mm(location.get("translation_coord")),
         "facing": facing_from_rotation(location.get("rotation_coord")),
+        # a line based instance's two ends (its `insertion_point` is the midpoint); None for every other placement
+        "curve": curve_from_export(item.get("location_curve")),
         # Read from the export and NOT measured here -- see the module
         # docstring. Empty stays a legal value: a family with no solid geometry
         # has no footprint, and the viewer draws it as a marker.

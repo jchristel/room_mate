@@ -140,6 +140,9 @@ leaves an empty list out of a task, so the page reads a task back with its lists
   (`location_curve`) but the server's `Item` keeps only the midpoint; each end can be a `Placement` against the room's edges, as a point
   item is, so the resolver places two points and the plug-in places by curve. Not built; House A's 3 are exterior shade flashings, so
   it wants a test family (a rail) in a room first.
+  **Step 1 built (2026-12-06):** the extractor sends `curve {start, end}` (feet, plan; both ends or none) on a line based item and the server's
+  `Item.curve` keeps it, beside the midpoint `insertion_point`; nothing reads it yet. Next: capture each end as a `Placement`, resolve two points,
+  place by curve in the plug-in (`NewFamilyInstance(Curve, symbol, level, structuralType)`). A snapshot pushed before this has no curve.
   The MCP server is its own process: one started before this change drops `host_face` when it reads a task, so `get_task` through it
   does not show the field the stored task has. Walls are not derived: a side cannot be read from the category, and capture would have to record the normal.
 - **Sheets, viewports and tags are not made by this button.** A `create_rls` task goes to the sheet handler of the Tasks button

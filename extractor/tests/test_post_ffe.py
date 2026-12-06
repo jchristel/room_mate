@@ -55,6 +55,20 @@ class ItemFactsOnTheWire(unittest.TestCase):
         self.assertIsNone(out["unique_id"])
 
 
+class LineBasedCurve(unittest.TestCase):
+    def test_both_ends_ride_the_item_in_feet(self):
+        item = export_item()
+        item["location_curve"] = {"start_point": {"x": 304.8, "y": 0.0, "z": 5.0}, "end_point": {"x": 609.6, "y": 304.8, "z": 5.0}}
+        out = post_ffe.translate_item(item, {"facts": {}})
+        self.assertEqual({"start": {"x": 1.0, "y": 0.0}, "end": {"x": 2.0, "y": 1.0}}, out["curve"])
+
+    def test_a_point_item_has_none_and_half_a_curve_is_none(self):
+        self.assertIsNone(post_ffe.translate_item(export_item(), {"facts": {}})["curve"])
+        item = export_item()
+        item["location_curve"] = {"start_point": {"x": 1.0, "y": 2.0}}
+        self.assertIsNone(post_ffe.translate_item(item, {"facts": {}})["curve"])
+
+
 class ItemFactsReading(unittest.TestCase):
     """`item_facts` over a stand-in for duHast's `get_item_facts`, which Revit-less CPython cannot import."""
 

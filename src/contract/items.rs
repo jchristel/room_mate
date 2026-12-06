@@ -57,6 +57,13 @@ pub struct ItemHost {
     pub face_hosted: bool,
 }
 
+/// The two ends of a line based item's location curve (see `Item::curve`).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ItemCurve {
+    pub start: Point2D,
+    pub end: Point2D,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Item {
     /// The Revit `ElementId`, as a string on the wire like every other id here.
@@ -214,6 +221,15 @@ pub struct Item {
     /// downstream can tell it from a measured one.
     #[serde(default)]
     pub facing: Option<Point2D>,
+
+    /// A line based instance's two ends, decimal feet, model space, Y up; `None` for every other placement.
+    ///
+    /// **Why a pair beside `insertion_point`, not instead of it.** `insertion_point` stays the midpoint so every
+    /// consumer that draws or measures a point keeps working; only a consumer that places the item as a line asks
+    /// for this. Both ends or none (the extractor drops a curve with one unreadable end), so `start`/`end` are never
+    /// half known. A snapshot pushed before this field existed parses with `None`.
+    #[serde(default)]
+    pub curve: Option<ItemCurve>,
 
     /// The item's footprint, in the **room convention verbatim**: `loops[0]` is
     /// the outer loop, `loops[1..]` are holes, points are decimal feet in model
@@ -445,8 +461,22 @@ mod tests {
         let item: Item = serde_json::from_value(json).unwrap();
         assert!(item.loops.is_empty(), "an unmeasured footprint is empty, not absent");
         assert!(item.facing.is_none());
+        assert!(item.curve.is_none(), "a point item, or a snapshot from before the field, has no curve");
         assert_eq!(item.room, None, "an item outside every room is ordinary, not broken");
         assert!(item.owner_spaces.is_empty(), "no push identified this item by space either");
+    }
+
+    /// A line based item carries both ends of its curve beside the midpoint it is drawn at.
+    #[test]
+    fn test_a_line_based_item_carries_both_ends() {
+        let json = serde_json::json!({
+            "id": "1", "level_id": "1", "category": "OST_GenericModel", "type_id": "t", "type_name": "Rail",
+            "insertion_point": { "x": 2.0, "y": 0.0 },
+            "curve": { "start": { "x": 1.0, "y": 0.0 }, "end": { "x": 3.0, "y": 0.0 } }
+        });
+        let item: Item = serde_json::from_value(json).unwrap();
+        let c = item.curve.unwrap();
+        assert_eq!((c.start.x, c.end.x), (1.0, 3.0));
     }
 
     /// `owner_spaces` defaults to empty for a snapshot pushed before the field
@@ -610,6 +640,7 @@ mod tests {
             owner_spaces: vec![],
             insertion_point: None,
             facing: None,
+            curve: None,
             loops: vec![],
             super_component_id: None,
             sub_components: Vec::new(),
