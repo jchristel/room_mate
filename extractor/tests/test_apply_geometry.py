@@ -227,6 +227,15 @@ class MarkerSlots(unittest.TestCase):
         self.assertEqual(self.slots([0, 5], [self.WEST, (0.707, -0.707)], 4), [0, 5])
 
 
+class Mirroring(unittest.TestCase):
+    def test_only_a_stated_difference_asks_for_a_mirror(self):
+        self.assertTrue(g.wants_mirror({"mirrored": True}, False))
+        self.assertTrue(g.wants_mirror({"mirrored": False}, True))
+        self.assertFalse(g.wants_mirror({"mirrored": True}, True))
+        self.assertFalse(g.wants_mirror({}, True))
+        self.assertFalse(g.wants_mirror({"mirrored": None}, False))
+
+
 class PlacementHeight(unittest.TestCase):
     def test_an_instance_on_a_level_is_placed_at_no_offset_from_it(self):
         # The level's elevation passed here put a table 113 m above its floor.

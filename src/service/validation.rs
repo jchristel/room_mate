@@ -2787,6 +2787,7 @@ mod tests {
             host: None,
             placement_type: None,
             unique_id: None,
+            mirrored: None,
             properties: BTreeMap::new(),
             type_properties: Default::default(),
         }

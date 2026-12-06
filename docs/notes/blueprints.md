@@ -139,6 +139,11 @@ get wrong:
     instance changes through its host alone and a family reload is refused (reloading changes every instance in the model and may move
     tags). **`None` is "not recorded", never "no parts"**: an empty `sub_components` is left out of the JSON, so an item with no placement type
     (exported before nesting was read) reads `None`, and an unknown kit is `kit: unknown`, never agreement.
+  - **An item's own handedness is `mirrored`** (2026-12-06): `contract::Item` from the push, kept on `BlueprintItem` and `TaskItem`,
+    `None` meaning not known, never "not mirrored". This is the item mirrored in its source room; a blueprint is still never
+    mirrored into a room of the other hand. A right-place pair that differs is `mirror_differs`, never `in_place`; a `moved` pair
+    carries the flag and the update moves it without changing it (`mirror_not_fixed`). The revision diff says `mirror_changed`
+    when both revisions recorded it.
   - **`no_code` and `unsupported_host` are flags and nothing else**: no match, no suggestion, no action. A project with no `tag_type_code` is refused,
     because flagging every item `no_code` would be a wrong answer dressed as a finding.
   - **The viewer's Blueprint tool has an **Audit** chip for a room that has an assignment (`AuditPanel`, rows and wording in `viewer/auditRows.ts`): the verdicts grouped, each group saying what an update does about it (only `moved` and `missing` are acted on). It reads on open and on Refresh, never on a timer. A row with an element id selects that element (the plan marks it, the inspector names it, the zone goes to the room's storey and pans to it); a missing item is not in the room, so its row does nothing. **Driven in headless Chromium on House A (2026-11-29; not by a person).**

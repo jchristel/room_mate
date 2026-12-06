@@ -163,7 +163,7 @@ def translate_item(item, contribution):
     carries no id (nothing downstream could key on it).
 
     `contribution` is the whole export contribution, and what this reads out of
-    it is `facts` -- `{id: {"room", "category", "family_name", "host", "placement_type", "unique_id"}}` from
+    it is `facts` -- `{id: {"room", "category", "family_name", "host", "placement_type", "unique_id", "mirrored"}}` from
     `room_m.utils.items.item_facts`. The whole contribution rather than just
     that map, because `post_entity` hands every entity the same argument and
     what each needs from it is itself per entity.
@@ -244,6 +244,8 @@ def translate_item(item, contribution):
         # instance's `UniqueId`. Absent when an older duHast ran, which the server reads as "cannot tell".
         "placement_type": facts.get("placement_type"),
         "unique_id": facts.get("unique_id"),
+        # Whether the instance is mirrored (`FamilyInstance.Mirrored`), which neither the facing nor the footprint says.
+        "mirrored": facts.get("mirrored"),
         "properties": properties_to_map(instance),
         "type_properties": properties_to_map(type_props),
     }

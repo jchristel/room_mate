@@ -3,7 +3,7 @@
 //! The resolver answers "where would this blueprint put its items in this room" and reads no existing FF&E.
 //! This answers the question beside it: set that layout against what the room actually holds, and say, per
 //! element and per item, whether it is **in place**, **moved**, **missing**, **extra**, **surplus**,
-//! **foreign**, **substituted**, or one of the two things nothing is done about (`no_code`,
+//! **foreign**, **substituted**, **mirrored the other way**, or one of the two things nothing is done about (`no_code`,
 //! `unsupported_host`). Everything here is a read: it moves, adds and removes nothing.
 //!
 //! Two axes, judged separately because they fail separately. **Code** (the project's type-code parameter, the
@@ -112,6 +112,8 @@ pub struct Layout {
     pub class: ItemClass,
     /// What its family brings with it; `None` when the blueprint was captured before that was recorded.
     pub kit: Option<Vec<KitPart>>,
+    /// Whether it was captured mirrored; `None` when not recorded.
+    pub mirrored: Option<bool>,
 }
 
 impl Layout {
@@ -142,6 +144,8 @@ pub struct Element {
     pub hosting: Hosting,
     /// What its family brings with it; `None` when the snapshot cannot say (see `blueprint_capture::kit_of`).
     pub kit: Option<Vec<KitPart>>,
+    /// Whether it is mirrored; `None` when the snapshot cannot say.
+    pub mirrored: Option<bool>,
 }
 
 /// What a verdict says. Ordered so a summary reads from fine to needs-a-person.
@@ -154,6 +158,9 @@ pub enum VerdictKind {
     /// with other parts. **Never `in_place`**, because a person cannot see it on the plan. Reported only: a
     /// nested instance can be changed through its host alone, and a family reload is refused.
     KitDiffers,
+    /// Right thing, right place and facing, but mirrored when the blueprint item is not, or the reverse. Reported only:
+    /// moving and turning an element does not change its handedness.
+    MirrorDiffers,
     /// Right thing, near its place but not in it (or facing the wrong way).
     Moved,
     /// Right code, found in the room, but with no location to judge (the room's fit is unusable).
@@ -213,6 +220,10 @@ pub struct Verdict {
     /// For a matched pair: whether the two hosts carry the same parts.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub kit: Option<KitState>,
+    /// A matched pair whose handedness differs, both sides stating it: said on a `moved` pair too, which a move leaves
+    /// mirrored the other way.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub mirror_differs: bool,
     /// For a pair whose kits differ: the parts.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub kit_diff: Option<KitDiff>,
@@ -418,6 +429,7 @@ fn verdict_for_element(kind: VerdictKind, e: &Element) -> Verdict {
         side: None,
         unsupported: None,
         kit: None,
+        mirror_differs: false,
         kit_diff: None,
         paired_by: None,
         seen_mm: None,
@@ -450,6 +462,7 @@ fn verdict_for_item(kind: VerdictKind, l: &Layout) -> Verdict {
         side: None,
         unsupported: None,
         kit: None,
+        mirror_differs: false,
         kit_diff: None,
         paired_by: None,
         seen_mm: None,
@@ -605,17 +618,19 @@ fn match_by_place(items: &[&Layout], found: &[&Element], policy: &BlueprintAudit
                 VerdictKind::Moved
             };
             let (kit, kit_diff) = compare_kit(l.kit.as_deref(), es[j].kit.as_deref());
-            // In place and in the right place, but not the same thing inside: never `in_place`.
-            let kind = if kind == VerdictKind::InPlace && kit == KitState::Differs {
-                VerdictKind::KitDiffers
-            } else {
-                kind
+            let mirror_differs = matches!((l.mirrored, es[j].mirrored), (Some(a), Some(b)) if a != b);
+            // In place and in the right place, but not the same thing inside, or the other hand of it: never `in_place`.
+            let kind = match kind {
+                VerdictKind::InPlace if kit == KitState::Differs => VerdictKind::KitDiffers,
+                VerdictKind::InPlace if mirror_differs => VerdictKind::MirrorDiffers,
+                other => other,
             };
             let mut v = verdict_for_element(kind, es[j]);
             v.item_id = Some(l.id.clone());
             v.distance_mm = Some(d);
             v.turn_deg = turn;
             v.kit = Some(kit);
+            v.mirror_differs = mirror_differs;
             v.kit_diff = kit_diff;
             v.paired_by = (by_count && d > policy.near_tolerance_mm).then_some(PairedBy::Count);
             v.seen_mm = es[j].insertion;

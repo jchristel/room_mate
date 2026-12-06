@@ -126,7 +126,8 @@ def describe(step):
     """One line for a dry run: what would be done."""
     item = step["item"]
     if step["op"] == ADD:
-        return "would add {} at ({:.0f}, {:.0f}) mm".format(_label(item), item["x_mm"], item["y_mm"])
+        mirrored = ", mirrored" if item.get("mirrored") else ""
+        return "would add {} at ({:.0f}, {:.0f}) mm{}".format(_label(item), item["x_mm"], item["y_mm"], mirrored)
     text = "would move element {} ({}) by {:.0f} mm".format(step["element_id"], _label(item), step["distance_mm"])
     if abs(step["turn"]) > IN_PLACE_RAD:
         text += " and turn it {:.0f} degrees".format(math.degrees(step["turn"]))

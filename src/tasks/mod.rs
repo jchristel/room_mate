@@ -148,6 +148,9 @@ pub struct TaskItem {
     /// left), millimetres, that `x_mm` and `y_mm` already include. Absent: not recorded, and they are the middle.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin_mm: Option<[f64; 2]>,
+    /// Whether the instance is to be mirrored, as the blueprint item was captured. Absent: not recorded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mirrored: Option<bool>,
     /// Unit vector of the item's facing, in the same frame.
     pub facing_x: f64,
     pub facing_y: f64,

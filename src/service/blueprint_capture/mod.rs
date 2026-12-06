@@ -72,6 +72,8 @@ pub struct SourceItem {
     pub hosting: Option<Hosting>,
     /// What its family brings with it (`kit_of`); `None` when the source cannot say.
     pub kit: Option<Vec<KitPart>>,
+    /// Whether it is mirrored (`contract::Item::mirrored`); `None` when the source cannot say.
+    pub mirrored: Option<bool>,
 }
 
 /// How an FF&E item is hosted, as the audit reads it on both sides (`blueprint_audit::supported`): copied
@@ -381,6 +383,7 @@ pub(super) fn place_item(s: SourceItem, origin: Pt, coarse: &[Pt], es: &[Edge]) 
             hosting: s.hosting,
             kit: s.kit,
             origin_mm,
+            mirrored: s.mirrored,
         },
         Measured { ht, hn, corners: box_corners(c, f, hu, hv), area: 4.0 * hu * hv },
     )
@@ -473,6 +476,7 @@ mod tests {
             nested: false,
             hosting: None,
             kit: None,
+            mirrored: None,
             properties: vec![],
             type_properties: vec![],
         }

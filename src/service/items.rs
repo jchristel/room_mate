@@ -509,6 +509,7 @@ mod tests {
             host: None,
             placement_type: None,
             unique_id: None,
+            mirrored: None,
             properties: BTreeMap::from([("Mark".into(), CustomValue { value: format!("F-{id}"), storage_type: None })]),
             type_properties: Default::default(),
         }

@@ -300,7 +300,7 @@ export type Action = "add" | "move" | "report";
 
 export type RoomStatus = "error" | "room_gone" | "cannot_judge" | "needs_decision" | "changes" | "no_change";
 
-export type ChangeKind = "moved" | "type_changed" | "kit_changed" | "properties_changed" | "added" | "retired";
+export type ChangeKind = "moved" | "type_changed" | "kit_changed" | "mirror_changed" | "properties_changed" | "added" | "retired";
 
 export interface ItemDiff {
   item_id: string;

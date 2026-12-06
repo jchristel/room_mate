@@ -327,6 +327,15 @@ pub struct Item {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unique_id: Option<String>,
 
+    /// Whether the instance is mirrored (Revit's `FamilyInstance.Mirrored`, duHast `get_item_facts`, 2026-12-06).
+    ///
+    /// **Neither the facing nor the footprint says it**: a mirrored instance can report the same axes as an unmirrored one
+    /// while its nested parts and room calculation point are on the other side, so a copy placed without it lands in
+    /// another room (7 of 13 items in one WC). Absent in an older snapshot or from an older duHast: **absent means not
+    /// known, never "not mirrored"**.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mirrored: Option<bool>,
+
     /// This instance's own properties, keyed by the *source's own* property
     /// name, exactly as `Room.properties` and `Opening::properties` are.
     #[serde(default, with = "super::property_codec::map")]
@@ -505,17 +514,20 @@ mod tests {
             "id": "1", "level_id": "1", "category": "Furniture", "type_id": "t", "type_name": "Chair"
         }))
         .unwrap();
-        assert!(legacy.placement_type.is_none() && legacy.unique_id.is_none());
+        assert!(legacy.placement_type.is_none() && legacy.unique_id.is_none() && legacy.mirrored.is_none());
         let json = serde_json::to_value(&legacy).unwrap();
-        assert!(json.get("placement_type").is_none() && json.get("unique_id").is_none());
+        assert!(
+            json.get("placement_type").is_none() && json.get("unique_id").is_none() && json.get("mirrored").is_none()
+        );
 
         let item: Item = serde_json::from_value(serde_json::json!({
             "id": "2", "level_id": "1", "category": "Furniture", "type_id": "t", "type_name": "Chair",
-            "placement_type": "WorkPlaneBased", "unique_id": "5f1c-0001"
+            "placement_type": "WorkPlaneBased", "unique_id": "5f1c-0001", "mirrored": false
         }))
         .unwrap();
         assert_eq!(item.placement_type.as_deref(), Some("WorkPlaneBased"));
         assert_eq!(item.unique_id.as_deref(), Some("5f1c-0001"));
+        assert_eq!(item.mirrored, Some(false));
     }
 
     /// `"-1"` is a level id like any other on the wire. Revit gives an unhosted
@@ -607,6 +619,7 @@ mod tests {
             host: None,
             placement_type: None,
             unique_id: None,
+            mirrored: None,
             properties: BTreeMap::from([("Mark".into(), value("F-101")), ("Depth".into(), value(""))]),
             type_properties: Arc::new(BTreeMap::from([
                 ("Depth".into(), value("800")),

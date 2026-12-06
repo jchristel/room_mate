@@ -94,7 +94,7 @@ def items_in_phase(doc, phase_name, categories):
 
 
 def item_facts(doc, phase_name, categories, identify_by="room"):
-    """`{item id: {"room", "owner_spaces", "category", "family_name", "host", "placement_type", "unique_id"}}` for every instance of
+    """`{item id: {"room", "owner_spaces", "category", "family_name", "host", "placement_type", "unique_id", "mirrored"}}` for every instance of
     `categories` (duHast `get_item_facts`), with every id as the string the wire uses.
 
     **ONE spatial reference, not two.** `identify_by` picks which: `"room"` (the default)
@@ -118,6 +118,7 @@ def item_facts(doc, phase_name, categories, identify_by="room"):
     `unsupported_host` rather than guessing."""
     if identify_by not in ("room", "space"):
         raise ValueError("identify_by must be 'room' or 'space', got {!r}".format(identify_by))
+    # `mirrored` is duHast's too (2026-12-06), read with `.get` like the two above: absent means not known.
     phase = phase_by_name(doc, phase_name)
     facts = {}
     for item_id, found in get_item_facts(doc, phase, categories, identify_by).items():
@@ -133,5 +134,6 @@ def item_facts(doc, phase_name, categories, identify_by="room"):
             "host": host,
             "placement_type": found.get("placement_type"),
             "unique_id": found.get("unique_id"),
+            "mirrored": found.get("mirrored"),
         }
     return facts

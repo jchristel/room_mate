@@ -809,6 +809,7 @@ mod tests {
             nested: false,
             hosting: None,
             kit: None,
+            mirrored: None,
             properties: vec![],
             type_properties: vec![],
         }

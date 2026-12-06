@@ -36,14 +36,16 @@ def contribution(facts):
 class ItemFactsOnTheWire(unittest.TestCase):
     def test_placement_type_and_unique_id_ride_the_item(self):
         facts = {"room": "9", "category": "Furniture", "family_name": "Bed", "host": None,
-                 "placement_type": "OneLevelBased", "unique_id": "abc-0001"}
+                 "placement_type": "OneLevelBased", "unique_id": "abc-0001", "mirrored": False}
         out = post_ffe.translate_item(export_item(), contribution(facts))
         self.assertEqual("OneLevelBased", out["placement_type"])
         self.assertEqual("abc-0001", out["unique_id"])
+        self.assertIs(False, out["mirrored"])
 
     def test_an_older_duhast_leaves_both_absent_rather_than_guessing(self):
         facts = {"room": "9", "category": "Furniture", "family_name": "Bed", "host": None}
         out = post_ffe.translate_item(export_item(), contribution(facts))
+        self.assertIsNone(out["mirrored"])
         self.assertIsNone(out["placement_type"])
         self.assertIsNone(out["unique_id"])
 
@@ -72,9 +74,10 @@ class ItemFactsReading(unittest.TestCase):
 
     def test_both_are_passed_through_as_strings(self):
         facts = self.run_with({101: {"reference": 9, "category": "Furniture", "family_name": "Bed", "host": None,
-                                     "placement_type": "WorkPlaneBased", "unique_id": "u-101"}})
+                                     "placement_type": "WorkPlaneBased", "unique_id": "u-101", "mirrored": True}})
         self.assertEqual("WorkPlaneBased", facts["101"]["placement_type"])
         self.assertEqual("u-101", facts["101"]["unique_id"])
+        self.assertIs(True, facts["101"]["mirrored"])
 
     def test_a_duhast_without_them_gives_none_not_a_key_error(self):
         facts = self.run_with({101: {"reference": 9, "category": "Furniture", "family_name": "Bed", "host": None}})

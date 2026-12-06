@@ -37,6 +37,13 @@ def facing_angle(item):
     return math.atan2(fy, fx)
 
 
+def wants_mirror(item, is_mirrored):
+    """Whether a new instance, mirrored or not as `is_mirrored` says, has to be mirrored to be as `item` was captured.
+    An item that does not say (`mirrored` absent) asks for nothing."""
+    wanted = item.get("mirrored")
+    return wanted is not None and bool(wanted) != bool(is_mirrored)
+
+
 # The parameters an instance's height above its level is read from, the one a family can usually set
 # first. Not every family has both, and some have neither (53 and 2 of 514 on House A).
 OFFSET_PARAMETERS = ("Offset from Host", "Elevation from Level")

@@ -215,6 +215,11 @@ pub struct BlueprintItem {
     /// a task places such an item by its middle and says so.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin_mm: Option<[f64; 2]>,
+    /// Whether it was mirrored when captured: the item's own handedness, which a placement keeps (a blueprint is still
+    /// never mirrored into a room of the other hand). `None` is "not recorded", never "not mirrored": a task then places
+    /// the family as it comes and says so.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mirrored: Option<bool>,
 }
 
 impl BlueprintItem {

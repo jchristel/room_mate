@@ -63,8 +63,17 @@ leaves an empty list out of a task, so the page reads a task back with its lists
   and would be added again, and an overwrite would not clear them.
 - **After writing, the room of every instance placed or moved is asked** (`apply_write._check_rooms`, words in `room_m/placed_check.py`,
   duHast `get_room_or_space_id`, as the FF&E push asks it); one not in the task's room is a warning with its element id. **Not run in Revit.**
-- **What reproduces a mirrored item is not known yet**: `scripts/probe_mirroring.py` (run on the model with the originals; it rolls back)
-  and `scripts/analyse_mirroring_probe.py` are written, **not run in Revit**.
+- **A mirrored original is reproduced by mirroring the copy, and nothing else is needed** (measured 2026-12-06, Revit 2026,
+  `scripts/probe_mirroring.py`, result in `scripts/fixtures/room-mirroring-probe.json`). In WC 01.11 the 7 originals with
+  `Mirrored` set are the 7 the populate run lost; each came back to its room, position, height, flags, nested parts and
+  calculation point with `MirrorElements` in place (plane through its point, normal the copy's `BasisY`) and the family X axis
+  turned back to the original's. The 6 unmirrored ones were right as placed, and mirroring some of them moved them out. Flips
+  do not do it: most of these families cannot flip. The transform's axes do not show a mirror, so only `FamilyInstance.Mirrored`
+  can. 54 of 642 FF&E hosts in the model are mirrored. Not tried: a mirrored instance with `HandFlipped` instead of
+  `FacingFlipped` (2 in the model), and one flipped both ways without being mirrored (1). **Built since, not run in Revit**: the push sends `mirrored`, the blueprint and the
+  task item keep it, `apply_write._set_mirrored` mirrors a level-based instance, and the audit reports a difference
+  (`blueprints.md`). It needs a new FF&E push and a new blueprint capture; until then it is unknown, and a task says so
+  (`mirror_unknown`).
 - **Sheets, viewports and tags are not made by this button.** A `create_rls` task goes to the sheet handler of the Tasks button
   (below), which numbers, names and sizes everything from the model's RLS settings and the task's `rls` plan. A populate task
   that still asks for sheets (`create_rls` on it) is warned about (`task_plan.SHEETS_ELSEWHERE`) and places its items only. The
@@ -307,7 +316,7 @@ checked before anything is made, then one transaction group per task (`duHast...
 - **The Revit calls live in duHast** (PR in the duHast repo): `Family/family_symbol_lookup`, `Views/views_names`, `viewports_create`,
   `schedules_create`, `elevation_marker`, `Annotation/independent_tags_create`, `Rooms/room_tags_create` and `Common/transaction.in_transaction_group`,
   plus fixes to `sheets_create` (unicode text, activate the title block), `plan_view_create` and `elevation_view_create` (optional phase, the crop went to
-  the plan view). **`extractor/duhast.lock` is at `b8abb062`** (2026-11-28: duHast release `v1.0.7+net8` plus PR #137, line-based instances exported as items at their curve's midpoint with `location_curve`, and PR #138, `get_item_facts` returning the family's `FamilyPlacementType` and the instance's `UniqueId`; it carries PR #116, `views_crop.rotate_view_crop` and a turned 3D section box), which has all of these and `Family/family_instance_create.place_a_line_based_detail_family_instance_in_view` for the 2D grid; `-DuHastPath` is for a duHast newer still.
+  the plan view). **`extractor/duhast.lock` is at `9fbde999`** (2026-12-06, PR #139: `get_item_facts` returns `mirrored`, and `mirror_instance_without_transaction_wrapper`; before it `b8abb062`, 2026-11-28: duHast release `v1.0.7+net8` plus PR #137, line-based instances exported as items at their curve's midpoint with `location_curve`, and PR #138, `get_item_facts` returning the family's `FamilyPlacementType` and the instance's `UniqueId`; it carries PR #116, `views_crop.rotate_view_crop` and a turned 3D section box), which has all of these and `Family/family_instance_create.place_a_line_based_detail_family_instance_in_view` for the 2D grid; `-DuHastPath` is for a duHast newer still.
 
 ## RLS settings: kept in the model, edited in a window
 

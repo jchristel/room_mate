@@ -89,6 +89,7 @@ fn task_item(
         x_mm,
         y_mm,
         origin_mm: source.origin_mm,
+        mirrored: source.mirrored,
         facing_x,
         facing_y,
         size_mm: p.size_mm,
@@ -112,6 +113,34 @@ fn origin_finding(items: &[TaskItem]) -> Option<Value> {
             format!(
                 "{unknown} item(s) are placed by the middle of their footprint because the blueprint does not record where each family's origin is: one whose origin is not its middle (a bed, a desk) lands off by that offset. Push the blueprint from Revit again"
             ),
+        )
+    })
+}
+
+/// The finding for items whose handedness the blueprint does not record.
+fn mirror_finding(items: &[TaskItem]) -> Option<Value> {
+    let unknown = items
+        .iter()
+        .filter(|i| i.mirrored.is_none() && i.action != Some(ItemAction::Move))
+        .count();
+    (unknown > 0).then(|| {
+        finding(
+            "mirror_unknown",
+            format!(
+                "{unknown} item(s) are placed as their family comes because the blueprint does not record whether they were mirrored: a mirrored one can land in another room. Push the FF&E and the blueprint from Revit again"
+            ),
+        )
+    })
+}
+
+/// The finding for moved pairs that are also mirrored the other way: the update moves them and leaves that.
+fn moved_mirror_finding(verdicts: &[crate::service::blueprint_audit::Verdict]) -> Option<Value> {
+    use crate::service::blueprint_audit::VerdictKind;
+    let count = verdicts.iter().filter(|v| v.kind == VerdictKind::Moved && v.mirror_differs).count();
+    (count > 0).then(|| {
+        finding(
+            "mirror_not_fixed",
+            format!("{count} item(s) to be moved are mirrored the other way from the blueprint, which a move does not change"),
         )
     })
 }
@@ -174,6 +203,7 @@ pub fn populate_from_assignment(
         .collect();
     let mut findings: Vec<Value> = resolution.findings.iter().filter_map(|f| serde_json::to_value(f).ok()).collect();
     findings.extend(origin_finding(&items));
+    findings.extend(mirror_finding(&items));
     if !to_model.is_identity() && to_model.degenerate {
         findings.push(finding(
             "frame_unknown",
@@ -304,13 +334,16 @@ pub fn update_from_assignment(
         items.push(item);
     }
     new.items = items;
-    new.findings.retain(|f| f.get("kind").and_then(Value::as_str) != Some("origin_unknown"));
+    new.findings
+        .retain(|f| !matches!(f.get("kind").and_then(Value::as_str), Some("origin_unknown" | "mirror_unknown")));
     new.findings.extend(origin_finding(&new.items));
+    new.findings.extend(mirror_finding(&new.items));
+    new.findings.extend(moved_mirror_finding(&audited.audit.verdicts));
     if reported > 0 {
         new.findings.push(finding(
             "not_acted_on",
             format!(
-                "{reported} thing(s) differ in ways this update does not act on (extra, surplus or foreign elements, a different type or kit): they need a record of what Revit placed"
+                "{reported} thing(s) differ in ways this update does not act on (extra, surplus or foreign elements, a different type, kit or mirroring): they need a record of what Revit placed"
             ),
         ));
     }
@@ -338,6 +371,7 @@ mod tests {
             x_mm: x,
             y_mm: y,
             origin_mm: origin,
+            mirrored: None,
             facing_x: facing.0,
             facing_y: facing.1,
             size_mm: [1000.0, 500.0],

@@ -23,6 +23,7 @@ fn item(id: &str, code: Option<&str>, at: Pt) -> Layout {
         hosting: Some(level_hosting()),
         class: ItemClass::Free,
         kit: None,
+        mirrored: None,
     }
 }
 
@@ -38,6 +39,7 @@ fn element(id: &str, code: Option<&str>, at: Pt) -> Element {
         facing: Some((1.0, 0.0)),
         hosting: level_hosting(),
         kit: None,
+        mirrored: None,
     }
 }
 
@@ -411,6 +413,25 @@ fn part(depth: u32, family: &str, type_name: &str) -> KitPart {
 fn with_kit(mut l: Layout, kit: Option<Vec<KitPart>>) -> Layout {
     l.kit = kit;
     l
+}
+
+/// Handedness is compared only when both sides state it, and an element the other way round is never `in_place`; a
+/// moved one stays `moved` and says so.
+#[test]
+fn test_a_mirrored_difference_is_reported_and_unknown_is_not_a_difference() {
+    let judge = |item_mirrored: Option<bool>, element_mirrored: Option<bool>, at: Pt| {
+        let mut l = item("a", Some("C1"), (0.0, 0.0));
+        l.mirrored = item_mirrored;
+        let mut e = element("1", Some("C1"), at);
+        e.mirrored = element_mirrored;
+        let out = audit(&[l], &[e], true, &BlueprintAuditPolicy::default());
+        (out.verdicts[0].kind, out.verdicts[0].mirror_differs)
+    };
+    assert_eq!(judge(Some(true), Some(false), (0.0, 0.0)), (VerdictKind::MirrorDiffers, true));
+    assert_eq!(judge(Some(true), Some(true), (0.0, 0.0)), (VerdictKind::InPlace, false));
+    assert_eq!(judge(None, Some(true), (0.0, 0.0)), (VerdictKind::InPlace, false));
+    assert_eq!(judge(Some(false), None, (0.0, 0.0)), (VerdictKind::InPlace, false));
+    assert_eq!(judge(Some(false), Some(true), (200.0, 0.0)), (VerdictKind::Moved, true));
 }
 
 fn with_element_kit(mut e: Element, kit: Option<Vec<KitPart>>) -> Element {

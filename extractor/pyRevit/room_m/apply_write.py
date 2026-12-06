@@ -14,6 +14,8 @@ calls, one task per `TransactionGroup`, so a task that fails leaves the model as
   or work plane based) is reported and left out. The task's instance and type parameters are
   NOT applied yet, with one exception: a level-based instance is given the height above its level that the
   item records, where it has a parameter that can be set; where it ends up anywhere else it is said.
+- A level-based instance whose item was captured mirrored is mirrored in place (duHast
+  `mirror_instance_without_transaction_wrapper`).
 - After writing, Revit is asked which room each instance placed or moved is in, and any that is not in the task's
   room is a warning with its element id (`room_m.placed_check`).
 - An `update_room` task (`room_m.apply_update`): the SERVER compared the room with the layout and named, per item,
@@ -24,8 +26,8 @@ calls, one task per `TransactionGroup`, so a task that fails leaves the model as
   `room_m.rls_write`); a populate task that asks for sheets is warned about and places items only.
 
 **Run in Revit**: `update_room` (moves 2026-11-29; adds, with a height set, 2026-12-05) and a populate task into
-an empty room (2026-12-06, before the room check existed). The room check, an overwrite and a wall-hosted item have
-not been run.
+an empty room (2026-12-06, before the room check existed). The room check, the mirroring, an overwrite and a
+wall-hosted item have not been run.
 """
 
 from Autodesk.Revit.DB import (
@@ -42,6 +44,7 @@ from Autodesk.Revit.DB import (
 from duHast.Revit.Family.family_instance_facts import get_family_name, get_room_or_space_id
 from duHast.Revit.Family.family_instance_place import (
     flip_facing_towards_without_transaction_wrapper,
+    mirror_instance_without_transaction_wrapper,
     place_instance_on_level_without_transaction_wrapper,
     place_instance_on_nearest_wall_without_transaction_wrapper,
     set_created_phase_without_transaction_wrapper,
@@ -148,12 +151,12 @@ class TaskWriter(object):
         items = task.get("items") or []
         placed = []
         problems = []
-        problems_of_height = []
+        differences = []
 
         def work():
             for item in items:
                 try:
-                    instance = self._place_item(item, room, level, phase, problems_of_height)
+                    instance = self._place_item(item, room, level, phase, differences)
                     if instance is not None:
                         placed.append(instance)
                 except Exception as e:
@@ -161,7 +164,7 @@ class TaskWriter(object):
 
         self._in_transaction("RoomMate: place items", work)
         self._capped(notes, "items not placed", problems)
-        self._capped(notes, "items at the wrong height", problems_of_height)
+        self._capped(notes, "items placed differently from the blueprint", differences)
         # a shortfall is a warning; its reasons are the notes above
         placed_note = "placed {} of {} item(s)".format(len(placed), len(items))
         notes.append(task_plan.info(placed_note) if len(placed) == len(items) else placed_note)
@@ -294,12 +297,31 @@ class TaskWriter(object):
                 instance, item.get("facing_x") or 0.0, item.get("facing_y") or 0.0)
         else:
             raise ValueError("placement type {} is not supported".format(kind))
+        note = self._set_mirrored(item, instance, hosted)
+        if note:
+            notes.append(note)
         set_created_phase_without_transaction_wrapper(instance, phase)
         if not hosted:
             note = self._set_height(item, instance)
             if note:
                 notes.append(note)
         return instance
+
+    def _set_mirrored(self, item, instance, hosted):
+        """Mirror a new instance where its item was captured mirrored (or the reverse), about its own point and
+        keeping its facing; return a warning where it is not as captured afterwards, else None. A wall hosted
+        instance is left alone: mirroring one has not been measured."""
+        label = "'{}' / '{}'".format(item.get("family_name"), item.get("type_name"))
+        try:
+            if not geo.wants_mirror(item, instance.Mirrored):
+                return None
+            if hosted:
+                return "{} is mirrored the other way from the blueprint: a wall hosted instance is not mirrored".format(label)
+            mirror_instance_without_transaction_wrapper(self.doc, instance)
+        except Exception as e:
+            task_log.exception("could not mirror " + label)
+            return "{} could not be mirrored as the blueprint has it: {}".format(label, e)
+        return None
 
     def _set_height(self, item, instance):
         """Give a new level-based instance the height its item records, on the first of its offset parameters

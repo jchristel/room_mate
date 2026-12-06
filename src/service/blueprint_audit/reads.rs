@@ -142,6 +142,7 @@ pub fn audit_content(
         hosting: source.hosting.clone(),
         class: source.class,
         kit: source.kit.clone(),
+        mirrored: source.mirrored,
     };
     let layout: Vec<Layout> = if judge_location {
         resolution
@@ -221,6 +222,7 @@ fn room_elements(
             facing: it.item.facing.as_ref().map(|f| (f.x, f.y)),
             hosting: super::super::blueprint_capture::hosting_of(&it.item),
             kit: kit_of(&it.item),
+            mirrored: it.item.mirrored,
         });
     }
     Ok(out)

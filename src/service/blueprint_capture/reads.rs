@@ -141,6 +141,7 @@ pub fn capture_room(
                 nested: it.item.super_component_id.is_some(),
                 hosting: Some(hosting_of(&it.item)),
                 kit: kit_of(&it.item),
+                mirrored: it.item.mirrored,
                 properties: properties_of(&it.item.properties),
                 type_properties: properties_of(type_props),
             });

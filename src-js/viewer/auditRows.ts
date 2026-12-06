@@ -8,6 +8,7 @@
 export type VerdictKind =
   | "in_place"
   | "kit_differs"
+  | "mirror_differs"
   | "moved"
   | "present_by_code"
   | "missing"
@@ -36,6 +37,8 @@ export interface Verdict {
   side?: "layout" | "room";
   unsupported?: string;
   kit?: "same" | "differs" | "unknown";
+  /** The pair is mirrored one way in the blueprint and the other in the room; set on a moved pair too. */
+  mirror_differs?: boolean;
   kit_diff?: { missing: KitPart[]; extra: KitPart[] };
   /** Set when the pair is further apart than the near tolerance and was made because each side has only one of the code. */
   paired_by?: "count";
@@ -79,6 +82,7 @@ export const KIND_ORDER: readonly VerdictKind[] = [
   "foreign",
   "substituted",
   "kit_differs",
+  "mirror_differs",
   "present_by_code",
   "no_code",
   "unsupported_host",
@@ -97,6 +101,7 @@ export const COPY: Record<VerdictKind, Copy> = {
   foreign: { title: "Not the blueprint's", says: "A type the blueprint does not have at all.", action: "reported only" },
   substituted: { title: "Substituted", says: "Something else stands where a blueprint item should.", action: "reported only" },
   kit_differs: { title: "Parts differ", says: "Right place, but the family brings different nested parts.", action: "reported only" },
+  mirror_differs: { title: "Mirrored the other way", says: "Right place, but mirrored when the blueprint item is not, or the reverse.", action: "reported only" },
   present_by_code: {
     title: "Present, place unknown",
     says: "The right type is in the room, but the blueprint does not fit the room, so its place cannot be judged.",
@@ -129,6 +134,7 @@ export function note(v: Verdict): string {
     if (v.kit_diff.missing.length) parts.push(`lacks ${v.kit_diff.missing.map(name).join(", ")}`);
     if (v.kit_diff.extra.length) parts.push(`also has ${v.kit_diff.extra.map(name).join(", ")}`);
   }
+  if (v.mirror_differs && v.kind !== "mirror_differs") parts.push("mirrored the other way, which a move does not change");
   if (v.kind === "in_place" && v.kit === "unknown") parts.push("parts not compared");
   if (v.paired_by === "count") parts.push("paired by type only: the one of its type on each side, so an inference");
   return parts.filter(Boolean).join("; ");
