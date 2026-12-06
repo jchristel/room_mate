@@ -183,6 +183,8 @@ export interface Placed {
   clone_of?: string;
   /** Why a task leaves it out, when it does. */
   unplaced?: { kind: string; why: string };
+  /** For a line based item: where its two ends land, in the same frame as `centre`. */
+  ends?: [Point, Point];
 }
 
 export type Finding =

@@ -142,6 +142,11 @@ pub fn capture_room(
                 hosting: Some(hosting_of(&it.item)),
                 kit: kit_of(&it.item),
                 mirrored: it.item.mirrored,
+                curve: it
+                    .item
+                    .curve
+                    .as_ref()
+                    .map(|c| ((c.start.x * FT_TO_MM, c.start.y * FT_TO_MM), (c.end.x * FT_TO_MM, c.end.y * FT_TO_MM))),
                 properties: properties_of(&it.item.properties),
                 type_properties: properties_of(type_props),
             });

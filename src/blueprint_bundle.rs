@@ -352,6 +352,7 @@ mod tests {
                     hosting: None,
                     kit: None,
                     mirrored: None,
+                    curve: None,
                     properties: vec![],
                     type_properties: vec![],
                 }

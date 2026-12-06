@@ -220,6 +220,18 @@ pub struct BlueprintItem {
     /// the family as it comes and says so.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mirrored: Option<bool>,
+    /// A line based item's two ends, each a recipe against the room's edges like any point (`None` for every other item, and
+    /// for one captured before this existed). `placement` stays the MIDDLE of the line, so a follower, a nudge, the audit
+    /// and the viewer keep working on a point; only a consumer that places or draws it as a line reads this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub line: Option<LineEnds>,
+}
+
+/// The two ends of a line based item (see `BlueprintItem::line`). A `Placement` per end, `facing_deg` along the line.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LineEnds {
+    pub start: Placement,
+    pub end: Placement,
 }
 
 impl BlueprintItem {

@@ -41,7 +41,7 @@ use super::blueprint_geometry::{
     FINE_TOLERANCE_MM,
 };
 use super::blueprint_model::{
-    AlongMode, BlueprintDoor, BlueprintItem, ItemClass, OffMode, Outline, Point, RevisionContent,
+    AlongMode, BlueprintDoor, BlueprintItem, ItemClass, OffMode, Outline, Placement, Point, RevisionContent,
 };
 use super::room_locator::RoomRef;
 use super::ServiceError;
@@ -147,6 +147,10 @@ pub struct Placed {
     /// Why a task leaves this item out, when it does (`service::hosted_face::unplaced`): what the viewer highlights.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unplaced: Option<super::hosted_face::Unplaced>,
+    /// For a line based item: where its two ends land, in the same frame as `centre`. A line has a middle and a length
+    /// like any item, so everything that reads `centre` still works; only a drawing or a task that places the line reads this.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ends: Option<[Point; 2]>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -265,7 +269,13 @@ struct Added<'a> {
 impl Context<'_> {
     /// Placed against an edge by the item's own recipe.
     fn anchored(&self, item: &BlueprintItem) -> Pose {
-        let p = &item.placement;
+        let (c, angle, j) = self.resolve_placement(&item.placement);
+        Pose { c, angle, edge: j, rule: rule_text(item, j) }
+    }
+
+    /// Where one recipe lands in the room: the point, the orientation in radians and the room's edge it is against.
+    /// An item's whole placement and each end of a line are the same rule.
+    fn resolve_placement(&self, p: &Placement) -> (Pt, f64, usize) {
         let j = self.edge_map.get(p.edge).copied().unwrap_or(0);
         let e = self.es_t[j];
         let along = match p.along_mode {
@@ -277,8 +287,22 @@ impl Context<'_> {
             OffMode::Fixed => p.off_mm,
             OffMode::Percent => p.off_mm / p.depth_mm * depth_at(self.t_coarse, j, e.point(along, 0.0)),
         };
-        let angle = e.n.1.atan2(e.n.0) + p.facing_deg.to_radians();
-        Pose { c: e.point(along, off), angle, edge: j, rule: rule_text(item, j) }
+        (e.point(along, off), e.n.1.atan2(e.n.0) + p.facing_deg.to_radians(), j)
+    }
+
+    /// A line based item's two ends where `pose` put the item. Each end is resolved by its own recipe, then carried by what
+    /// moved the item from where its own recipe put it (a follower's place, a nudge, a turn), so a line stays the line
+    /// the item is, whatever moved it.
+    fn line_ends(&self, item: &BlueprintItem, pose: &Pose) -> Option<[Point; 2]> {
+        let line = item.line.as_ref()?;
+        let (home, home_angle, _) = self.resolve_placement(&item.placement);
+        let turn = pose.angle - home_angle;
+        let carry = |end: &Placement| {
+            let (p, _, _) = self.resolve_placement(end);
+            let r = rotate(sub(p, home), turn);
+            Point::from((pose.c.0 + r.0, pose.c.1 + r.1))
+        };
+        Some([carry(&line.start), carry(&line.end)])
     }
 
     /// Where every live item lands: those with an edge first, followers once the item they follow is
@@ -364,6 +388,7 @@ impl Context<'_> {
                 rule: pose.rule.clone(),
                 clone_of: None,
                 unplaced: super::hosted_face::unplaced(item.hosting.as_ref(), &item.properties),
+                ends: self.line_ends(item, pose),
             });
         }
         for a in &self.added {
@@ -380,6 +405,7 @@ impl Context<'_> {
                 rule: pose.rule.clone(),
                 clone_of: Some(a.clone_of.to_string()),
                 unplaced: super::hosted_face::unplaced(a.item.hosting.as_ref(), &a.item.properties),
+                ends: self.line_ends(a.item, pose),
             });
         }
         out
@@ -815,6 +841,7 @@ mod tests {
             hosting: None,
             kit: None,
             mirrored: None,
+            curve: None,
             properties: vec![],
             type_properties: vec![],
         }
@@ -857,6 +884,47 @@ mod tests {
             assert!(near(at(&r, id), c, 1e-6), "{id}: {:?} vs {c:?}", at(&r, id));
         }
         assert!(r.findings.is_empty(), "{:?}", r.findings);
+    }
+
+    /// A line based item is a middle like any item and two ends of its own: its own room puts both ends back, and a wider
+    /// room keeps the line on the wall it was against and stretches it with the room.
+    #[test]
+    fn test_a_line_based_item_puts_both_ends_back_and_stretches_with_the_room() {
+        let ring = rect(6000.0, 4000.0);
+        let mut rail = src("rail", (0.0, 0.0), 1.0, 1.0, (1.0, 0.0));
+        rail.footprint.clear();
+        rail.curve = Some(((1500.0, 100.0), (4500.0, 100.0)));
+        let content = content(&ring, vec![rail]);
+        let line = content.items[0].line.as_ref().expect("both ends are captured");
+        assert_eq!((line.start.edge, line.end.edge), (0, 0), "both ends against the wall they lie along");
+
+        let r = resolve(&content, &ring, None).unwrap();
+        let ends = placed(&r, "rail").ends.expect("a line resolves to two ends");
+        assert!(near((ends[0].x, ends[0].y), (1500.0, 100.0), 1e-6), "{:?}", ends[0]);
+        assert!(near((ends[1].x, ends[1].y), (4500.0, 100.0), 1e-6), "{:?}", ends[1]);
+        assert!(near(at(&r, "rail"), (3000.0, 100.0), 1e-6), "the middle is where a point item would be");
+
+        let wide = rect(8000.0, 4000.0);
+        let r = resolve(&content, &wide, None).unwrap();
+        let ends = placed(&r, "rail").ends.unwrap();
+        assert!(
+            (ends[0].y - 100.0).abs() < 1e-6 && (ends[1].y - 100.0).abs() < 1e-6,
+            "still on the wall: {ends:?}"
+        );
+        assert!(ends[1].x - ends[0].x > 3000.0, "stretched with the room: {ends:?}");
+    }
+
+    /// An ordinary item has no ends to place.
+    #[test]
+    fn test_a_point_item_has_no_ends() {
+        let ring = rect(6000.0, 4000.0);
+        let r = resolve(
+            &content(&ring, vec![src("bed", (3000.0, 600.0), 1600.0, 1000.0, (0.0, 1.0))]),
+            &ring,
+            None,
+        )
+        .unwrap();
+        assert!(placed(&r, "bed").ends.is_none());
     }
 
     /// A larger room: a corner item keeps its distance to the corner, a centred one stays centred.

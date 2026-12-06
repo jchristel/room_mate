@@ -25,8 +25,8 @@ use super::blueprint_geometry::{
     inside, rotate, simplify, sub, unit, Edge, Pt, FINE_TOLERANCE_MM,
 };
 use super::blueprint_model::{
-    AlongMode, BlueprintDoor, BlueprintItem, Follow, Hosting, ItemClass, KitPart, OffMode, Outline, Placement, Point,
-    Property, RevisionContent, Skipped,
+    AlongMode, BlueprintDoor, BlueprintItem, Follow, Hosting, ItemClass, KitPart, LineEnds, OffMode, Outline,
+    Placement, Point, Property, RevisionContent, Skipped,
 };
 use super::items::{assemble_items, ItemScope};
 use super::openings::{assemble_openings, OpeningKind, OpeningScope};
@@ -74,6 +74,9 @@ pub struct SourceItem {
     pub kit: Option<Vec<KitPart>>,
     /// Whether it is mirrored (`contract::Item::mirrored`); `None` when the source cannot say.
     pub mirrored: Option<bool>,
+    /// A line based item's two ends (`contract::Item::curve`), same frame as the footprint. Such an item has no
+    /// footprint of its own: capture draws a thin one along the line.
+    pub curve: Option<(Pt, Pt)>,
 }
 
 /// How an FF&E item is hosted, as the audit reads it on both sides (`blueprint_audit::supported`): copied
@@ -236,6 +239,7 @@ pub fn capture_shaped(
             s.footprint = s.footprint.iter().map(|&p| local(p)).collect();
             s.facing = s.facing.map(|f| rotate(f, turn));
             s.insertion = s.insertion.map(local);
+            s.curve = s.curve.map(|(a, b)| (local(a), local(b)));
             s
         })
         .collect();
@@ -250,7 +254,10 @@ pub fn capture_shaped(
 
     let mut skipped = Skipped::default();
     let mut items: Vec<(BlueprintItem, Measured)> = Vec::new();
-    for s in sources {
+    for mut s in sources {
+        if let Some((a, b)) = s.curve {
+            lay_along(&mut s, a, b);
+        }
         if s.nested {
             skipped.nested += 1;
             continue;
@@ -316,6 +323,45 @@ pub(super) fn place_item(s: SourceItem, origin: Pt, coarse: &[Pt], es: &[Edge]) 
     let hu = pts.iter().map(|&p| dot(sub(p, c), f).abs()).fold(0.0, f64::max);
     let hv = pts.iter().map(|&p| dot(sub(p, c), v).abs()).fold(0.0, f64::max);
 
+    let (placement, ht, hn) = locate(c, f, hu, hv, coarse, es);
+    let class = if 2.0 * hu.min(hv) < WALL_DEVICE_MM {
+        ItemClass::WallDevice
+    } else {
+        ItemClass::Free
+    };
+    let line = s.curve.map(|(a, b)| {
+        let end = |p: Pt| locate(translate(p, origin), unit(sub(b, a)), 0.0, 0.0, coarse, es).0;
+        LineEnds { start: end(a), end: end(b) }
+    });
+
+    (
+        BlueprintItem {
+            id: s.id,
+            family_name: s.family_name,
+            type_name: s.type_name,
+            category: s.category,
+            class,
+            excluded: false,
+            placement,
+            size_mm: [2.0 * hu, 2.0 * hv],
+            follows: None,
+            properties: s.properties,
+            type_properties: s.type_properties,
+            hosting: s.hosting,
+            kit: s.kit,
+            origin_mm,
+            mirrored: s.mirrored,
+            line,
+        },
+        Measured { ht, hn, corners: box_corners(c, f, hu, hv), area: 4.0 * hu * hv },
+    )
+}
+
+/// Where a box centred at `c`, facing `f`, with half-extents `hu` along its facing and `hv` across it, lies against
+/// `coarse`'s edges: the recipe, plus the box's half-extent along the edge (`ht`) and across it (`hn`). A point is the
+/// box with no extent, which is how a line's ends are written.
+fn locate(c: Pt, f: Pt, hu: f64, hv: f64, coarse: &[Pt], es: &[Edge]) -> (Placement, f64, f64) {
+    let v = (-f.1, f.0);
     // The edge it lies beside: the projection falls within the edge and the item is on
     // the room side of it (a little slack for a device sitting on the wall line).
     let beside = |i: usize| {
@@ -351,43 +397,41 @@ pub(super) fn place_item(s: SourceItem, origin: Pt, coarse: &[Pt], es: &[Edge]) 
         AlongMode::Percent
     };
     let off_mode = if off - hn <= WALL_GAP_MM { OffMode::Fixed } else { OffMode::Percent };
-    let class = if 2.0 * hu.min(hv) < WALL_DEVICE_MM {
-        ItemClass::WallDevice
-    } else {
-        ItemClass::Free
+    let placement = Placement {
+        edge,
+        along_mm: along,
+        along_mode,
+        off_mm: off,
+        off_mode,
+        edge_len_mm: e.len,
+        depth_mm: depth,
+        facing_deg,
+        corner_anchored,
     };
-
-    (
-        BlueprintItem {
-            id: s.id,
-            family_name: s.family_name,
-            type_name: s.type_name,
-            category: s.category,
-            class,
-            excluded: false,
-            placement: Placement {
-                edge,
-                along_mm: along,
-                along_mode,
-                off_mm: off,
-                off_mode,
-                edge_len_mm: e.len,
-                depth_mm: depth,
-                facing_deg,
-                corner_anchored,
-            },
-            size_mm: [2.0 * hu, 2.0 * hv],
-            follows: None,
-            properties: s.properties,
-            type_properties: s.type_properties,
-            hosting: s.hosting,
-            kit: s.kit,
-            origin_mm,
-            mirrored: s.mirrored,
-        },
-        Measured { ht, hn, corners: box_corners(c, f, hu, hv), area: 4.0 * hu * hv },
-    )
+    (placement, ht, hn)
 }
+
+/// A line based item has no footprint of its own, so give it a thin one along its line, facing along it, with its origin at
+/// the middle: the same record every other item is, whose size is its length and a hair's width. A footprint the export
+/// did measure is kept.
+fn lay_along(s: &mut SourceItem, a: Pt, b: Pt) {
+    let mid = ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0);
+    let d = sub(b, a);
+    let len = dot(d, d).sqrt();
+    if len < 1.0 {
+        return;
+    }
+    let f = unit(d);
+    s.facing = Some(f);
+    s.insertion = Some(mid);
+    if s.footprint.len() < 3 {
+        let (hu, hv) = (len / 2.0, LINE_WIDTH_MM / 2.0);
+        s.footprint = box_corners(mid, f, hu, hv).to_vec();
+    }
+}
+
+/// How wide the footprint drawn along a line based item is, mm: a line has none.
+pub const LINE_WIDTH_MM: f64 = 20.0;
 
 pub(super) fn segment_distance(c: Pt, e: &Edge) -> f64 {
     let t = dot(sub(c, e.a), e.t).clamp(0.0, e.len);
@@ -477,6 +521,7 @@ mod tests {
             hosting: None,
             kit: None,
             mirrored: None,
+            curve: None,
             properties: vec![],
             type_properties: vec![],
         }
@@ -506,6 +551,27 @@ mod tests {
         let p = &by_id(&c, "table").placement;
         assert_eq!(p.off_mode, OffMode::Percent, "1100 mm from every wall");
         assert!((p.depth_mm - 3000.0).abs() < 1.0 || (p.depth_mm - 4000.0).abs() < 1.0);
+    }
+
+    /// A line based item has no footprint: it is given a thin one along its line, and each end is a recipe of its own.
+    #[test]
+    fn test_a_line_based_item_is_laid_along_its_line_and_keeps_both_ends() {
+        let mut rail = item("rail", (0.0, 0.0), 1.0, 1.0, (0.0, 1.0));
+        rail.footprint.clear();
+        rail.curve = Some(((1000.0, 100.0), (3000.0, 100.0)));
+        let c = captured(&rect(4000.0, 3000.0), vec![rail]);
+        assert_eq!(c.skipped.no_footprint, 0, "a line is not an item with nothing to place");
+        let i = by_id(&c, "rail");
+        assert!((i.size_mm[0] - 2000.0).abs() < 1e-6, "as long as the line: {:?}", i.size_mm);
+        let line = i.line.as_ref().unwrap();
+        assert_eq!(line.start.along_mode, AlongMode::Percent);
+        assert!(line.end.along_mm > line.start.along_mm);
+        assert!(by_id(
+            &captured(&rect(4000.0, 3000.0), vec![item("a", (2000.0, 500.0), 800.0, 500.0, (0.0, 1.0))]),
+            "a"
+        )
+        .line
+        .is_none());
     }
 
     #[test]
