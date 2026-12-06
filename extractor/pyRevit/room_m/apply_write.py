@@ -14,6 +14,8 @@ calls, one task per `TransactionGroup`, so a task that fails leaves the model as
   or work plane based) is reported and left out. The task's instance and type parameters are
   NOT applied yet, with one exception: a level-based instance is given the height above its level that the
   item records, where it has a parameter that can be set; where it ends up anywhere else it is said.
+- The instance parameters the project ticked for the family (the task's `parameters`) are copied onto each new instance as the
+  blueprint had them, in whatever room; one that cannot be set is a warning. Moves never write them.
 - A level-based instance whose item was captured mirrored is mirrored in place (duHast
   `mirror_instance_without_transaction_wrapper`).
 - After writing, Revit is asked which room each instance placed or moved is in, and any that is not in the task's
@@ -27,7 +29,7 @@ calls, one task per `TransactionGroup`, so a task that fails leaves the model as
 
 **Run in Revit**: `update_room` (moves 2026-11-29; adds, with a height set, 2026-12-05) and populate tasks into
 an empty room (2026-12-06, the second with mirroring and the room check). The room check's warning, an overwrite,
-a wall-hosted item and a mirrored `update_room` add have not been run.
+a wall-hosted item, a mirrored `update_room` add and the copy of instance parameters have not been run.
 """
 
 from Autodesk.Revit.DB import (
@@ -35,6 +37,7 @@ from Autodesk.Revit.DB import (
     ElementTransformUtils,
     FamilyPlacementType,
     Line,
+    StorageType,
     Transaction,
     TransactionGroup,
     TransactionStatus,
@@ -50,6 +53,7 @@ from duHast.Revit.Family.family_instance_place import (
     set_created_phase_without_transaction_wrapper,
 )
 from duHast.Revit.Family.family_utils import load_family
+from duHast.Revit.Common.parameter_set_utils import set_parameter_without_transaction_wrapper_by_name
 
 from room_m import apply_geometry as geo
 from room_m import apply_update
@@ -297,6 +301,8 @@ class TaskWriter(object):
                 instance, item.get("facing_x") or 0.0, item.get("facing_y") or 0.0)
         else:
             raise ValueError("placement type {} is not supported".format(kind))
+        # the parameters first: some change the shape (a width), and the mirror is about the instance as it will be
+        notes.extend(self._set_parameters(item, instance))
         note = self._set_mirrored(item, instance, hosted)
         if note:
             notes.append(note)
@@ -306,6 +312,36 @@ class TaskWriter(object):
             if note:
                 notes.append(note)
         return instance
+
+    def _set_parameters(self, item, instance):
+        """Copy the instance parameters the task lists onto a new instance, as the blueprint had them, in whatever room: a
+        value that should follow the room is a person's to fit afterwards (the audit reports it). Returns a warning for each
+        that could not be set (the instance has no such parameter, it is read only, or Revit refused the value), else
+        nothing. Written through duHast, which reads a length in the project's display units as the export wrote it."""
+        notes = []
+        label = "'{}' / '{}'".format(item.get("family_name"), item.get("type_name"))
+        for name, value in geo.parameters_to_write(item):
+            try:
+                parameter = instance.LookupParameter(name)
+                if parameter is None:
+                    notes.append("{}: no parameter '{}' to copy the blueprint's value '{}' to".format(label, name, value))
+                    continue
+                if parameter.IsReadOnly:
+                    notes.append("{}: parameter '{}' is read only, so the blueprint's value '{}' was not copied".format(
+                        label, name, value))
+                    continue
+                flag = geo.yes_no_value(value)
+                if parameter.StorageType == StorageType.Integer and flag is not None:
+                    parameter.Set(flag)
+                    continue
+                result = set_parameter_without_transaction_wrapper_by_name(instance, name, value)
+                if not result.status:
+                    notes.append("{}: parameter '{}' could not be set to '{}': {}".format(
+                        label, name, value, "; ".join(result.message_as_list()) or "Revit refused it"))
+            except Exception as e:
+                task_log.exception("could not set parameter {} of {}".format(name, label))
+                notes.append("{}: parameter '{}' could not be set to '{}': {}".format(label, name, value, e))
+        return notes
 
     def _set_mirrored(self, item, instance, hosted):
         """Mirror a new instance where its item was captured mirrored (or the reverse), about its own point and

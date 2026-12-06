@@ -16,6 +16,7 @@ pub mod blueprint_diff;
 pub mod blueprint_geometry;
 pub mod blueprint_impact;
 pub mod blueprint_model;
+pub mod blueprint_parameters;
 pub mod blueprint_reshape;
 pub mod blueprint_resolve;
 pub mod blueprint_solve;
@@ -188,6 +189,7 @@ mod tests {
             hierarchy_exclusions: vec![],
             routing: Default::default(),
             blueprint_audit: Default::default(),
+            blueprint_parameters: Default::default(),
         }
     }
 

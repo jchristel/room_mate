@@ -130,6 +130,11 @@ pub fn audit_content(
         return Ok(None);
     };
 
+    let ticked = state
+        .settings()
+        .settings_for(project)
+        .map(|b| b.blueprint_parameters.clone())
+        .unwrap_or_default();
     let judge_location = matches!(resolution.fit.kind, FitKind::Plain | FitKind::Manual | FitKind::Framed);
     // A room's addition is a copy of a blueprint item: its code, kit and hosting are that item's, under its own id.
     let layout_item = |id: String, type_name: String, source: &BlueprintItem, centre: Pt, facing: Pt| Layout {
@@ -143,6 +148,11 @@ pub fn audit_content(
         class: source.class,
         kit: source.kit.clone(),
         mirrored: source.mirrored,
+        parameters: super::super::blueprint_parameters::ticked_values(
+            &source.properties,
+            source.family_name.as_deref(),
+            &ticked,
+        ),
     };
     let layout: Vec<Layout> = if judge_location {
         resolution
@@ -223,6 +233,7 @@ fn room_elements(
             hosting: super::super::blueprint_capture::hosting_of(&it.item),
             kit: kit_of(&it.item),
             mirrored: it.item.mirrored,
+            properties: (!instance.is_empty()).then_some(instance),
         });
     }
     Ok(out)

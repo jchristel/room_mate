@@ -40,8 +40,8 @@ use roommate::assignments_api::{
 };
 use roommate::blueprints_api::{
     http_accept_pending, http_add_revision, http_capture_blueprint, http_create_blueprint, http_get_blueprint,
-    http_list_blueprints, http_push_from_revit, http_push_revision, http_reject_pending, http_reshape_blueprint,
-    http_resolve_blueprint, http_update_blueprint,
+    http_get_blueprint_parameters, http_list_blueprints, http_push_from_revit, http_push_revision, http_reject_pending,
+    http_reshape_blueprint, http_resolve_blueprint, http_update_blueprint,
 };
 use roommate::bootstrap::build_state;
 use roommate::connections_api::{http_get_connections, http_put_connections};
@@ -152,6 +152,7 @@ fn authored_routes() -> Router<roommate::state::Shared> {
         // Blueprints: a room and its FF&E as recipes against the room's edges. Their own
         // endpoint, one file each, append-only revisions. `capture` is a read: it
         // stores nothing. See `blueprints`.
+        .route("/projects/{id}/blueprint-parameters", get(http_get_blueprint_parameters))
         .route(
             "/projects/{id}/blueprints",
             get(http_list_blueprints)

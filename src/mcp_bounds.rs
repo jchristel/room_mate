@@ -134,6 +134,7 @@ pub const TOOL_KINDS: &[(&str, Kind)] = &[
     ("preview_rls_set", Kind::Document),
     ("solve_blueprint", Kind::Document),
     ("get_blueprint_bundle", Kind::Document),
+    ("list_blueprint_parameters", Kind::Document),
     ("upload_reference", Kind::Document),
 ];
 

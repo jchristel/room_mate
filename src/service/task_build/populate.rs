@@ -73,6 +73,7 @@ fn task_item(
     p: &super::super::blueprint_resolve::Placed,
     source: &super::super::blueprint_model::BlueprintItem,
     to_model: &ToModel,
+    ticked: &[roommate_shared::settings::FamilyParameters],
 ) -> TaskItem {
     let centre = to_model.point((p.centre.x, p.centre.y));
     let (facing_x, facing_y) = to_model.direction((p.facing.x, p.facing.y));
@@ -90,6 +91,11 @@ fn task_item(
         y_mm,
         origin_mm: source.origin_mm,
         mirrored: source.mirrored,
+        parameters: super::super::blueprint_parameters::ticked_values(
+            &source.properties,
+            source.family_name.as_deref(),
+            ticked,
+        ),
         facing_x,
         facing_y,
         size_mm: p.size_mm,
@@ -191,6 +197,11 @@ pub fn populate_from_assignment(
     }
 
     let to_model = project_to_model(state, project, &room.model_id)?;
+    let ticked = state
+        .settings()
+        .settings_for(project)
+        .map(|b| b.blueprint_parameters.clone())
+        .unwrap_or_default();
     let items: Vec<TaskItem> = resolution
         .placements
         .iter()
@@ -198,7 +209,7 @@ pub fn populate_from_assignment(
             // A room's addition is a copy: its family and properties are the item it clones.
             let source_id = p.clone_of.as_deref().unwrap_or(&p.item_id);
             let source = revision.content.items.iter().find(|i| i.id == source_id)?;
-            Some(task_item(p, source, &to_model))
+            Some(task_item(p, source, &to_model, &ticked))
         })
         .collect();
     let mut findings: Vec<Value> = resolution.findings.iter().filter_map(|f| serde_json::to_value(f).ok()).collect();
@@ -372,6 +383,7 @@ mod tests {
             y_mm: y,
             origin_mm: origin,
             mirrored: None,
+            parameters: vec![],
             facing_x: facing.0,
             facing_y: facing.1,
             size_mm: [1000.0, 500.0],

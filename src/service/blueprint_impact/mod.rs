@@ -8,7 +8,7 @@
 //!
 //! **What is planned is only what the audit can prove without a ledger.** Nothing records which element Revit
 //! placed (plan step 4), so an element is never planned for removal, retype or replacement here: `extra`, `surplus`,
-//! `foreign`, `substituted`, `kit_differs` and `mirror_differs` are `report`, which says "look at this" and does nothing. A `move` is
+//! `foreign`, `substituted`, `kit_differs`, `mirror_differs` and `parameters_differ` are `report`, which says "look at this" and does nothing. A `move` is
 //! a right element a little out of place; an `add` is a layout item nothing in the room is. A family reload is
 //! refused (plan 5.4), so a kit that differs is a report whatever the revisions did.
 //!
@@ -279,7 +279,8 @@ fn action_of(kind: VerdictKind) -> Option<Action> {
         | VerdictKind::Foreign
         | VerdictKind::Substituted
         | VerdictKind::KitDiffers
-        | VerdictKind::MirrorDiffers => Some(Action::Report),
+        | VerdictKind::MirrorDiffers
+        | VerdictKind::ParametersDiffer => Some(Action::Report),
         // Right as it is, a room the target does not fit (the status says so) or a flag nothing is done about.
         VerdictKind::InPlace | VerdictKind::PresentByCode | VerdictKind::NoCode | VerdictKind::UnsupportedHost => None,
     }

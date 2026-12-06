@@ -5,6 +5,7 @@ import type { BlueprintAuditPolicy } from "./BlueprintAuditPolicy";
 import type { BuiltinPropertyDef } from "./BuiltinPropertyDef";
 import type { ColourPlan } from "./ColourPlan";
 import type { ElementTags } from "./ElementTags";
+import type { FamilyParameters } from "./FamilyParameters";
 import type { FfePolicy } from "./FfePolicy";
 import type { HierarchyExclusion } from "./HierarchyExclusion";
 import type { HierarchyTier } from "./HierarchyTier";
@@ -188,6 +189,11 @@ routing: RoutingPolicy,
  * `BlueprintAuditPolicy`). Written with every default filled in, like `routing`.
  */
 blueprint_audit: BlueprintAuditPolicy, 
+/**
+ * The instance parameters blueprint tasks write and the audit compares, per family (see `FamilyParameters`).
+ * Empty by default: nothing is copied unless a person ticks it.
+ */
+blueprint_parameters?: Array<FamilyParameters>, 
 /**
  * Ordered classification tiers, outermost first. Empty if the section is
  * omitted (a project with no classification defined).

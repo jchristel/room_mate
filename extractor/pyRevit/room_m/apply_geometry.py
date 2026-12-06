@@ -44,6 +44,28 @@ def wants_mirror(item, is_mirrored):
     return wanted is not None and bool(wanted) != bool(is_mirrored)
 
 
+def parameters_to_write(item):
+    """`[(name, value)]`: the instance parameters the task says to copy onto a new instance of `item`, in the order it
+    lists them. The server sends only the ticked ones the blueprint item had a readable value for; a malformed entry
+    (no name, or no value) is skipped here rather than written as nothing."""
+    out = []
+    for entry in item.get("parameters") or []:
+        try:
+            name, value = entry.get("name"), entry.get("value")
+        except AttributeError:
+            continue
+        if name and value is not None and str(value).strip() != "":
+            out.append((str(name), str(value)))
+    return out
+
+
+def yes_no_value(value):
+    """1 or 0 for the text a Yes/No parameter is exported as (`Yes`, `No`), else None. duHast's setter takes an integer
+    parameter as a number, and the export writes this kind as the words."""
+    text = str(value).strip().lower()
+    return 1 if text == "yes" else 0 if text == "no" else None
+
+
 # The parameters an instance's height above its level is read from, the one a family can usually set
 # first. Not every family has both, and some have neither (53 and 2 of 514 on House A).
 OFFSET_PARAMETERS = ("Offset from Host", "Elevation from Level")

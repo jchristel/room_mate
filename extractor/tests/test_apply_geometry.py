@@ -236,6 +236,28 @@ class Mirroring(unittest.TestCase):
         self.assertFalse(g.wants_mirror({"mirrored": None}, False))
 
 
+class CopiedParameters(unittest.TestCase):
+    def test_only_a_named_value_is_written_in_the_order_listed(self):
+        item = {"parameters": [
+            {"name": "WIDTH_BVN", "value": "1182.0"},
+            {"name": "", "value": "x"},
+            {"name": "Mark", "value": None},
+            {"name": "Note", "value": "  "},
+            "not a record",
+            {"name": "Void_Width", "value": 930},
+        ]}
+        self.assertEqual([("WIDTH_BVN", "1182.0"), ("Void_Width", "930")], g.parameters_to_write(item))
+
+    def test_a_yes_no_value_is_a_number_and_anything_else_is_not(self):
+        self.assertEqual(1, g.yes_no_value("Yes"))
+        self.assertEqual(0, g.yes_no_value(" no "))
+        self.assertIsNone(g.yes_no_value("1182.0"))
+
+    def test_an_item_without_parameters_writes_nothing(self):
+        self.assertEqual([], g.parameters_to_write({}))
+        self.assertEqual([], g.parameters_to_write({"parameters": None}))
+
+
 class PlacementHeight(unittest.TestCase):
     def test_an_instance_on_a_level_is_placed_at_no_offset_from_it(self):
         # The level's elevation passed here put a table 113 m above its floor.

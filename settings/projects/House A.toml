@@ -65,6 +65,24 @@ door_height_properties = [
     "Door Height",
 ]
 
+[blueprint_audit]
+place_tolerance_mm = 5.0
+near_tolerance_mm = 600.0
+turn_tolerance_deg = 5.0
+
+[[blueprint_parameters]]
+family = "Finish_Wall_Left_064_GEN"
+parameters = [
+    "WIDTH_BVN",
+    "Void_Width",
+    "Void_OffsetNeg",
+    "Void_Height",
+    "Void_Height_AFFL",
+    "Void_OffsetPos",
+    "Void_Visibility",
+    "Void_Offset",
+]
+
 [[hierarchy]]
 name = "Department"
 name_property = "Department"

@@ -562,6 +562,7 @@ mod tests {
                 hierarchy_exclusions: vec![],
                 routing: Default::default(),
                 blueprint_audit: Default::default(),
+                blueprint_parameters: Default::default(),
             },
             Some(make_drofus(link_property)),
         )

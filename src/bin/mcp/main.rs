@@ -7,12 +7,12 @@
 //! `get_reference_snapshot`, `get_doors`, `get_windows`, `get_ffe`, `get_spaces`,
 //! `get_ceilings`, `get_floors`, `build_report`, `list_report_columns`,
 //! `list_saved_reports`, `get_saved_report`, `list_blueprints`, `get_blueprint`,
-//! `capture_blueprint`, `resolve_blueprint`, `audit_assignment`, `diff_blueprint`, `impact_blueprint`, `solve_blueprint`, `get_blueprint_bundle`, `list_sheets`, `get_sheet`,
+//! `capture_blueprint`, `resolve_blueprint`, `audit_assignment`, `diff_blueprint`, `impact_blueprint`, `solve_blueprint`, `get_blueprint_bundle`, `list_blueprint_parameters`, `list_sheets`, `get_sheet`,
 //! `get_sheet_elevations`, `suggest_sheets`, `solve_sheets`, `list_assignments`, `list_tasks`, `get_task`,
 //! `preview_rls`, `preview_rls_set`, `list_tag_rules`, `get_tag_rule`, `list_room_documents` --
 //! plus three settings *reads* off `settings_api`'s transport-agnostic core
 //! (`list_project_settings`, `get_project_settings`, `resolve_project_settings`)
-//! and the one forwarded mutation (`upload_reference`, below). Fifty in
+//! and the one forwarded mutation (`upload_reference`, below). Fifty-one in
 //! total (`mcp_bounds::TOOL_KINDS` is the list a test holds the router to; this count had drifted to "forty-two"). "One per existing HTTP read route" was untrue twice: while `/api/settings/resolve/{id}` had no tool,
 //! and until 2026-11-14, when five reads that answer a POST and store nothing (the two RLS previews, the two
 //! solves, a blueprint's bundle) had none, which is the kind of quiet overclaim `scripts/weekly_review.py` exists
@@ -408,6 +408,7 @@ mod tests {
             hierarchy_exclusions: vec![],
             routing: Default::default(),
             blueprint_audit: Default::default(),
+            blueprint_parameters: Default::default(),
         };
         Arc::new(AppState::new(
             Box::new(MemStore::new()),

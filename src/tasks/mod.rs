@@ -151,6 +151,10 @@ pub struct TaskItem {
     /// Whether the instance is to be mirrored, as the blueprint item was captured. Absent: not recorded.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mirrored: Option<bool>,
+    /// The instance parameters the project ticked for this family (`Settings::blueprint_parameters`), with the value each had
+    /// in the blueprint: written to the new instance as they are, in whatever room. Only those the item carried readable.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub parameters: Vec<Property>,
     /// Unit vector of the item's facing, in the same frame.
     pub facing_x: f64,
     pub facing_y: f64,

@@ -79,6 +79,9 @@ leaves an empty list out of a task, so the page reads a task back with its lists
   refused, none outside the room. The audit of the next push: 9 `in_place`, 4 `moved` (the wall finishes, 21 and 431 mm,
   default width again), 2 `unsupported_host`, none missing or `mirror_differs`. The switch is `in_place` at exactly the 5 mm
   tolerance: its origin is where the task asked and its outline's centre sits 5 mm off the captured one; cause not looked into.
+  Instance parameters ticked per family are copied onto each new instance (`apply_write._set_parameters`, through duHast
+  `set_parameter_without_transaction_wrapper_by_name`, which reads a length in the project's display units as the export wrote it;
+  a Yes/No is set as 1 or 0): not run in Revit, see `blueprints.md`.
   A run with warned tasks now ends "completed WITH WARNINGS" (`report.warned`), not "no problems"; that line is not run in Revit.
 - **Sheets, viewports and tags are not made by this button.** A `create_rls` task goes to the sheet handler of the Tasks button
   (below), which numbers, names and sizes everything from the model's RLS settings and the task's `rls` plan. A populate task

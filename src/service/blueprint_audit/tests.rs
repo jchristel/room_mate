@@ -24,6 +24,7 @@ fn item(id: &str, code: Option<&str>, at: Pt) -> Layout {
         class: ItemClass::Free,
         kit: None,
         mirrored: None,
+        parameters: Vec::new(),
     }
 }
 
@@ -40,6 +41,7 @@ fn element(id: &str, code: Option<&str>, at: Pt) -> Element {
         hosting: level_hosting(),
         kit: None,
         mirrored: None,
+        properties: None,
     }
 }
 
@@ -432,6 +434,39 @@ fn test_a_mirrored_difference_is_reported_and_unknown_is_not_a_difference() {
     assert_eq!(judge(None, Some(true), (0.0, 0.0)), (VerdictKind::InPlace, false));
     assert_eq!(judge(Some(false), None, (0.0, 0.0)), (VerdictKind::InPlace, false));
     assert_eq!(judge(Some(false), Some(true), (200.0, 0.0)), (VerdictKind::Moved, true));
+}
+
+#[test]
+fn test_a_ticked_parameter_that_differs_is_reported_and_unknown_or_unticked_is_not() {
+    let prop = |name: &str, value: &str| Property { name: name.to_string(), value: value.to_string() };
+    let judge = |wanted: Vec<Property>, found: Option<Vec<Property>>, at: Pt| {
+        let mut l = item("a", Some("C1"), (0.0, 0.0));
+        l.parameters = wanted;
+        let mut e = element("1", Some("C1"), at);
+        e.properties = found;
+        let out = audit(&[l], &[e], true, &BlueprintAuditPolicy::default());
+        (out.verdicts[0].kind, out.verdicts[0].parameters_differ.clone())
+    };
+    let width = || vec![prop("WIDTH_BVN", "1182.0")];
+    assert_eq!(
+        judge(width(), Some(vec![prop("WIDTH_BVN", "1140.0")]), (0.0, 0.0)),
+        (VerdictKind::ParametersDiffer, vec!["WIDTH_BVN".to_string()])
+    );
+    assert_eq!(
+        judge(width(), Some(vec![prop("WIDTH_BVN", "1182.00000000")]), (0.0, 0.0)),
+        (VerdictKind::InPlace, vec![])
+    );
+    assert_eq!(judge(width(), None, (0.0, 0.0)), (VerdictKind::InPlace, vec![]), "no properties recorded");
+    assert_eq!(
+        judge(vec![], Some(vec![prop("WIDTH_BVN", "1.0")]), (0.0, 0.0)),
+        (VerdictKind::InPlace, vec![]),
+        "nothing ticked"
+    );
+    assert_eq!(
+        judge(width(), Some(vec![prop("WIDTH_BVN", "1140.0")]), (200.0, 0.0)),
+        (VerdictKind::Moved, vec!["WIDTH_BVN".to_string()]),
+        "a moved pair carries the flag"
+    );
 }
 
 fn with_element_kit(mut e: Element, kit: Option<Vec<KitPart>>) -> Element {

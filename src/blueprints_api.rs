@@ -50,6 +50,17 @@ pub async fn http_list_blueprints(
     list_with_sheet_counts(&projects_dir(&state)?, &project_id).map(Json).map_err(to_http)
 }
 
+/// `GET /projects/{id}/blueprint-parameters`: the instance parameters the project's blueprints carry, by family: what the
+/// settings page lets a person tick (`Settings::blueprint_parameters`). A read; nothing is stored.
+pub async fn http_get_blueprint_parameters(
+    State(state): State<Shared>,
+    UrlPath(project_id): UrlPath<String>,
+) -> Result<Json<roommate_shared::settings_api::BlueprintParametersResponse>, (StatusCode, String)> {
+    crate::service::blueprint_parameters::list(&projects_dir(&state)?, &project_id)
+        .map(Json)
+        .map_err(to_http)
+}
+
 pub async fn http_get_blueprint(
     State(state): State<Shared>,
     UrlPath((project_id, id)): UrlPath<(String, String)>,

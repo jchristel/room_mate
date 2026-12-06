@@ -16,6 +16,20 @@ impl RoommateMcp {
         list_result(&rows, "blueprints", p.limit, p.offset)
     }
 
+    /// The instance parameters the blueprints carry -- see `service::blueprint_parameters::list`.
+    #[tool(
+        description = "List the instance parameters the project's blueprints carry, by family: what a person ticks on the settings page (`blueprint_parameters`) to have blueprint tasks copy them and the audit compare them. Read from every blueprint's current revision, excluded items left out. Each family has `items` (how many blueprint items are of it) and `parameters`: `name`, `items` (how many carry it), `values` (how many different values; more than one is a parameter that varies between items, a width that follows its wall for example) and `example` (the first readable value). A parameter is copied as it was captured, in every room, so a ticked one that follows a room's shape is reported by the audit as `parameters_differ` in a room of another size. `items_without_family` counts items that record no family name and cannot be ticked. A blueprint holds a value Revit could not read as `None`, `no Value` or `Exception: ...`; those are not values."
+    )]
+    fn list_blueprint_parameters(
+        &self,
+        Parameters(p): Parameters<ProjectIdParams>,
+    ) -> Result<CallToolResult, McpError> {
+        let dir = self.projects_dir()?;
+        let out =
+            roommate::service::blueprint_parameters::list(&dir, &p.project_id).map_err(blueprints_to_mcp_error)?;
+        json_result(&out)
+    }
+
     /// One blueprint with all its revisions -- see `blueprints::load`.
     #[tool(
         description = "Read one blueprint with every revision. A revision holds an `outline` (`coarse`: jogs under about 350 mm removed, and the one every placement's `edge` index refers to, counter-clockwise with edge i running from vertex i to i+1; `fine`: corners only, for checking whether something is inside the room; both in millimetres with the room's centroid as the origin) and `items`. An item is the FF&E record as exported (`family_name` when the extractor carried it, `type_name`, `category`, `properties` and `type_properties` verbatim) with a `placement`: `edge`, `along_mm` (the item's centre from the edge's start, as captured) and `along_mode` (`fixed_from_start`, `fixed_from_end` or `percent`: how that distance is read in a room of another size), `off_mm` and `off_mode` (`fixed` or `percent` of the room's `depth_mm` in front of the edge), `edge_len_mm`, `facing_deg` (from the edge's inward normal) and `size_mm` (along the facing, then across). `class` is `wall_device` for something under 100 mm thick (a switch or socket: located by wall and height, no footprint check) and `free` otherwise; `excluded` marks an item removed from the blueprint but kept; `follows` says the item abuts the previous one in a run, or sits `inside` another, and so keeps its gap to it instead of getting its own percentage. `corner_anchored` is true for an item with no edge beside it. `pending` lists revisions that ARRIVED (an import, later a Revit push) and have not been reviewed: they are NOT part of the history, are not current, and no assignment can pin one, until a person accepts it (it becomes the next revision and the current one) or rejects it (it moves to `rejected`, kept). Do not describe a pending revision as the blueprint's layout. Nothing here is derived from today's model."

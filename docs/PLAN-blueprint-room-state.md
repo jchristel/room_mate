@@ -429,13 +429,16 @@ already exist). 4 and 5 depend on Revit.
 
 ## 10. Decisions and what is still open
 
-- **Instance parameters are applied by choice, per project (agreed 2026-12-06, not built).** A person ticks, in the project's
+- **Instance parameters are applied by choice, per family (agreed and built 2026-12-06; the Revit write is not run).** A person ticks, in the project's
   settings, which instance parameters blueprint tasks write, on **both populate and update**; nothing else is copied. Needed because
   a family's size can be an instance parameter (a wall finish's width). The list is expected to be **per family**, an exception for
-  the families that need it, with nothing ticked by default. To settle before building: a value that follows the room's shape (that
-  width) is only right in a room the size of the source. Comparing it in the audit would report a correct element elsewhere, and
-  writing the captured value would make it wrong, or undo a width a person fitted. Proposed: each ticked parameter says whether it is
-  the same in every room (written and compared) or follows the room (not compared; how it is given a value is open).
+  the families that need it, with nothing ticked by default.
+  **Decided 2026-12-06: a ticked parameter is copied as it was captured, in every room, and compared in the audit as such.** A
+  value that should follow the room (a finish's width) is then right only in a room the size of the source, and a person fits it
+  after the task; that is accepted, because the ways a value can depend on a room are too many to name. Considered and not built:
+  a "stretches along the wall" kind of parameter. On House A's WC the finish width is the wall's length less the two end gaps
+  captured (1294 - 112 = 1182, 2101 - 99 = 2002), with the family origin at one end, so the width would have to be set before the
+  item is positioned. Not measured: that writing `WIDTH_BVN` resizes the family; the values match, nothing was written.
 
 Decided (2026-11-23): identity by ledger and `UniqueId`, no Revit marker; type code is the content identity; tolerances 5 mm /
 600 mm / 5 degrees as user settings; remove only ledgered elements; update scope is ticked rooms with "all not overridden"; a

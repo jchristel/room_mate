@@ -26,7 +26,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::Serialize;
 
 use super::blueprint_geometry::Pt;
-use super::blueprint_model::{Hosting, ItemClass, KitPart};
+use super::blueprint_model::{Hosting, ItemClass, KitPart, Property};
 use roommate_shared::settings::BlueprintAuditPolicy;
 
 mod reads;
@@ -114,6 +114,9 @@ pub struct Layout {
     pub kit: Option<Vec<KitPart>>,
     /// Whether it was captured mirrored; `None` when not recorded.
     pub mirrored: Option<bool>,
+    /// The instance parameters the project ticked for its family, with the values the blueprint has
+    /// (`blueprint_parameters::ticked_values`). Empty when none is ticked: nothing is compared then.
+    pub parameters: Vec<Property>,
 }
 
 impl Layout {
@@ -146,6 +149,8 @@ pub struct Element {
     pub kit: Option<Vec<KitPart>>,
     /// Whether it is mirrored; `None` when the snapshot cannot say.
     pub mirrored: Option<bool>,
+    /// Its instance properties; `None` when the push carried none, which is not "no parameters".
+    pub properties: Option<Vec<Property>>,
 }
 
 /// What a verdict says. Ordered so a summary reads from fine to needs-a-person.
@@ -161,6 +166,10 @@ pub enum VerdictKind {
     /// Right thing, right place and facing, but mirrored when the blueprint item is not, or the reverse. Reported only:
     /// moving and turning an element does not change its handedness.
     MirrorDiffers,
+    /// Right thing, right place and facing, but an instance parameter the project ticked for its family has another value
+    /// than the blueprint's, or the element lacks it. Reported only: a fitted value (a width that follows its wall) is a
+    /// person's, and nothing here knows which of the two is right.
+    ParametersDiffer,
     /// Right thing, near its place but not in it (or facing the wrong way).
     Moved,
     /// Right code, found in the room, but with no location to judge (the room's fit is unusable).
@@ -224,6 +233,9 @@ pub struct Verdict {
     /// mirrored the other way.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub mirror_differs: bool,
+    /// The ticked parameters whose value differs between the two sides of a matched pair, by name. Said on a `moved` pair too.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub parameters_differ: Vec<String>,
     /// For a pair whose kits differ: the parts.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub kit_diff: Option<KitDiff>,
@@ -430,6 +442,7 @@ fn verdict_for_element(kind: VerdictKind, e: &Element) -> Verdict {
         unsupported: None,
         kit: None,
         mirror_differs: false,
+        parameters_differ: Vec::new(),
         kit_diff: None,
         paired_by: None,
         seen_mm: None,
@@ -463,6 +476,7 @@ fn verdict_for_item(kind: VerdictKind, l: &Layout) -> Verdict {
         unsupported: None,
         kit: None,
         mirror_differs: false,
+        parameters_differ: Vec::new(),
         kit_diff: None,
         paired_by: None,
         seen_mm: None,
@@ -618,11 +632,13 @@ fn match_by_place(items: &[&Layout], found: &[&Element], policy: &BlueprintAudit
                 VerdictKind::Moved
             };
             let (kit, kit_diff) = compare_kit(l.kit.as_deref(), es[j].kit.as_deref());
+            let parameters_differ = super::blueprint_parameters::differing(&l.parameters, es[j].properties.as_deref());
             let mirror_differs = matches!((l.mirrored, es[j].mirrored), (Some(a), Some(b)) if a != b);
             // In place and in the right place, but not the same thing inside, or the other hand of it: never `in_place`.
             let kind = match kind {
                 VerdictKind::InPlace if kit == KitState::Differs => VerdictKind::KitDiffers,
                 VerdictKind::InPlace if mirror_differs => VerdictKind::MirrorDiffers,
+                VerdictKind::InPlace if !parameters_differ.is_empty() => VerdictKind::ParametersDiffer,
                 other => other,
             };
             let mut v = verdict_for_element(kind, es[j]);
@@ -631,6 +647,7 @@ fn match_by_place(items: &[&Layout], found: &[&Element], policy: &BlueprintAudit
             v.turn_deg = turn;
             v.kit = Some(kit);
             v.mirror_differs = mirror_differs;
+            v.parameters_differ = parameters_differ;
             v.kit_diff = kit_diff;
             v.paired_by = (by_count && d > policy.near_tolerance_mm).then_some(PairedBy::Count);
             v.seen_mm = es[j].insertion;
