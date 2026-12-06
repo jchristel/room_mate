@@ -144,6 +144,9 @@ pub struct Placed {
     /// family, properties and kit are read from. Absent for a blueprint item.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub clone_of: Option<String>,
+    /// Why a task leaves this item out, when it does (`service::hosted_face::unplaced`): what the viewer highlights.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unplaced: Option<super::hosted_face::Unplaced>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -360,6 +363,7 @@ impl Context<'_> {
                 edge: pose.edge,
                 rule: pose.rule.clone(),
                 clone_of: None,
+                unplaced: super::hosted_face::unplaced(item.hosting.as_ref(), &item.properties),
             });
         }
         for a in &self.added {
@@ -375,6 +379,7 @@ impl Context<'_> {
                 edge: pose.edge,
                 rule: pose.rule.clone(),
                 clone_of: Some(a.clone_of.to_string()),
+                unplaced: super::hosted_face::unplaced(a.item.hosting.as_ref(), &a.item.properties),
             });
         }
         out

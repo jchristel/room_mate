@@ -787,6 +787,9 @@
   .bp-item line { stroke: var(--accent); stroke-width: 1.4; vector-effect: non-scaling-stroke; }
   .bp-item.wall polygon { fill-opacity: 0.35; }
   .bp-item.flagged polygon { stroke: #d64545; fill: #d64545; fill-opacity: 0.22; }
+  /* An item a task leaves out: amber and solid, so it reads against the dashed blue ghosts and the red of a finding. */
+  .bp-item.unplaced polygon { stroke: #d98a00; fill: #d98a00; fill-opacity: 0.35; stroke-dasharray: none; stroke-width: 2.2; }
+  .bp-item.unplaced line { stroke: #d98a00; }
   .routeBar a.chip { text-decoration: none; color: inherit; }
   /* Saved routes: one colour each, on a paper halo so crossing routes stay legible. */
   .saved-route-halo { fill: none; stroke: var(--paper); stroke-width: 7; vector-effect: non-scaling-stroke;

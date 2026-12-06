@@ -36,6 +36,8 @@ export interface BlueprintToolState {
   roomId: string | null;
   /** The rotation (a cyclic shift of edges) chosen with Rotate; null is the best fit. */
   shift: number | null;
+  /** Mark the items a task will not place (a family hung on a roof, stairs, another family's face, or placed between levels, say). */
+  showUnplaced: boolean;
   result: BlueprintResult;
 }
 
@@ -56,7 +58,16 @@ export interface ResolveBody {
   room_name: string;
   fit: { kind: string; shift: number };
   outline?: { coarse: PlanXY[]; fine: PlanXY[] };
-  placements: { item_id: string; type_name: string; class: string; centre: PlanXY; facing: PlanXY; size_mm: [number, number] }[];
+  placements: {
+    item_id: string;
+    type_name: string;
+    class: string;
+    centre: PlanXY;
+    facing: PlanXY;
+    size_mm: [number, number];
+    /** Why a task leaves it out (`service::hosted_face::unplaced`); absent when it places it. */
+    unplaced?: { kind: string; why: string };
+  }[];
   findings: { kind: string }[];
   candidates: { shift: number; door_gap_mm: number | null; cost: number }[];
 }
@@ -68,8 +79,12 @@ export const newBlueprintTool = (): BlueprintToolState => ({
   revision: null,
   roomId: null,
   shift: null,
+  showUnplaced: false,
   result: { state: "idle" },
 });
+
+/** The placements a task will not place, with why: what the highlight marks and what its count says. */
+export const unplacedItems = (b: ResolveBody): ResolveBody["placements"] => b.placements.filter((p) => p.unplaced !== undefined);
 
 /** Choosing another blueprint forgets the rotation and the answer; the room stays, so the same room can be tried with each. */
 export const chooseBlueprint = (s: BlueprintToolState, blueprintId: string | null): BlueprintToolState => ({

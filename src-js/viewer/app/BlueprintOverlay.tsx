@@ -72,8 +72,11 @@ export function BlueprintOverlay({ zoneId, levelId, tool }: { zoneId: string; le
         const front = { x: p.centre.x + p.facing.x * (p.size_mm[0] / 2), y: p.centre.y + p.facing.y * (p.size_mm[0] / 2) };
         const [c, f] = [ft(p.centre), ft(front)];
         return (
-          <g key={p.item_id} className={`bp-item${p.class === "wall_device" ? " wall" : ""}${flagged.has(p.item_id) ? " flagged" : ""}`}>
-            <title>{p.type_name}</title>
+          <g
+            key={p.item_id}
+            className={`bp-item${p.class === "wall_device" ? " wall" : ""}${flagged.has(p.item_id) ? " flagged" : ""}${tool.showUnplaced && p.unplaced ? " unplaced" : ""}`}
+          >
+            <title>{tool.showUnplaced && p.unplaced ? `${p.type_name}: ${p.unplaced.why}` : p.type_name}</title>
             <polygon points={svgPoints(corners)} />
             <line x1={c.x} y1={-c.y} x2={f.x} y2={-f.y} />
           </g>

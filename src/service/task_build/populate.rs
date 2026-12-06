@@ -91,6 +91,7 @@ fn task_item(
         y_mm,
         origin_mm: source.origin_mm,
         host_face: super::super::hosted_face::host_face_of(source.hosting.as_ref(), &source.properties),
+        unplaced: super::super::hosted_face::unplaced(source.hosting.as_ref(), &source.properties),
         mirrored: source.mirrored,
         parameters: super::super::blueprint_parameters::ticked_values(
             &source.properties,
@@ -434,6 +435,7 @@ mod tests {
             origin_mm: origin,
             mirrored: None,
             host_face: None,
+            unplaced: None,
             parameters: vec![],
             facing_x: facing.0,
             facing_y: facing.1,

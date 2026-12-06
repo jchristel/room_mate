@@ -291,6 +291,9 @@ class TaskWriter(object):
 
     def _place_item(self, item, room, level, phase, notes):
         """A new instance of `item`; what it should be told about it goes into `notes`."""
+        left_out = geo.unplaced_reason(item)
+        if left_out is not None:
+            raise ValueError("'{}' / '{}' is not placed: {}".format(item.get("family_name"), item.get("type_name"), left_out))
         symbol = self._symbol(item)
         kind = symbol.Family.FamilyPlacementType
         hosted = kind == FamilyPlacementType.OneLevelBasedHosted
@@ -331,6 +334,8 @@ class TaskWriter(object):
         - A **ceiling** item goes on the underside of a ceiling at EXACTLY its height above the room's level, over its plan position:
           never the nearest ceiling (a search by nearest height put a ceiling item on a floor 2967 mm below). No such ceiling is
           reported and nothing is placed.
+        - A **level** item (its host is a Level) goes on the plane of the level at its height, which is the room's level for a height
+          of 0, and nowhere else: a level has no face to search.
         - A **floor** item whose height is a level's goes on THAT LEVEL'S PLANE, not on a floor: the floor finish was 70 and 85 mm below
           the level in the instances measured. Any other height is searched on the top of a floor, exactly.
 
@@ -347,11 +352,13 @@ class TaskWriter(object):
         dx, dy = geo.face_direction(item)
         direction = XYZ(dx, dy, 0.0)
         at = XYZ(geo.mm_to_ft(item["x_mm"]), geo.mm_to_ft(item["y_mm"]), z)
-        if face == "floor":
+        if face in ("floor", "level"):
             on_level = get_level_at_height(self.doc, z, tolerance)
             if on_level is not None:
                 return place_instance_on_level_plane_without_transaction_wrapper(
                     self.doc, symbol, on_level, XYZ(at.X, at.Y, on_level.ProjectElevation), direction)
+            if face == "level":
+                raise ValueError("no level at {:.0f} mm above the room's level, so {} is not placed".format(height, label))
         found = find_horizontal_face_at_height(self.doc, at, z, "Ceilings" if face == "ceiling" else "Floors", tolerance)
         if found is None:
             raise ValueError("no {} at {:.0f} mm above the room's level under this point, so {} is not placed".format(

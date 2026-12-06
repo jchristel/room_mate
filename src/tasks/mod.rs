@@ -153,6 +153,10 @@ pub struct TaskItem {
     /// not such an item.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub host_face: Option<crate::service::hosted_face::HostFace>,
+    /// Why this item is not placed, when no task places it (`service::hosted_face::unplaced`): the plug-in reports the reason and
+    /// places nothing. Absent: it is placed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unplaced: Option<crate::service::hosted_face::Unplaced>,
     /// Whether the instance is to be mirrored, as the blueprint item was captured. Absent: not recorded.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mirrored: Option<bool>,

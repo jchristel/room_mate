@@ -181,6 +181,8 @@ export interface Placed {
   rule: string;
   /** For a room's addition (`item_id` begins `add-`): the blueprint item it copies. */
   clone_of?: string;
+  /** Why a task leaves it out, when it does. */
+  unplaced?: { kind: string; why: string };
 }
 
 export type Finding =

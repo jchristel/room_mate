@@ -65,12 +65,20 @@ class HostedFaces(unittest.TestCase):
     def test_a_ceiling_or_floor_face_is_read_from_the_task(self):
         self.assertEqual(("ceiling", 2700.0), g.face_plan({"host_face": {"kind": "ceiling", "height_mm": 2700}}))
         self.assertEqual(("floor", 0.0), g.face_plan({"host_face": {"kind": "floor", "height_mm": "0.0"}}))
+        self.assertEqual(("level", 0.0), g.face_plan({"host_face": {"kind": "level", "height_mm": 0}}))
 
     def test_anything_else_is_not_a_face_and_no_height_is_guessed(self):
         for face in (None, "ceiling", {}, {"kind": "wall", "height_mm": 1}, {"kind": "ceiling"},
                      {"kind": "ceiling", "height_mm": "x"}, {"kind": "ceiling", "height_mm": float("nan")}):
             self.assertIsNone(g.face_plan({"host_face": face}), face)
         self.assertIsNone(g.face_plan({}))
+
+    def test_an_item_the_server_leaves_out_says_why_and_any_other_says_nothing(self):
+        self.assertEqual("it is a line based family", g.unplaced_reason({"unplaced": {"kind": "line_based", "why": "it is a line based family"}}))
+        self.assertEqual("line_based", g.unplaced_reason({"unplaced": {"kind": "line_based"}}))
+        self.assertIsNotNone(g.unplaced_reason({"unplaced": {}}))
+        self.assertIsNone(g.unplaced_reason({}))
+        self.assertIsNone(g.unplaced_reason({"unplaced": None}))
 
     def test_the_direction_is_the_facing_and_an_item_with_none_runs_along_x(self):
         self.assertEqual((0.0, -1.0), g.face_direction({"facing_x": 0.0, "facing_y": -1.0}))

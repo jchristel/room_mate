@@ -16,6 +16,7 @@ import {
   rotateBox,
   stepRotation,
   stretchBox,
+  unplacedItems,
   type BlueprintToolState,
   type BoxFrame,
 } from "./blueprintTool.js";
@@ -75,6 +76,22 @@ describe("the blueprint tool", () => {
     const ys = c.map((p) => Math.round(p.y));
     expect(Math.max(...xs)).toBe(200);
     expect(Math.max(...ys)).toBe(500);
+  });
+
+  it("starts with the items a task leaves out unmarked, and counts them from the answer", () => {
+    expect(newBlueprintTool().showUnplaced).toBe(false);
+    const at = { x: 0, y: 0 };
+    const item = (id: string, unplaced?: { kind: string; why: string }) => ({
+      item_id: id, type_name: id, class: "free", centre: at, facing: { x: 1, y: 0 }, size_mm: [100, 100] as [number, number], ...(unplaced ? { unplaced } : {}),
+    });
+    const body = {
+      revision: 1, room_name: "WC", fit: { kind: "plain", shift: 0 }, findings: [], candidates: [],
+      placements: [item("a"), item("b", { kind: "roof", why: "it hangs on a roof" }), item("c")],
+    };
+    expect(unplacedItems(body).map((p) => p.item_id)).toEqual(["b"]);
+    expect(unplacedItems({ ...body, placements: [] })).toEqual([]);
+    // choosing another blueprint keeps the person's choice of marking
+    expect(chooseBlueprint({ ...newBlueprintTool(), showUnplaced: true }, "other").showUnplaced).toBe(true);
   });
 
   it("says where it is in the sequence of a person's choices", () => {

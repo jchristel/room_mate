@@ -126,6 +126,15 @@ leaves an empty list out of a task, so the page reads a task back with its lists
   matched with its original on a floor). On House A's WC the drain went from `unsupported_host` to `in_place`; the diffuser reads
   `no_code` because its TYPE has no `ItemCode`, a modelling matter. Any other face (roof, stairs, wall, another family) is still
   `unsupported_host`. Height is not judged.
+  **A work plane family on a Level** (a tap, a floor box) is derived as `level` and placed on that level's plane at its height; no
+  floor is searched for. Not run in Revit. **What a task does not place**, with the reason, is worked out in one place
+  (`hosted_face::unplaced`) and rides on `TaskItem.unplaced` (the plug-in reports the words and places nothing) and on the resolver's
+  `Placed.unplaced` (the viewer's Blueprint tool marks them, a checkbox that shows only when a room has any): two level based, line
+  based, a family on another family's face, a roof, stairs, a wall's face, a host based family on a ceiling (a fan: the plug-in would
+  have put it on the nearest wall), a ceiling or floor item with no readable height, and no host. A blueprint that recorded no hosting
+  is never flagged (cannot be told). On House A only BED 01's ceiling fan is flagged. **Of interest next**: line based families (3 on
+  House A; a blueprint stores recipes against edges and a line has two ends, so it needs a design first) and a wall's face (needs the
+  normal captured). The highlight is in the viewer's tool only, not the blueprints page.
   The MCP server is its own process: one started before this change drops `host_face` when it reads a task, so `get_task` through it
   does not show the field the stored task has. Walls are not derived: a side cannot be read from the category, and capture would have to record the normal.
 - **Sheets, viewports and tags are not made by this button.** A `create_rls` task goes to the sheet handler of the Tasks button

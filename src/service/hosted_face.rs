@@ -40,6 +40,9 @@ pub enum FaceKind {
     Ceiling,
     /// The top of a floor. A floor face at a level's height is a level's plane to a plug-in, and is placed there.
     Floor,
+    /// A level's own plane: a work plane family whose host is a Level (a tap, a floor box). Placed on that level's plane
+    /// and nowhere else: there is no floor or ceiling to search for.
+    Level,
 }
 
 /// The face an item is hung on and how high it is above the item's level, millimetres.
@@ -53,12 +56,15 @@ pub struct HostFace {
 /// older blueprint that did not record hosting, or an item with no readable height).
 pub fn host_face_of(hosting: Option<&Hosting>, properties: &[Property]) -> Option<HostFace> {
     let h = hosting?;
-    if h.placement_type.as_deref() != Some("WorkPlaneBased") || !h.face_hosted {
+    if h.placement_type.as_deref() != Some("WorkPlaneBased") {
         return None;
     }
-    let kind = match h.host_kind.as_deref()?.trim().to_ascii_lowercase().as_str() {
-        "ceilings" => FaceKind::Ceiling,
-        "floors" => FaceKind::Floor,
+    // A ceiling or a floor is a face of another element, so the host is a face; a level is a plane, and the model says a work
+    // plane family on one is face hosted in some instances and not in others (the same family, placed by hand or by a task).
+    let kind = match (h.host_kind.as_deref()?.trim().to_ascii_lowercase().as_str(), h.face_hosted) {
+        ("ceilings", true) => FaceKind::Ceiling,
+        ("floors", true) => FaceKind::Floor,
+        ("levels", _) => FaceKind::Level,
         _ => return None,
     };
     let height_mm = properties
@@ -67,6 +73,94 @@ pub fn host_face_of(hosting: Option<&Hosting>, properties: &[Property]) -> Optio
         .and_then(|p| p.value.trim().parse::<f64>().ok())
         .filter(|v| v.is_finite())?;
     Some(HostFace { kind, height_mm })
+}
+
+/// Why a task does not place an item, from how it was hosted when captured: the kinds of host that no rule places yet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NotPlaced {
+    /// A family placed between two levels.
+    TwoLevelsBased,
+    /// A line based family (it has a location curve, not a point).
+    LineBased,
+    /// A work plane family on the face of another family (a mixer on a wall finish).
+    OtherFamilyFace,
+    /// A work plane family on a roof.
+    Roof,
+    /// A work plane family on stairs.
+    Stairs,
+    /// A work plane family on the side of a wall: the side cannot be told from what is captured.
+    WallFace,
+    /// A work plane family on a ceiling or a floor whose height the blueprint did not record readably.
+    NoHeight,
+    /// A work plane family the model says nothing hosts.
+    NoHost,
+    /// A host based family hosted on something other than a wall (a ceiling fan).
+    HostedOnNonWall,
+    /// Any other placement type of family.
+    OtherPlacement,
+}
+
+/// An item no task places, and why, in words a person can act on.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Unplaced {
+    pub kind: NotPlaced,
+    pub why: String,
+}
+
+impl NotPlaced {
+    fn why(self) -> &'static str {
+        match self {
+            NotPlaced::TwoLevelsBased => "it is placed between two levels, which a task does not place yet",
+            NotPlaced::LineBased => "it is a line based family, which a task does not place yet",
+            NotPlaced::OtherFamilyFace => {
+                "it hangs on the face of another family (a wall finish, say), which a task does not place"
+            }
+            NotPlaced::Roof => "it hangs on a roof, which a task does not place",
+            NotPlaced::Stairs => "it hangs on stairs, which a task does not place",
+            NotPlaced::WallFace => "it hangs on a wall's face, which a task does not place yet",
+            NotPlaced::NoHeight => "it hangs on a ceiling or floor but the blueprint does not record its height",
+            NotPlaced::NoHost => "the model says nothing hosts it, so a task has nothing to place it on",
+            NotPlaced::HostedOnNonWall => {
+                "it is hosted on something other than a wall (a ceiling), which a task does not place"
+            }
+            NotPlaced::OtherPlacement => "its family is placed in a way a task does not know",
+        }
+    }
+}
+
+/// Whether a task places an item as it was hosted when captured, `None` when it does, else why not. **`None` also for a blueprint
+/// that recorded no hosting**: that cannot be told, which is not a reason, and the plug-in decides from the family.
+///
+/// The one place that knows, so the viewer can show which items a task leaves out and the plug-in can say why it did.
+pub fn unplaced(hosting: Option<&Hosting>, properties: &[Property]) -> Option<Unplaced> {
+    let h = hosting?;
+    let placement = h.placement_type.as_deref()?;
+    let host = h.host_kind.as_deref().map(|k| k.trim().to_ascii_lowercase());
+    let kind = match placement {
+        "OneLevelBased" => return None,
+        "TwoLevelsBased" => NotPlaced::TwoLevelsBased,
+        "CurveBased" => NotPlaced::LineBased,
+        "OneLevelBasedHosted" => match host.as_deref() {
+            None | Some("walls") => return None,
+            Some(_) => NotPlaced::HostedOnNonWall,
+        },
+        "WorkPlaneBased" => {
+            if host_face_of(hosting, properties).is_some() {
+                return None;
+            }
+            match host.as_deref() {
+                None => NotPlaced::NoHost,
+                Some("roofs") => NotPlaced::Roof,
+                Some("stairs") => NotPlaced::Stairs,
+                Some("walls") => NotPlaced::WallFace,
+                Some("ceilings" | "floors" | "levels") => NotPlaced::NoHeight,
+                Some(_) => NotPlaced::OtherFamilyFace,
+            }
+        }
+        _ => NotPlaced::OtherPlacement,
+    };
+    Some(Unplaced { kind, why: kind.why().to_string() })
 }
 
 /// The heights (mm above the level, to the underside) of the ceilings over a room, sorted and without repeats; `None` when the
@@ -119,13 +213,18 @@ mod tests {
         assert_eq!((c.kind, c.height_mm), (FaceKind::Ceiling, 2700.0));
         let f = host_face_of(Some(&hosting("WorkPlaneBased", " Floors ", true)), &height("0")).unwrap();
         assert_eq!((f.kind, f.height_mm), (FaceKind::Floor, 0.0));
+        // a level's plane, whether or not the model calls it face hosted
+        for face in [false, true] {
+            let l = host_face_of(Some(&hosting("WorkPlaneBased", "Levels", face)), &height("0.0")).unwrap();
+            assert_eq!((l.kind, l.height_mm), (FaceKind::Level, 0.0), "face {face}");
+        }
     }
 
     #[test]
     fn test_nothing_else_is_a_ceiling_or_floor_face() {
         let h = height("2700");
         for (placement, host, face) in [
-            ("WorkPlaneBased", "Levels", false),
+            ("OneLevelBased", "Levels", false),
             ("WorkPlaneBased", "Walls", true),
             ("WorkPlaneBased", "Generic Models", true),
             ("OneLevelBased", "Ceilings", true),
@@ -135,6 +234,50 @@ mod tests {
         }
         // an older blueprint that recorded no hosting cannot be told
         assert_eq!(None, host_face_of(None, &h));
+    }
+
+    #[test]
+    fn test_what_a_task_places_and_what_it_leaves_out_with_the_reason() {
+        let h = height("0.0");
+        let why = |p: &str, host: Option<&str>, face: bool| {
+            let hosting = Hosting {
+                placement_type: Some(p.to_string()),
+                host_kind: host.map(str::to_string),
+                face_hosted: face,
+            };
+            unplaced(Some(&hosting), &h).map(|u| u.kind)
+        };
+        for (p, host, face) in [
+            ("OneLevelBased", None, false),
+            ("OneLevelBasedHosted", Some("Walls"), false),
+            ("OneLevelBasedHosted", None, false),
+            ("WorkPlaneBased", Some("Ceilings"), true),
+            ("WorkPlaneBased", Some("Floors"), true),
+            ("WorkPlaneBased", Some("Levels"), false),
+            ("WorkPlaneBased", Some("Levels"), true),
+        ] {
+            assert_eq!(None, why(p, host, face), "{p} {host:?} {face}");
+        }
+        assert_eq!(Some(NotPlaced::TwoLevelsBased), why("TwoLevelsBased", None, false));
+        assert_eq!(Some(NotPlaced::LineBased), why("CurveBased", None, false));
+        assert_eq!(Some(NotPlaced::HostedOnNonWall), why("OneLevelBasedHosted", Some("Ceilings"), false));
+        assert_eq!(Some(NotPlaced::OtherFamilyFace), why("WorkPlaneBased", Some("Generic Models"), true));
+        assert_eq!(Some(NotPlaced::OtherFamilyFace), why("WorkPlaneBased", Some("Casework"), true));
+        assert_eq!(Some(NotPlaced::Roof), why("WorkPlaneBased", Some("Roofs"), true));
+        assert_eq!(Some(NotPlaced::Stairs), why("WorkPlaneBased", Some("Stairs"), true));
+        assert_eq!(Some(NotPlaced::WallFace), why("WorkPlaneBased", Some("Walls"), true));
+        assert_eq!(Some(NotPlaced::NoHost), why("WorkPlaneBased", None, false));
+        assert_eq!(Some(NotPlaced::OtherPlacement), why("Adaptive", None, false));
+        // a face of a ceiling with no readable height is its own reason, never "another family"
+        let ceiling = Hosting {
+            placement_type: Some("WorkPlaneBased".into()),
+            host_kind: Some("Ceilings".into()),
+            face_hosted: true,
+        };
+        assert_eq!(Some(NotPlaced::NoHeight), unplaced(Some(&ceiling), &[]).map(|u| u.kind));
+        // no hosting recorded, or no placement type: cannot be told, so not a reason
+        assert_eq!(None, unplaced(None, &h));
+        assert_eq!(None, unplaced(Some(&Hosting::default()), &h));
     }
 
     #[test]

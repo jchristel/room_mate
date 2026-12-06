@@ -11,7 +11,7 @@
 
 import { useEffect, useState } from "react";
 
-import { MAX_SCALE, MIN_SCALE, chooseBlueprint, describeTool, initialFrame, stepRotation, type BoxFrame } from "../blueprintTool.js";
+import { MAX_SCALE, MIN_SCALE, chooseBlueprint, describeTool, initialFrame, stepRotation, unplacedItems, type BoxFrame } from "../blueprintTool.js";
 import { roomRingMm } from "./BlueprintOverlay.js";
 import { abortResolve, assignTool, currentTool, listAssignments, listBlueprints, loadOutline, resolveTool, type AssignmentLite, type BlueprintRow } from "./blueprintData.js";
 import { AuditPanel } from "./AuditPanel.js";
@@ -154,6 +154,14 @@ export function BlueprintPanel({ zone }: { zone: ZoneRow }) {
         ))}
       </select>
       <span className="routeResult">{describeTool(tool, room?.name ?? null)}</span>
+      {done && unplacedItems(done).length > 0 ? (
+        <label
+          title={`A task leaves these out: ${[...new Set(unplacedItems(done).map((p) => p.unplaced?.why))].join("; ")}`}
+        >
+          <input type="checkbox" checked={tool.showUnplaced} onChange={(e) => patchZoneBlueprint(zoneId, { ...tool, showUnplaced: e.target.checked })} /> mark the{" "}
+          {unplacedItems(done).length} a task will not place
+        </label>
+      ) : null}
       {tool.frame ? (
         <>
           <button className="chip on" title="Go back to the best fit by shape" onClick={() => patchZoneBlueprint(zoneId, { ...tool, frame: null, result: { state: "idle" } })}>
