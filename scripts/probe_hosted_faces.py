@@ -391,7 +391,9 @@ def census(doc, levels):
         facts.update({"id": eid(instance.Id), "family": get_family_name(instance), "type": safe(lambda: str(instance.Name))})
         rows.append(facts)
         kind = placed.setdefault(facts["family"], {})
-        kind[facts["host_category"]] = kind.get(facts["host_category"], 0) + 1
+        # a key of None cannot be sorted against text (`sort_keys`), and an instance with no host has no category
+        host = facts["host_category"] or "no host"
+        kind[host] = kind.get(host, 0) + 1
     families = []
     for family in FilteredElementCollector(doc).OfClass(Family):
         if safe(lambda: family.FamilyPlacementType) != FamilyPlacementType.WorkPlaneBased:
