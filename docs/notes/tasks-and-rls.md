@@ -83,6 +83,13 @@ leaves an empty list out of a task, so the page reads a task back with its lists
   `set_parameter_without_transaction_wrapper_by_name`, which reads a length in the project's display units as the export wrote it;
   a Yes/No is set as 1 or 0): run in Revit 2026-12-06 (a width parameter; Yes/No not exercised), see `blueprints.md`.
   A run with warned tasks now ends "completed WITH WARNINGS" (`report.warned`), not "no problems"; that line is not run in Revit.
+- **Work plane based items (face hosted), not built** (looked at 2026-12-06). House A has 106 of 642 hosts: 30 on a ceiling face, 20 roof,
+  about 24 another family's face (mixers on a wall finish), 16 stair, 12 floor, 2 level; **none on a wall and none on a reference plane**,
+  and no `duHast` function places one in a project (its face based creator uses `FamilyCreate`, family documents only). Decided with the
+  owner: a horizontal face at the SAME reduced level as a model level is meant to be on that level, so it is placed on the level's plane and
+  no floor or ceiling element is looked for; only a face at another height looks for the element's face. Wall faces are to be covered, and
+  House A has no family on one, so a face based family is added to a wall of WC 01.11 for the probe. `scripts/probe_hosted_faces.py`
+  (written, **not run**) reads every work plane based instance and tries five ways to put a copy on a face, rolled back.
 - **Sheets, viewports and tags are not made by this button.** A `create_rls` task goes to the sheet handler of the Tasks button
   (below), which numbers, names and sizes everything from the model's RLS settings and the task's `rls` plan. A populate task
   that still asks for sheets (`create_rls` on it) is warned about (`task_plan.SHEETS_ELSEWHERE`) and places its items only. The
