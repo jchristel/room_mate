@@ -97,7 +97,17 @@ leaves an empty list out of a task, so the page reads a task back with its lists
   level (102). Walls hold 5 instances in this model (3 wall lights, a linear light, a basin mixer). **Not measured**: the drain and the
   diffuser (not in WC 01.11, a populate refused them), so the level plane and floor and ceiling face ways have no trial; the search of a
   wall FINISH's geometry found no face; and the wall side search found nothing because it filtered on the instance's level (fixed).
-  Needs a second run.
+  **Second run** (same day, 29 hosts: the room's and one per family and host kind): (1) the original's own face and a search of the same
+  host's geometry reproduce a copy exactly on ceilings (6 of 6), walls (3 of 3), a wall finish (1 of 3), casework and roofs. (2) **The
+  level plane reproduces a floor hosted item exactly** (the drain, an amplifier: host becomes the Level, 0 mm, right room), while a
+  search of floor elements for the same item found a face 70 and 85 mm LOWER, which supports the level rule. (3) **A search by nearest
+  height alone is wrong**: it put a ceiling item on a floor 2967 mm below, a roof item 3663 mm below, a hatch 1100 mm and a skimmer
+  1300 mm below, a floor-underside light on the floor's top face (wrong room); a search must be limited to the host's own kind, the
+  face's direction (top or bottom) and a height tolerance, and place nothing where none holds. (4) The nearest WALL side face reproduces
+  a wall hosted item exactly (3 of 3); for an item on a wall FINISH it finds the wall 15 mm behind it, which moves it 15 mm and changes
+  its host. (5) Of 3 mixers on a finish only 1 found the finish's face again (the others' only face with the right normal is 15 mm from
+  the point); not explained. (6) Items hosted on a Level (2) have no face and were not tried on the level plane; a ruled (curved) face
+  reproduces with its X axis reversed.
 - **Sheets, viewports and tags are not made by this button.** A `create_rls` task goes to the sheet handler of the Tasks button
   (below), which numbers, names and sizes everything from the model's RLS settings and the task's `rls` plan. A populate task
   that still asks for sheets (`create_rls` on it) is warned about (`task_plan.SHEETS_ELSEWHERE`) and places its items only. The

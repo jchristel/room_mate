@@ -9513,6 +9513,5068 @@
     "hosts": [
       {
         "original": {
+          "elevation_from_level_mm": 3652.6708658303983,
+          "face_class": null,
+          "face_horizontal": false,
+          "face_normal": null,
+          "face_vertical": false,
+          "facing_flipped": false,
+          "family": "LIGHT_DOWNLIGHT_90_LFX",
+          "hand_flipped": false,
+          "has_host_face": false,
+          "host_category": null,
+          "host_class": null,
+          "host_id": null,
+          "host_type": null,
+          "id": 2946343,
+          "in_the_room": false,
+          "level_id": -1,
+          "level_match": null,
+          "mirrored": false,
+          "point_mm": [
+            4718.6409611833451,
+            -1077.6619496707381,
+            7047.6708658304005
+          ],
+          "room": null,
+          "work_plane_flipped": false,
+          "x_axis": [
+            1.0,
+            -1.2173376024279819e-17,
+            -1.3914232465866016e-16
+          ],
+          "y_axis": [
+            -3.4219923251872407e-30,
+            -0.99619469809174555,
+            0.087155742747658083
+          ],
+          "z_axis": [
+            -1.3967382573426025e-16,
+            -0.087155742747658083,
+            -0.99619469809174555
+          ]
+        },
+        "trials": [
+          {
+            "skipped": "no reference",
+            "way": "same_face"
+          },
+          {
+            "skipped": "the face is not horizontal at a model level",
+            "way": "level_plane"
+          },
+          {
+            "skipped": "the face is not horizontal",
+            "way": "found_horizontal"
+          },
+          {
+            "skipped": "the face is not vertical",
+            "way": "found_wall_side"
+          },
+          {
+            "skipped": "no host or no face normal",
+            "way": "refound_same_host"
+          }
+        ]
+      },
+      {
+        "original": {
+          "elevation_from_level_mm": 2400.0,
+          "face_class": "PlanarFace",
+          "face_horizontal": true,
+          "face_normal": [
+            -0.0,
+            0.0,
+            -1.0
+          ],
+          "face_vertical": false,
+          "facing_flipped": false,
+          "family": "LIGHT_DOWNLIGHT_90_LFX",
+          "hand_flipped": false,
+          "has_host_face": true,
+          "host_category": "Ceilings",
+          "host_class": "Ceiling",
+          "host_id": 5445112,
+          "host_type": "CLFS-003 - CEILING, FLUSH SET, SUSPENDED",
+          "id": 2950076,
+          "in_the_room": false,
+          "level_id": -1,
+          "level_match": {
+            "at_level": false,
+            "delta_mm": -544.99999999999739,
+            "level": "LEVEL 01"
+          },
+          "mirrored": false,
+          "point_mm": [
+            14869.30762785009,
+            11906.499999999491,
+            2850.0000000000027
+          ],
+          "room": "00.02",
+          "work_plane_flipped": false,
+          "x_axis": [
+            1.0,
+            4.564846420650665e-17,
+            0.0
+          ],
+          "y_axis": [
+            4.564846420650665e-17,
+            -1.0,
+            0.0
+          ],
+          "z_axis": [
+            0.0,
+            0.0,
+            -1.0
+          ]
+        },
+        "trials": [
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "PlanarFace",
+              "face_horizontal": true,
+              "face_normal": [
+                -0.0,
+                0.0,
+                -1.0
+              ],
+              "face_vertical": false,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Ceilings",
+              "host_class": "Ceiling",
+              "host_id": 5445112,
+              "host_type": "CLFS-003 - CEILING, FLUSH SET, SUSPENDED",
+              "level_id": -1,
+              "level_match": {
+                "at_level": false,
+                "delta_mm": -544.99999999999739,
+                "level": "LEVEL 01"
+              },
+              "mirrored": false,
+              "moved_mm": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "point_mm": [
+                14869.30762785009,
+                11906.499999999491,
+                2850.0000000000027
+              ],
+              "room": "00.02",
+              "work_plane_flipped": false,
+              "x_axis": [
+                1.0,
+                4.564846420650665e-17,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                4.564846420650665e-17,
+                -1.0,
+                0.0
+              ],
+              "z_axis": [
+                0.0,
+                0.0,
+                -1.0
+              ]
+            },
+            "info": {},
+            "way": "same_face"
+          },
+          {
+            "skipped": "the face is not horizontal at a model level",
+            "way": "level_plane"
+          },
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "PlanarFace",
+              "face_horizontal": true,
+              "face_normal": [
+                -0.0,
+                0.0,
+                -1.0
+              ],
+              "face_vertical": false,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Ceilings",
+              "host_class": "Ceiling",
+              "host_id": 5445112,
+              "host_type": "CLFS-003 - CEILING, FLUSH SET, SUSPENDED",
+              "level_id": -1,
+              "level_match": {
+                "at_level": false,
+                "delta_mm": -544.99999999999739,
+                "level": "LEVEL 01"
+              },
+              "mirrored": false,
+              "moved_mm": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "point_mm": [
+                14869.30762785009,
+                11906.499999999491,
+                2850.0000000000027
+              ],
+              "room": "00.02",
+              "work_plane_flipped": false,
+              "x_axis": [
+                1.0,
+                4.564846420650665e-17,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                4.564846420650665e-17,
+                -1.0,
+                0.0
+              ],
+              "z_axis": [
+                0.0,
+                0.0,
+                -1.0
+              ]
+            },
+            "info": {
+              "candidates": 7,
+              "category": "Ceilings",
+              "element": 5445112,
+              "height_difference_mm": -1.6243006939475892e-12,
+              "top": false
+            },
+            "way": "found_horizontal"
+          },
+          {
+            "skipped": "the face is not vertical",
+            "way": "found_wall_side"
+          },
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "PlanarFace",
+              "face_horizontal": true,
+              "face_normal": [
+                -0.0,
+                0.0,
+                -1.0
+              ],
+              "face_vertical": false,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Ceilings",
+              "host_class": "Ceiling",
+              "host_id": 5445112,
+              "host_type": "CLFS-003 - CEILING, FLUSH SET, SUSPENDED",
+              "level_id": -1,
+              "level_match": {
+                "at_level": false,
+                "delta_mm": -544.99999999999739,
+                "level": "LEVEL 01"
+              },
+              "mirrored": false,
+              "moved_mm": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "point_mm": [
+                14869.30762785009,
+                11906.499999999491,
+                2850.0000000000027
+              ],
+              "room": "00.02",
+              "work_plane_flipped": false,
+              "x_axis": [
+                1.0,
+                4.564846420650665e-17,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                4.564846420650665e-17,
+                -1.0,
+                0.0
+              ],
+              "z_axis": [
+                0.0,
+                0.0,
+                -1.0
+              ]
+            },
+            "info": {
+              "found_in": "instance geometry",
+              "searched": {
+                "instance": {
+                  "faces": 6,
+                  "holding_the_point": 1,
+                  "nearest_mm": 1.6243006939475892e-12,
+                  "normal_matches": 1,
+                  "planar": 6,
+                  "with_reference": 6
+                },
+                "symbol": {}
+              }
+            },
+            "way": "refound_same_host"
+          }
+        ]
+      },
+      {
+        "original": {
+          "elevation_from_level_mm": 2719.9999999999977,
+          "face_class": "PlanarFace",
+          "face_horizontal": true,
+          "face_normal": [
+            -0.0,
+            -0.0,
+            -1.0
+          ],
+          "face_vertical": false,
+          "facing_flipped": false,
+          "family": "Ceiling_Channel",
+          "hand_flipped": false,
+          "has_host_face": true,
+          "host_category": "Ceilings",
+          "host_class": "Ceiling",
+          "host_id": 2564563,
+          "host_type": "CLFS-003 - CEILING, FLUSH SET, SUSPENDED",
+          "id": 3113843,
+          "in_the_room": false,
+          "level_id": -1,
+          "level_match": {
+            "at_level": false,
+            "delta_mm": -730.0000000000008,
+            "level": "LEVEL 02"
+          },
+          "mirrored": false,
+          "point_mm": [
+            13857.117211650409,
+            449.99999999958339,
+            6115.0
+          ],
+          "room": "01.05",
+          "work_plane_flipped": false,
+          "x_axis": [
+            1.0,
+            2.7755575615628914e-16,
+            0.0
+          ],
+          "y_axis": [
+            2.7755575615628914e-16,
+            -1.0,
+            0.0
+          ],
+          "z_axis": [
+            0.0,
+            0.0,
+            -1.0
+          ]
+        },
+        "trials": [
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": null,
+              "face_horizontal": false,
+              "face_normal": null,
+              "face_vertical": false,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": false,
+              "host_category": null,
+              "host_class": null,
+              "host_id": null,
+              "host_type": null,
+              "level_id": -1,
+              "level_match": null,
+              "mirrored": false,
+              "moved_mm": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "point_mm": [
+                13857.117211650409,
+                449.99999999958339,
+                6115.0
+              ],
+              "room": "01.05",
+              "work_plane_flipped": false,
+              "x_axis": [
+                1.0,
+                2.7755575615628914e-16,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                2.7755575615628914e-16,
+                -1.0,
+                0.0
+              ],
+              "z_axis": [
+                0.0,
+                0.0,
+                -1.0
+              ]
+            },
+            "info": {},
+            "way": "same_face"
+          },
+          {
+            "skipped": "the face is not horizontal at a model level",
+            "way": "level_plane"
+          },
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": null,
+              "face_horizontal": false,
+              "face_normal": null,
+              "face_vertical": false,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": false,
+              "host_category": null,
+              "host_class": null,
+              "host_id": null,
+              "host_type": null,
+              "level_id": -1,
+              "level_match": null,
+              "mirrored": false,
+              "moved_mm": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "point_mm": [
+                13857.117211650409,
+                449.99999999958339,
+                6115.0
+              ],
+              "room": "01.05",
+              "work_plane_flipped": false,
+              "x_axis": [
+                1.0,
+                2.7755575615628914e-16,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                2.7755575615628914e-16,
+                -1.0,
+                0.0
+              ],
+              "z_axis": [
+                0.0,
+                0.0,
+                -1.0
+              ]
+            },
+            "info": {
+              "candidates": 8,
+              "category": "Ceilings",
+              "element": 2564563,
+              "height_difference_mm": -2.1657342585967854e-12,
+              "top": false
+            },
+            "way": "found_horizontal"
+          },
+          {
+            "skipped": "the face is not vertical",
+            "way": "found_wall_side"
+          },
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": null,
+              "face_horizontal": false,
+              "face_normal": null,
+              "face_vertical": false,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": false,
+              "host_category": null,
+              "host_class": null,
+              "host_id": null,
+              "host_type": null,
+              "level_id": -1,
+              "level_match": null,
+              "mirrored": false,
+              "moved_mm": [
+                0.0,
+                -2.7071678232459818e-13,
+                0.0
+              ],
+              "point_mm": [
+                13857.117211650409,
+                449.99999999958311,
+                6115.0
+              ],
+              "room": "01.05",
+              "work_plane_flipped": false,
+              "x_axis": [
+                1.0,
+                2.7755575615628914e-16,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                2.7755575615628914e-16,
+                -1.0,
+                0.0
+              ],
+              "z_axis": [
+                0.0,
+                0.0,
+                -1.0
+              ]
+            },
+            "info": {
+              "found_in": "instance geometry",
+              "searched": {
+                "instance": {
+                  "faces": 14,
+                  "holding_the_point": 1,
+                  "nearest_mm": 2.1825884758909432e-12,
+                  "normal_matches": 1,
+                  "planar": 14,
+                  "with_reference": 14
+                },
+                "symbol": {}
+              }
+            },
+            "way": "refound_same_host"
+          }
+        ]
+      },
+      {
+        "original": {
+          "elevation_from_level_mm": 2719.9999999999814,
+          "face_class": "PlanarFace",
+          "face_horizontal": true,
+          "face_normal": [
+            -0.0,
+            -0.0,
+            -1.0
+          ],
+          "face_vertical": false,
+          "facing_flipped": false,
+          "family": "MECH_DIFFUSER_GRILLE_ONLY_70_GEN",
+          "hand_flipped": false,
+          "has_host_face": true,
+          "host_category": "Ceilings",
+          "host_class": "Ceiling",
+          "host_id": 2564529,
+          "host_type": "CLFS-003 - CEILING, FLUSH SET, SUSPENDED",
+          "id": 3115776,
+          "in_the_room": false,
+          "level_id": -1,
+          "level_match": {
+            "at_level": false,
+            "delta_mm": -730.00000000001705,
+            "level": "LEVEL 02"
+          },
+          "mirrored": false,
+          "point_mm": [
+            10180.307627850034,
+            1112.9999999995282,
+            6114.9999999999836
+          ],
+          "room": "01.06",
+          "work_plane_flipped": false,
+          "x_axis": [
+            1.0,
+            2.4424906541752919e-15,
+            0.0
+          ],
+          "y_axis": [
+            2.4424906541752919e-15,
+            -1.0,
+            0.0
+          ],
+          "z_axis": [
+            0.0,
+            0.0,
+            -1.0
+          ]
+        },
+        "trials": [
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "PlanarFace",
+              "face_horizontal": true,
+              "face_normal": [
+                -0.0,
+                -0.0,
+                -1.0
+              ],
+              "face_vertical": false,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Ceilings",
+              "host_class": "Ceiling",
+              "host_id": 2564529,
+              "host_type": "CLFS-003 - CEILING, FLUSH SET, SUSPENDED",
+              "level_id": -1,
+              "level_match": {
+                "at_level": false,
+                "delta_mm": -730.00000000001705,
+                "level": "LEVEL 02"
+              },
+              "mirrored": false,
+              "moved_mm": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "point_mm": [
+                10180.307627850034,
+                1112.9999999995282,
+                6114.9999999999836
+              ],
+              "room": "01.06",
+              "work_plane_flipped": false,
+              "x_axis": [
+                1.0,
+                2.4424906541752919e-15,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                2.4424906541752919e-15,
+                -1.0,
+                0.0
+              ],
+              "z_axis": [
+                0.0,
+                0.0,
+                -1.0
+              ]
+            },
+            "info": {},
+            "way": "same_face"
+          },
+          {
+            "skipped": "the face is not horizontal at a model level",
+            "way": "level_plane"
+          },
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "PlanarFace",
+              "face_horizontal": true,
+              "face_normal": [
+                -0.0,
+                -0.0,
+                -1.0
+              ],
+              "face_vertical": false,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Ceilings",
+              "host_class": "Ceiling",
+              "host_id": 2564529,
+              "host_type": "CLFS-003 - CEILING, FLUSH SET, SUSPENDED",
+              "level_id": -1,
+              "level_match": {
+                "at_level": false,
+                "delta_mm": -730.00000000001705,
+                "level": "LEVEL 02"
+              },
+              "mirrored": false,
+              "moved_mm": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "point_mm": [
+                10180.307627850034,
+                1112.9999999995282,
+                6114.9999999999836
+              ],
+              "room": "01.06",
+              "work_plane_flipped": false,
+              "x_axis": [
+                1.0,
+                2.4424906541752919e-15,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                2.4424906541752919e-15,
+                -1.0,
+                0.0
+              ],
+              "z_axis": [
+                0.0,
+                0.0,
+                -1.0
+              ]
+            },
+            "info": {
+              "candidates": 8,
+              "category": "Ceilings",
+              "element": 2564529,
+              "height_difference_mm": -2.1657342585967854e-12,
+              "top": false
+            },
+            "way": "found_horizontal"
+          },
+          {
+            "skipped": "the face is not vertical",
+            "way": "found_wall_side"
+          },
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "PlanarFace",
+              "face_horizontal": true,
+              "face_normal": [
+                -0.0,
+                -0.0,
+                -1.0
+              ],
+              "face_vertical": false,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Ceilings",
+              "host_class": "Ceiling",
+              "host_id": 2564529,
+              "host_type": "CLFS-003 - CEILING, FLUSH SET, SUSPENDED",
+              "level_id": -1,
+              "level_match": {
+                "at_level": false,
+                "delta_mm": -730.00000000001705,
+                "level": "LEVEL 02"
+              },
+              "mirrored": false,
+              "moved_mm": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "point_mm": [
+                10180.307627850034,
+                1112.9999999995282,
+                6114.9999999999836
+              ],
+              "room": "01.06",
+              "work_plane_flipped": false,
+              "x_axis": [
+                1.0,
+                2.4424906541752919e-15,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                2.4424906541752919e-15,
+                -1.0,
+                0.0
+              ],
+              "z_axis": [
+                0.0,
+                0.0,
+                -1.0
+              ]
+            },
+            "info": {
+              "found_in": "instance geometry",
+              "searched": {
+                "instance": {
+                  "faces": 15,
+                  "holding_the_point": 1,
+                  "nearest_mm": 2.1657342585967854e-12,
+                  "normal_matches": 2,
+                  "planar": 15,
+                  "with_reference": 15
+                },
+                "symbol": {}
+              }
+            },
+            "way": "refound_same_host"
+          }
+        ]
+      },
+      {
+        "original": {
+          "elevation_from_level_mm": 2700.0,
+          "face_class": "PlanarFace",
+          "face_horizontal": true,
+          "face_normal": [
+            -0.0,
+            -0.0,
+            -1.0
+          ],
+          "face_vertical": false,
+          "facing_flipped": false,
+          "family": "ELEC_SMOKE_DETECTOR_90_GEN",
+          "hand_flipped": false,
+          "has_host_face": true,
+          "host_category": "Ceilings",
+          "host_class": "Ceiling",
+          "host_id": 2563038,
+          "host_type": "CLFS-003 - CEILING, FLUSH SET, SUSPENDED",
+          "id": 3168275,
+          "in_the_room": false,
+          "level_id": -1,
+          "level_match": {
+            "at_level": false,
+            "delta_mm": -749.99999999999841,
+            "level": "LEVEL 02"
+          },
+          "mirrored": false,
+          "point_mm": [
+            7675.3076278500539,
+            7950.9999999995407,
+            6095.0000000000027
+          ],
+          "room": "01.12",
+          "work_plane_flipped": false,
+          "x_axis": [
+            1.0,
+            1.8755490827631303e-43,
+            0.0
+          ],
+          "y_axis": [
+            1.8755490827631303e-43,
+            -1.0,
+            0.0
+          ],
+          "z_axis": [
+            0.0,
+            0.0,
+            -1.0
+          ]
+        },
+        "trials": [
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "PlanarFace",
+              "face_horizontal": true,
+              "face_normal": [
+                -0.0,
+                -0.0,
+                -1.0
+              ],
+              "face_vertical": false,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Ceilings",
+              "host_class": "Ceiling",
+              "host_id": 2563038,
+              "host_type": "CLFS-003 - CEILING, FLUSH SET, SUSPENDED",
+              "level_id": -1,
+              "level_match": {
+                "at_level": false,
+                "delta_mm": -749.99999999999841,
+                "level": "LEVEL 02"
+              },
+              "mirrored": false,
+              "moved_mm": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "point_mm": [
+                7675.3076278500539,
+                7950.9999999995407,
+                6095.0000000000027
+              ],
+              "room": "01.12",
+              "work_plane_flipped": false,
+              "x_axis": [
+                1.0,
+                1.8755490827631303e-43,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                1.8755490827631303e-43,
+                -1.0,
+                0.0
+              ],
+              "z_axis": [
+                0.0,
+                0.0,
+                -1.0
+              ]
+            },
+            "info": {},
+            "way": "same_face"
+          },
+          {
+            "skipped": "the face is not horizontal at a model level",
+            "way": "level_plane"
+          },
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "PlanarFace",
+              "face_horizontal": true,
+              "face_normal": [
+                -0.0,
+                -0.0,
+                -1.0
+              ],
+              "face_vertical": false,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Ceilings",
+              "host_class": "Ceiling",
+              "host_id": 2563038,
+              "host_type": "CLFS-003 - CEILING, FLUSH SET, SUSPENDED",
+              "level_id": -1,
+              "level_match": {
+                "at_level": false,
+                "delta_mm": -749.99999999999841,
+                "level": "LEVEL 02"
+              },
+              "mirrored": false,
+              "moved_mm": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "point_mm": [
+                7675.3076278500539,
+                7950.9999999995407,
+                6095.0000000000027
+              ],
+              "room": "01.12",
+              "work_plane_flipped": false,
+              "x_axis": [
+                1.0,
+                1.8755490827631303e-43,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                1.8755490827631303e-43,
+                -1.0,
+                0.0
+              ],
+              "z_axis": [
+                0.0,
+                0.0,
+                -1.0
+              ]
+            },
+            "info": {
+              "candidates": 5,
+              "category": "Ceilings",
+              "element": 2563038,
+              "height_difference_mm": -2.1657342585967854e-12,
+              "top": false
+            },
+            "way": "found_horizontal"
+          },
+          {
+            "skipped": "the face is not vertical",
+            "way": "found_wall_side"
+          },
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "PlanarFace",
+              "face_horizontal": true,
+              "face_normal": [
+                -0.0,
+                -0.0,
+                -1.0
+              ],
+              "face_vertical": false,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Ceilings",
+              "host_class": "Ceiling",
+              "host_id": 2563038,
+              "host_type": "CLFS-003 - CEILING, FLUSH SET, SUSPENDED",
+              "level_id": -1,
+              "level_match": {
+                "at_level": false,
+                "delta_mm": -749.99999999999841,
+                "level": "LEVEL 02"
+              },
+              "mirrored": false,
+              "moved_mm": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "point_mm": [
+                7675.3076278500539,
+                7950.9999999995407,
+                6095.0000000000027
+              ],
+              "room": "01.12",
+              "work_plane_flipped": false,
+              "x_axis": [
+                1.0,
+                1.8755490827631303e-43,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                1.8755490827631303e-43,
+                -1.0,
+                0.0
+              ],
+              "z_axis": [
+                0.0,
+                0.0,
+                -1.0
+              ]
+            },
+            "info": {
+              "found_in": "instance geometry",
+              "searched": {
+                "instance": {
+                  "faces": 26,
+                  "holding_the_point": 1,
+                  "nearest_mm": 2.1657342585967854e-12,
+                  "normal_matches": 1,
+                  "planar": 26,
+                  "with_reference": 26
+                },
+                "symbol": {}
+              }
+            },
+            "way": "refound_same_host"
+          }
+        ]
+      },
+      {
+        "original": {
+          "elevation_from_level_mm": 2967.0866213109603,
+          "face_class": "PlanarFace",
+          "face_horizontal": true,
+          "face_normal": [
+            0.0,
+            -0.081960164975775171,
+            -0.996635606105433
+          ],
+          "face_vertical": false,
+          "facing_flipped": false,
+          "family": "ICT_AV ITEMS_90_GEN",
+          "hand_flipped": false,
+          "has_host_face": true,
+          "host_category": "Ceilings",
+          "host_class": "Ceiling",
+          "host_id": 2564020,
+          "host_type": "CLFS-003 - CEILING, FLUSH SET, SUSPENDED",
+          "id": 3172537,
+          "in_the_room": false,
+          "level_id": -1,
+          "level_match": {
+            "at_level": false,
+            "delta_mm": -482.91337868903832,
+            "level": "LEVEL 02"
+          },
+          "mirrored": false,
+          "point_mm": [
+            7675.3076278500448,
+            979.22668485829809,
+            6362.086621310963
+          ],
+          "room": "01.07",
+          "work_plane_flipped": false,
+          "x_axis": [
+            1.0,
+            1.8593509142559704e-14,
+            -1.5290714755394388e-15
+          ],
+          "y_axis": [
+            1.8656276204316866e-14,
+            -0.996635606105433,
+            0.081960164975775171
+          ],
+          "z_axis": [
+            -1.9721522630525295e-31,
+            -0.081960164975775171,
+            -0.996635606105433
+          ]
+        },
+        "trials": [
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "PlanarFace",
+              "face_horizontal": true,
+              "face_normal": [
+                0.0,
+                -0.081960164975775171,
+                -0.996635606105433
+              ],
+              "face_vertical": false,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Ceilings",
+              "host_class": "Ceiling",
+              "host_id": 2564020,
+              "host_type": "CLFS-003 - CEILING, FLUSH SET, SUSPENDED",
+              "level_id": -1,
+              "level_match": {
+                "at_level": false,
+                "delta_mm": -482.91337868903616,
+                "level": "LEVEL 02"
+              },
+              "mirrored": false,
+              "moved_mm": [
+                0.0,
+                5.4143356464919636e-13,
+                2.1657342585967854e-12
+              ],
+              "point_mm": [
+                7675.3076278500448,
+                979.22668485829854,
+                6362.0866213109648
+              ],
+              "room": "01.07",
+              "work_plane_flipped": false,
+              "x_axis": [
+                1.0,
+                1.8593509142559707e-14,
+                -1.5290714755394388e-15
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 1.807936019681345e-28,
+              "y_axis": [
+                1.8656276204316869e-14,
+                -0.996635606105433,
+                0.081960164975775157
+              ],
+              "z_axis": [
+                -9.8607613152626476e-32,
+                -0.081960164975775157,
+                -0.996635606105433
+              ]
+            },
+            "info": {},
+            "way": "same_face"
+          },
+          {
+            "skipped": "the face is not horizontal at a model level",
+            "way": "level_plane"
+          },
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "PlanarFace",
+              "face_horizontal": true,
+              "face_normal": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "face_vertical": false,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Floors",
+              "host_class": "Floor",
+              "host_id": 3210431,
+              "host_type": "FL-601_HARDWOOD TIMBER FLOORING",
+              "level_id": -1,
+              "level_match": {
+                "at_level": true,
+                "delta_mm": -1.6243006939475892e-12,
+                "level": "LEVEL 01"
+              },
+              "mirrored": false,
+              "moved_mm": [
+                0.0,
+                -8.1215034697379459e-13,
+                -2967.0866213109639
+              ],
+              "point_mm": [
+                7675.3076278500448,
+                979.22668485829718,
+                3394.9999999999986
+              ],
+              "room": "01.07",
+              "work_plane_flipped": false,
+              "x_axis": [
+                1.0,
+                1.8593509142559704e-14,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                -1.8593509142559704e-14,
+                1.0,
+                0.0
+              ],
+              "z_axis": [
+                0.0,
+                0.0,
+                1.0
+              ]
+            },
+            "info": {
+              "candidates": 4,
+              "category": "Floors",
+              "element": 3210431,
+              "height_difference_mm": -2967.0866213109625,
+              "top": true
+            },
+            "way": "found_horizontal"
+          },
+          {
+            "skipped": "the face is not vertical",
+            "way": "found_wall_side"
+          },
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "PlanarFace",
+              "face_horizontal": true,
+              "face_normal": [
+                0.0,
+                -0.081960164975775171,
+                -0.996635606105433
+              ],
+              "face_vertical": false,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Ceilings",
+              "host_class": "Ceiling",
+              "host_id": 2564020,
+              "host_type": "CLFS-003 - CEILING, FLUSH SET, SUSPENDED",
+              "level_id": -1,
+              "level_match": {
+                "at_level": false,
+                "delta_mm": -482.91337868903616,
+                "level": "LEVEL 02"
+              },
+              "mirrored": false,
+              "moved_mm": [
+                0.0,
+                5.4143356464919636e-13,
+                2.1657342585967854e-12
+              ],
+              "point_mm": [
+                7675.3076278500448,
+                979.22668485829854,
+                6362.0866213109648
+              ],
+              "room": "01.07",
+              "work_plane_flipped": false,
+              "x_axis": [
+                1.0,
+                1.8593509142559707e-14,
+                -1.5290714755394388e-15
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 1.807936019681345e-28,
+              "y_axis": [
+                1.8656276204316869e-14,
+                -0.996635606105433,
+                0.081960164975775157
+              ],
+              "z_axis": [
+                -9.8607613152626476e-32,
+                -0.081960164975775157,
+                -0.996635606105433
+              ]
+            },
+            "info": {
+              "found_in": "instance geometry",
+              "searched": {
+                "instance": {
+                  "faces": 15,
+                  "holding_the_point": 1,
+                  "nearest_mm": 2.2690201035493092e-12,
+                  "normal_matches": 1,
+                  "planar": 15,
+                  "with_reference": 15
+                },
+                "symbol": {}
+              }
+            },
+            "way": "refound_same_host"
+          }
+        ]
+      },
+      {
+        "original": {
+          "elevation_from_level_mm": 3257.2536214831907,
+          "face_class": null,
+          "face_horizontal": false,
+          "face_normal": null,
+          "face_vertical": false,
+          "facing_flipped": false,
+          "family": "ICT_AV ITEMS_90_GEN",
+          "hand_flipped": false,
+          "has_host_face": false,
+          "host_category": null,
+          "host_class": null,
+          "host_id": null,
+          "host_type": null,
+          "id": 3175108,
+          "in_the_room": false,
+          "level_id": -1,
+          "level_match": null,
+          "mirrored": false,
+          "point_mm": [
+            11290.263734856129,
+            6207.3494264804076,
+            6652.2536214831935
+          ],
+          "room": null,
+          "work_plane_flipped": false,
+          "x_axis": [
+            1.0,
+            4.20509063436003e-15,
+            2.2037946183072394e-16
+          ],
+          "y_axis": [
+            4.2108614736629893e-15,
+            -0.99862953475457394,
+            -0.052335956242943786
+          ],
+          "z_axis": [
+            0.0,
+            0.052335956242943786,
+            -0.99862953475457394
+          ]
+        },
+        "trials": [
+          {
+            "skipped": "no reference",
+            "way": "same_face"
+          },
+          {
+            "skipped": "the face is not horizontal at a model level",
+            "way": "level_plane"
+          },
+          {
+            "skipped": "the face is not horizontal",
+            "way": "found_horizontal"
+          },
+          {
+            "skipped": "the face is not vertical",
+            "way": "found_wall_side"
+          },
+          {
+            "skipped": "no host or no face normal",
+            "way": "refound_same_host"
+          }
+        ]
+      },
+      {
+        "original": {
+          "elevation_from_level_mm": 2699.9999999999982,
+          "face_class": "GeometryObject",
+          "face_horizontal": false,
+          "face_normal": null,
+          "face_vertical": false,
+          "facing_flipped": false,
+          "family": "LIGHT_DOWNLIGHT_90_LFX",
+          "hand_flipped": false,
+          "has_host_face": true,
+          "host_category": "Casework",
+          "host_class": "FamilyInstance",
+          "host_id": 3614539,
+          "host_type": "FIJO-212",
+          "id": 3220200,
+          "in_the_room": false,
+          "level_id": -1,
+          "level_match": null,
+          "mirrored": false,
+          "point_mm": [
+            10658.307627850047,
+            8004.9999999994216,
+            6095.0
+          ],
+          "room": "01.10",
+          "work_plane_flipped": false,
+          "x_axis": [
+            1.0,
+            0.0,
+            -3.183847302973946e-15
+          ],
+          "y_axis": [
+            0.0,
+            -1.0,
+            -0.0
+          ],
+          "z_axis": [
+            -3.183847302973946e-15,
+            0.0,
+            -1.0
+          ]
+        },
+        "trials": [
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "GeometryObject",
+              "face_horizontal": false,
+              "face_normal": null,
+              "face_vertical": false,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Casework",
+              "host_class": "FamilyInstance",
+              "host_id": 3614539,
+              "host_type": "FIJO-212",
+              "level_id": -1,
+              "level_match": null,
+              "mirrored": false,
+              "moved_mm": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "point_mm": [
+                10658.307627850047,
+                8004.9999999994216,
+                6095.0
+              ],
+              "room": "01.10",
+              "work_plane_flipped": false,
+              "x_axis": [
+                1.0,
+                0.0,
+                -3.183847302973946e-15
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                0.0,
+                -1.0,
+                -0.0
+              ],
+              "z_axis": [
+                -3.183847302973946e-15,
+                0.0,
+                -1.0
+              ]
+            },
+            "info": {},
+            "way": "same_face"
+          },
+          {
+            "skipped": "the face is not horizontal at a model level",
+            "way": "level_plane"
+          },
+          {
+            "skipped": "the face is not horizontal",
+            "way": "found_horizontal"
+          },
+          {
+            "skipped": "the face is not vertical",
+            "way": "found_wall_side"
+          },
+          {
+            "skipped": "no host or no face normal",
+            "way": "refound_same_host"
+          }
+        ]
+      },
+      {
+        "original": {
+          "elevation_from_level_mm": 2400.0,
+          "face_class": "PlanarFace",
+          "face_horizontal": true,
+          "face_normal": [
+            -0.0,
+            -0.0,
+            -1.0
+          ],
+          "face_vertical": false,
+          "facing_flipped": false,
+          "family": "MECH_DIFFUSER_EXTRACT_70_GEN",
+          "hand_flipped": false,
+          "has_host_face": true,
+          "host_category": "Ceilings",
+          "host_class": "Ceiling",
+          "host_id": 2876667,
+          "host_type": "CLFS-507 - CEILING, FLUSH SET, SUSPENDED, MOISTURE RESISTANT",
+          "id": 3225923,
+          "in_the_room": false,
+          "level_id": -1,
+          "level_match": {
+            "at_level": false,
+            "delta_mm": -544.99999999999739,
+            "level": "LEVEL 01"
+          },
+          "mirrored": false,
+          "point_mm": [
+            16718.807627850023,
+            7727.4999999994825,
+            2850.0000000000027
+          ],
+          "room": "00.03",
+          "work_plane_flipped": false,
+          "x_axis": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "y_axis": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "z_axis": [
+            0.0,
+            0.0,
+            -1.0
+          ]
+        },
+        "trials": [
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "PlanarFace",
+              "face_horizontal": true,
+              "face_normal": [
+                -0.0,
+                -0.0,
+                -1.0
+              ],
+              "face_vertical": false,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Ceilings",
+              "host_class": "Ceiling",
+              "host_id": 2876667,
+              "host_type": "CLFS-507 - CEILING, FLUSH SET, SUSPENDED, MOISTURE RESISTANT",
+              "level_id": -1,
+              "level_match": {
+                "at_level": false,
+                "delta_mm": -544.99999999999739,
+                "level": "LEVEL 01"
+              },
+              "mirrored": false,
+              "moved_mm": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "point_mm": [
+                16718.807627850023,
+                7727.4999999994825,
+                2850.0000000000027
+              ],
+              "room": "00.03",
+              "work_plane_flipped": false,
+              "x_axis": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                0.0,
+                -1.0,
+                0.0
+              ],
+              "z_axis": [
+                0.0,
+                0.0,
+                -1.0
+              ]
+            },
+            "info": {},
+            "way": "same_face"
+          },
+          {
+            "skipped": "the face is not horizontal at a model level",
+            "way": "level_plane"
+          },
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "PlanarFace",
+              "face_horizontal": true,
+              "face_normal": [
+                -0.0,
+                -0.0,
+                -1.0
+              ],
+              "face_vertical": false,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Ceilings",
+              "host_class": "Ceiling",
+              "host_id": 2876667,
+              "host_type": "CLFS-507 - CEILING, FLUSH SET, SUSPENDED, MOISTURE RESISTANT",
+              "level_id": -1,
+              "level_match": {
+                "at_level": false,
+                "delta_mm": -544.99999999999739,
+                "level": "LEVEL 01"
+              },
+              "mirrored": false,
+              "moved_mm": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "point_mm": [
+                16718.807627850023,
+                7727.4999999994825,
+                2850.0000000000027
+              ],
+              "room": "00.03",
+              "work_plane_flipped": false,
+              "x_axis": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                0.0,
+                -1.0,
+                0.0
+              ],
+              "z_axis": [
+                0.0,
+                0.0,
+                -1.0
+              ]
+            },
+            "info": {
+              "candidates": 7,
+              "category": "Ceilings",
+              "element": 2876667,
+              "height_difference_mm": -1.6243006939475892e-12,
+              "top": false
+            },
+            "way": "found_horizontal"
+          },
+          {
+            "skipped": "the face is not vertical",
+            "way": "found_wall_side"
+          },
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "PlanarFace",
+              "face_horizontal": true,
+              "face_normal": [
+                -0.0,
+                -0.0,
+                -1.0
+              ],
+              "face_vertical": false,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Ceilings",
+              "host_class": "Ceiling",
+              "host_id": 2876667,
+              "host_type": "CLFS-507 - CEILING, FLUSH SET, SUSPENDED, MOISTURE RESISTANT",
+              "level_id": -1,
+              "level_match": {
+                "at_level": false,
+                "delta_mm": -544.99999999999739,
+                "level": "LEVEL 01"
+              },
+              "mirrored": false,
+              "moved_mm": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "point_mm": [
+                16718.807627850023,
+                7727.4999999994825,
+                2850.0000000000027
+              ],
+              "room": "00.03",
+              "work_plane_flipped": false,
+              "x_axis": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                0.0,
+                -1.0,
+                0.0
+              ],
+              "z_axis": [
+                0.0,
+                0.0,
+                -1.0
+              ]
+            },
+            "info": {
+              "found_in": "instance geometry",
+              "searched": {
+                "instance": {
+                  "faces": 6,
+                  "holding_the_point": 1,
+                  "nearest_mm": 1.6243006939475892e-12,
+                  "normal_matches": 1,
+                  "planar": 6,
+                  "with_reference": 6
+                },
+                "symbol": {}
+              }
+            },
+            "way": "refound_same_host"
+          }
+        ]
+      },
+      {
+        "original": {
+          "elevation_from_level_mm": 212.75145835447304,
+          "face_class": "PlanarFace",
+          "face_horizontal": true,
+          "face_normal": [
+            0.0,
+            0.0523359562429455,
+            0.99862953475457394
+          ],
+          "face_vertical": false,
+          "facing_flipped": false,
+          "family": "SEQ-Photovoltaic Cells",
+          "hand_flipped": false,
+          "has_host_face": true,
+          "host_category": "Roofs",
+          "host_class": "FootPrintRoof",
+          "host_id": 2894233,
+          "host_type": "Lysaght Longline 305",
+          "id": 3229107,
+          "in_the_room": false,
+          "level_id": -1,
+          "level_match": {
+            "at_level": false,
+            "delta_mm": 212.75145835447088,
+            "level": "LEVEL 02"
+          },
+          "mirrored": false,
+          "point_mm": [
+            4342.4399999999969,
+            4051.0048868431891,
+            7057.7514583544717
+          ],
+          "room": null,
+          "work_plane_flipped": false,
+          "x_axis": [
+            -1.0,
+            2.3154041761232422e-15,
+            -1.213451910133026e-16
+          ],
+          "y_axis": [
+            -2.318581711777915e-15,
+            -0.99862953475457394,
+            0.0523359562429455
+          ],
+          "z_axis": [
+            0.0,
+            0.0523359562429455,
+            0.99862953475457394
+          ]
+        },
+        "trials": [
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "PlanarFace",
+              "face_horizontal": true,
+              "face_normal": [
+                0.0,
+                0.0523359562429455,
+                0.99862953475457394
+              ],
+              "face_vertical": false,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Roofs",
+              "host_class": "FootPrintRoof",
+              "host_id": 2894233,
+              "host_type": "Lysaght Longline 305",
+              "level_id": -1,
+              "level_match": {
+                "at_level": false,
+                "delta_mm": 212.75145835446872,
+                "level": "LEVEL 02"
+              },
+              "mirrored": false,
+              "moved_mm": [
+                0.0,
+                -1.6243006939475892e-12,
+                -2.1657342585967854e-12
+              ],
+              "point_mm": [
+                4342.4399999999969,
+                4051.0048868431873,
+                7057.7514583544698
+              ],
+              "room": null,
+              "work_plane_flipped": false,
+              "x_axis": [
+                -1.0,
+                2.3154041761232434e-15,
+                -1.2134519101330267e-16
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                -2.3185817117779162e-15,
+                -0.99862953475457394,
+                0.0523359562429455
+              ],
+              "z_axis": [
+                0.0,
+                0.0523359562429455,
+                0.99862953475457394
+              ]
+            },
+            "info": {},
+            "way": "same_face"
+          },
+          {
+            "skipped": "the face is not horizontal at a model level",
+            "way": "level_plane"
+          },
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "PlanarFace",
+              "face_horizontal": true,
+              "face_normal": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "face_vertical": false,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Floors",
+              "host_class": "Floor",
+              "host_id": 3210431,
+              "host_type": "FL-601_HARDWOOD TIMBER FLOORING",
+              "level_id": -1,
+              "level_match": {
+                "at_level": true,
+                "delta_mm": -1.6243006939475892e-12,
+                "level": "LEVEL 01"
+              },
+              "mirrored": false,
+              "moved_mm": [
+                0.0,
+                -1.0828671292983927e-12,
+                -3662.7514583544735
+              ],
+              "point_mm": [
+                4342.4399999999969,
+                4051.0048868431877,
+                3394.9999999999986
+              ],
+              "room": "01.07",
+              "work_plane_flipped": false,
+              "x_axis": [
+                -1.0,
+                2.3154041761232422e-15,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                -2.3154041761232422e-15,
+                -1.0,
+                0.0
+              ],
+              "z_axis": [
+                0.0,
+                0.0,
+                1.0
+              ]
+            },
+            "info": {
+              "candidates": 4,
+              "category": "Floors",
+              "element": 3210431,
+              "height_difference_mm": -3662.7514583544717,
+              "top": true
+            },
+            "way": "found_horizontal"
+          },
+          {
+            "skipped": "the face is not vertical",
+            "way": "found_wall_side"
+          },
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "PlanarFace",
+              "face_horizontal": true,
+              "face_normal": [
+                0.0,
+                0.0523359562429455,
+                0.99862953475457394
+              ],
+              "face_vertical": false,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Roofs",
+              "host_class": "FootPrintRoof",
+              "host_id": 2894233,
+              "host_type": "Lysaght Longline 305",
+              "level_id": -1,
+              "level_match": {
+                "at_level": false,
+                "delta_mm": 212.75145835446872,
+                "level": "LEVEL 02"
+              },
+              "mirrored": false,
+              "moved_mm": [
+                0.0,
+                -2.1657342585967854e-12,
+                -2.1657342585967854e-12
+              ],
+              "point_mm": [
+                4342.4399999999969,
+                4051.0048868431868,
+                7057.7514583544698
+              ],
+              "room": null,
+              "work_plane_flipped": false,
+              "x_axis": [
+                -1.0,
+                2.3154041761232434e-15,
+                -1.2134519101330267e-16
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                -2.3185817117779162e-15,
+                -0.99862953475457394,
+                0.0523359562429455
+              ],
+              "z_axis": [
+                0.0,
+                0.0523359562429455,
+                0.99862953475457394
+              ]
+            },
+            "info": {
+              "found_in": "instance geometry",
+              "searched": {
+                "instance": {
+                  "faces": 8,
+                  "holding_the_point": 1,
+                  "nearest_mm": 2.1657342585967854e-12,
+                  "normal_matches": 1,
+                  "planar": 8,
+                  "with_reference": 8
+                },
+                "symbol": {}
+              }
+            },
+            "way": "refound_same_host"
+          }
+        ]
+      },
+      {
+        "original": {
+          "elevation_from_level_mm": 0.0,
+          "face_class": "PlanarFace",
+          "face_horizontal": true,
+          "face_normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "face_vertical": false,
+          "facing_flipped": false,
+          "family": "DRAIN_FLOOR_SQUARE_WITH_TILE_INSET_HYDR_002",
+          "hand_flipped": false,
+          "has_host_face": true,
+          "host_category": "Floors",
+          "host_class": "Floor",
+          "host_id": 3210238,
+          "host_type": "FL-401_PORCELANE TILE FLOOR FINISH",
+          "id": 3252022,
+          "in_the_room": false,
+          "level_id": -1,
+          "level_match": {
+            "at_level": true,
+            "delta_mm": -1.6243006939475892e-12,
+            "level": "LEVEL 01"
+          },
+          "mirrored": false,
+          "point_mm": [
+            4285.3076278500994,
+            5619.9999999995616,
+            3394.9999999999986
+          ],
+          "room": "01.08",
+          "work_plane_flipped": false,
+          "x_axis": [
+            1.0,
+            5.9952043329758453e-15,
+            0.0
+          ],
+          "y_axis": [
+            -5.9952043329758453e-15,
+            1.0,
+            0.0
+          ],
+          "z_axis": [
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        "trials": [
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": null,
+              "face_horizontal": false,
+              "face_normal": null,
+              "face_vertical": false,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": false,
+              "host_category": null,
+              "host_class": null,
+              "host_id": null,
+              "host_type": null,
+              "level_id": -1,
+              "level_match": null,
+              "mirrored": false,
+              "moved_mm": [
+                -1.0828671292983927e-12,
+                0.0,
+                0.0
+              ],
+              "point_mm": [
+                4285.3076278500985,
+                5619.9999999995616,
+                3394.9999999999986
+              ],
+              "room": "01.08",
+              "work_plane_flipped": false,
+              "x_axis": [
+                1.0,
+                5.9952043329758453e-15,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                -5.9952043329758453e-15,
+                1.0,
+                0.0
+              ],
+              "z_axis": [
+                0.0,
+                -0.0,
+                1.0
+              ]
+            },
+            "info": {},
+            "way": "same_face"
+          },
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": null,
+              "face_horizontal": false,
+              "face_normal": null,
+              "face_vertical": false,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Levels",
+              "host_class": "Level",
+              "host_id": 290501,
+              "host_type": "LEVEL 01",
+              "level_id": -1,
+              "level_match": null,
+              "mirrored": false,
+              "moved_mm": [
+                1.624300693947589e-11,
+                3.4651748137548567e-11,
+                0.0
+              ],
+              "point_mm": [
+                4285.3076278501158,
+                5619.9999999995962,
+                3394.9999999999986
+              ],
+              "room": "01.08",
+              "work_plane_flipped": false,
+              "x_axis": [
+                1.0,
+                8.897288239495537e-15,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 1.6627715963641687e-13,
+              "y_axis": [
+                -8.897288239495537e-15,
+                1.0,
+                -0.0
+              ],
+              "z_axis": [
+                -0.0,
+                0.0,
+                1.0
+              ]
+            },
+            "info": {
+              "level": "LEVEL 01"
+            },
+            "way": "level_plane"
+          },
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "PlanarFace",
+              "face_horizontal": true,
+              "face_normal": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "face_vertical": false,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Floors",
+              "host_class": "Floor",
+              "host_id": 5500711,
+              "host_type": "15mm TIMBER FLOORING BUILD UP",
+              "level_id": -1,
+              "level_match": {
+                "at_level": false,
+                "delta_mm": -70.000000000001407,
+                "level": "LEVEL 01"
+              },
+              "mirrored": false,
+              "moved_mm": [
+                -1.0828671292983927e-12,
+                0.0,
+                -69.999999999999787
+              ],
+              "point_mm": [
+                4285.3076278500985,
+                5619.9999999995616,
+                3324.9999999999991
+              ],
+              "room": "01.08",
+              "work_plane_flipped": false,
+              "x_axis": [
+                1.0,
+                5.9952043329758453e-15,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                -5.9952043329758453e-15,
+                1.0,
+                0.0
+              ],
+              "z_axis": [
+                0.0,
+                -0.0,
+                1.0
+              ]
+            },
+            "info": {
+              "candidates": 5,
+              "category": "Floors",
+              "element": 5500711,
+              "height_difference_mm": -69.999999999998167,
+              "top": true
+            },
+            "way": "found_horizontal"
+          },
+          {
+            "skipped": "the face is not vertical",
+            "way": "found_wall_side"
+          },
+          {
+            "searched": {
+              "instance": {
+                "faces": 23,
+                "nearest_mm": 23.000000000000185,
+                "normal_matches": 4,
+                "planar": 23,
+                "with_reference": 23
+              },
+              "symbol": {}
+            },
+            "skipped": "no face of the host with that normal holds the point",
+            "way": "refound_same_host"
+          }
+        ]
+      },
+      {
+        "original": {
+          "elevation_from_level_mm": 0.0,
+          "face_class": null,
+          "face_horizontal": false,
+          "face_normal": null,
+          "face_vertical": false,
+          "facing_flipped": false,
+          "family": "Tap_Mixer_Wall_Basin_Bath_HYTP_006",
+          "hand_flipped": false,
+          "has_host_face": false,
+          "host_category": "Levels",
+          "host_class": "Level",
+          "host_id": 290501,
+          "host_type": "LEVEL 01",
+          "id": 4069042,
+          "in_the_room": false,
+          "level_id": -1,
+          "level_match": null,
+          "mirrored": false,
+          "point_mm": [
+            18191.307627850048,
+            7727.4999999995071,
+            3395.0000000000005
+          ],
+          "room": "01.03",
+          "work_plane_flipped": false,
+          "x_axis": [
+            -5.3290705182007514e-15,
+            -1.0,
+            0.0
+          ],
+          "y_axis": [
+            1.0,
+            -5.3290705182007514e-15,
+            0.0
+          ],
+          "z_axis": [
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        "trials": [
+          {
+            "skipped": "no reference",
+            "way": "same_face"
+          },
+          {
+            "skipped": "the face is not horizontal at a model level",
+            "way": "level_plane"
+          },
+          {
+            "skipped": "the face is not horizontal",
+            "way": "found_horizontal"
+          },
+          {
+            "skipped": "the face is not vertical",
+            "way": "found_wall_side"
+          },
+          {
+            "skipped": "no host or no face normal",
+            "way": "refound_same_host"
+          }
+        ]
+      },
+      {
+        "original": {
+          "elevation_from_level_mm": 2444.9999999999991,
+          "face_class": "PlanarFace",
+          "face_horizontal": true,
+          "face_normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "face_vertical": false,
+          "facing_flipped": false,
+          "family": "Access Hatch_SEQ",
+          "hand_flipped": false,
+          "has_host_face": true,
+          "host_category": "Floors",
+          "host_class": "Floor",
+          "host_id": 4292467,
+          "host_type": "Concrete_Insitu_150mm",
+          "id": 4822098,
+          "in_the_room": false,
+          "level_id": -1,
+          "level_match": {
+            "at_level": false,
+            "delta_mm": -500.00000000000165,
+            "level": "LEVEL 01"
+          },
+          "mirrored": false,
+          "point_mm": [
+            10345.307627850079,
+            -7177.8878576110565,
+            2894.9999999999986
+          ],
+          "room": null,
+          "work_plane_flipped": false,
+          "x_axis": [
+            1.069988946691806e-14,
+            1.0,
+            0.0
+          ],
+          "y_axis": [
+            -1.0,
+            1.069988946691806e-14,
+            0.0
+          ],
+          "z_axis": [
+            0.0,
+            -0.0,
+            1.0
+          ]
+        },
+        "trials": [
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": null,
+              "face_horizontal": false,
+              "face_normal": null,
+              "face_vertical": false,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": false,
+              "host_category": null,
+              "host_class": null,
+              "host_id": null,
+              "host_type": null,
+              "level_id": -1,
+              "level_match": null,
+              "mirrored": false,
+              "moved_mm": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "point_mm": [
+                10345.307627850079,
+                -7177.8878576110565,
+                2894.9999999999986
+              ],
+              "room": null,
+              "work_plane_flipped": false,
+              "x_axis": [
+                1.069988946691806e-14,
+                1.0,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                -1.0,
+                1.069988946691806e-14,
+                0.0
+              ],
+              "z_axis": [
+                0.0,
+                -0.0,
+                1.0
+              ]
+            },
+            "info": {},
+            "way": "same_face"
+          },
+          {
+            "skipped": "the face is not horizontal at a model level",
+            "way": "level_plane"
+          },
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "PlanarFace",
+              "face_horizontal": true,
+              "face_normal": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "face_vertical": false,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Floors",
+              "host_class": "Floor",
+              "host_id": 4293366,
+              "host_type": "Concrete_Insitu_170mm",
+              "level_id": -1,
+              "level_match": {
+                "at_level": false,
+                "delta_mm": 1344.9999999999973,
+                "level": "LEVEL 00"
+              },
+              "mirrored": false,
+              "moved_mm": [
+                -4.3314685171935709e-12,
+                0.0,
+                -1100.0000000000005
+              ],
+              "point_mm": [
+                10345.307627850074,
+                -7177.8878576110565,
+                1794.9999999999982
+              ],
+              "room": null,
+              "work_plane_flipped": false,
+              "x_axis": [
+                1.069988946691806e-14,
+                1.0,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                -1.0,
+                1.069988946691806e-14,
+                0.0
+              ],
+              "z_axis": [
+                0.0,
+                0.0,
+                1.0
+              ]
+            },
+            "info": {
+              "candidates": 1,
+              "category": "Floors",
+              "element": 4293366,
+              "height_difference_mm": -1099.9999999999984,
+              "top": true
+            },
+            "way": "found_horizontal"
+          },
+          {
+            "skipped": "the face is not vertical",
+            "way": "found_wall_side"
+          },
+          {
+            "searched": {
+              "instance": {
+                "faces": 10,
+                "normal_matches": 1,
+                "planar": 10,
+                "with_reference": 10
+              },
+              "symbol": {}
+            },
+            "skipped": "no face of the host with that normal holds the point",
+            "way": "refound_same_host"
+          }
+        ]
+      },
+      {
+        "original": {
+          "elevation_from_level_mm": -1595.0000000000025,
+          "face_class": null,
+          "face_horizontal": false,
+          "face_normal": null,
+          "face_vertical": false,
+          "facing_flipped": false,
+          "family": "Finish_Wall_Void_064_GEN",
+          "hand_flipped": false,
+          "has_host_face": true,
+          "host_category": "Generic Models",
+          "host_class": "FamilyInstance",
+          "host_id": 4002628,
+          "host_type": "WLWA-011.1 WALL FINISH FEATURE Tile,Subway, ceramic, to full height",
+          "id": 4837421,
+          "in_the_room": false,
+          "level_id": -1,
+          "level_match": null,
+          "mirrored": false,
+          "point_mm": [
+            18190.307627850045,
+            7472.7499999994952,
+            1799.9999999999977
+          ],
+          "room": "00.03",
+          "work_plane_flipped": false,
+          "x_axis": [
+            -4.496403249731884e-15,
+            -1.0,
+            0.0
+          ],
+          "y_axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "z_axis": [
+            -1.0,
+            4.496403249731884e-15,
+            0.0
+          ]
+        },
+        "trials": [
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": null,
+              "face_horizontal": false,
+              "face_normal": null,
+              "face_vertical": false,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Generic Models",
+              "host_class": "FamilyInstance",
+              "host_id": 4002628,
+              "host_type": "WLWA-011.1 WALL FINISH FEATURE Tile,Subway, ceramic, to full height",
+              "level_id": -1,
+              "level_match": null,
+              "mirrored": false,
+              "moved_mm": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "point_mm": [
+                18190.307627850045,
+                7472.7499999994952,
+                1799.9999999999977
+              ],
+              "room": "00.03",
+              "work_plane_flipped": false,
+              "x_axis": [
+                -4.496403249731884e-15,
+                -1.0,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "z_axis": [
+                -1.0,
+                4.496403249731884e-15,
+                0.0
+              ]
+            },
+            "info": {},
+            "way": "same_face"
+          },
+          {
+            "skipped": "the face is not horizontal at a model level",
+            "way": "level_plane"
+          },
+          {
+            "skipped": "the face is not horizontal",
+            "way": "found_horizontal"
+          },
+          {
+            "skipped": "the face is not vertical",
+            "way": "found_wall_side"
+          },
+          {
+            "skipped": "no host or no face normal",
+            "way": "refound_same_host"
+          }
+        ]
+      },
+      {
+        "original": {
+          "elevation_from_level_mm": -1670.0000000000005,
+          "face_class": "PlanarFace",
+          "face_horizontal": false,
+          "face_normal": [
+            -1.0,
+            4.496403249731884e-15,
+            0.0
+          ],
+          "face_vertical": true,
+          "facing_flipped": false,
+          "family": "Finish_Wall_Void_064_GEN",
+          "hand_flipped": false,
+          "has_host_face": true,
+          "host_category": "Generic Models",
+          "host_class": "FamilyInstance",
+          "host_id": 4002628,
+          "host_type": "WLWA-011.1 WALL FINISH FEATURE Tile,Subway, ceramic, to full height",
+          "id": 4839012,
+          "in_the_room": false,
+          "level_id": -1,
+          "level_match": null,
+          "mirrored": false,
+          "point_mm": [
+            18190.307627850048,
+            8634.9999999995052,
+            1724.9999999999998
+          ],
+          "room": "00.03",
+          "work_plane_flipped": false,
+          "x_axis": [
+            -4.496403249731884e-15,
+            -1.0,
+            0.0
+          ],
+          "y_axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "z_axis": [
+            -1.0,
+            4.496403249731884e-15,
+            0.0
+          ]
+        },
+        "trials": [
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "PlanarFace",
+              "face_horizontal": false,
+              "face_normal": [
+                -1.0,
+                4.496403249731884e-15,
+                0.0
+              ],
+              "face_vertical": true,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Generic Models",
+              "host_class": "FamilyInstance",
+              "host_id": 4002628,
+              "host_type": "WLWA-011.1 WALL FINISH FEATURE Tile,Subway, ceramic, to full height",
+              "level_id": -1,
+              "level_match": null,
+              "mirrored": false,
+              "moved_mm": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "point_mm": [
+                18190.307627850048,
+                8634.9999999995052,
+                1724.9999999999998
+              ],
+              "room": "00.03",
+              "work_plane_flipped": false,
+              "x_axis": [
+                -4.496403249731884e-15,
+                -1.0,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "z_axis": [
+                -1.0,
+                4.496403249731884e-15,
+                0.0
+              ]
+            },
+            "info": {},
+            "way": "same_face"
+          },
+          {
+            "skipped": "the face is not horizontal at a model level",
+            "way": "level_plane"
+          },
+          {
+            "skipped": "the face is not horizontal",
+            "way": "found_horizontal"
+          },
+          {
+            "error": "Reference direction is parallel to face normal at insertion point.\r\nParameter name: multiple",
+            "way": "found_wall_side"
+          },
+          {
+            "searched": {
+              "instance": {
+                "faces": 14,
+                "normal_matches": 1,
+                "planar": 14,
+                "with_reference": 14
+              },
+              "symbol": {}
+            },
+            "skipped": "no face of the host with that normal holds the point",
+            "way": "refound_same_host"
+          }
+        ]
+      },
+      {
+        "original": {
+          "elevation_from_level_mm": 1100.0000000000155,
+          "face_class": "PlanarFace",
+          "face_horizontal": false,
+          "face_normal": [
+            -1.0,
+            4.496403249731884e-15,
+            0.0
+          ],
+          "face_vertical": true,
+          "facing_flipped": false,
+          "family": "MIXER_BATH_SHOWER_HYTP_120",
+          "hand_flipped": false,
+          "has_host_face": true,
+          "host_category": "Generic Models",
+          "host_class": "FamilyInstance",
+          "host_id": 4002628,
+          "host_type": "WLWA-011.1 WALL FINISH FEATURE Tile,Subway, ceramic, to full height",
+          "id": 4848272,
+          "in_the_room": false,
+          "level_id": -1,
+          "level_match": null,
+          "mirrored": false,
+          "point_mm": [
+            18190.307627850045,
+            8016.4999999995007,
+            1550.0000000000166
+          ],
+          "room": "00.03",
+          "work_plane_flipped": false,
+          "x_axis": [
+            -4.496403249731884e-15,
+            -1.0,
+            0.0
+          ],
+          "y_axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "z_axis": [
+            -1.0,
+            4.496403249731884e-15,
+            0.0
+          ]
+        },
+        "trials": [
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "PlanarFace",
+              "face_horizontal": false,
+              "face_normal": [
+                -1.0,
+                4.496403249731884e-15,
+                0.0
+              ],
+              "face_vertical": true,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Generic Models",
+              "host_class": "FamilyInstance",
+              "host_id": 4002628,
+              "host_type": "WLWA-011.1 WALL FINISH FEATURE Tile,Subway, ceramic, to full height",
+              "level_id": -1,
+              "level_match": null,
+              "mirrored": false,
+              "moved_mm": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "point_mm": [
+                18190.307627850045,
+                8016.4999999995007,
+                1550.0000000000166
+              ],
+              "room": "00.03",
+              "work_plane_flipped": false,
+              "x_axis": [
+                -4.496403249731884e-15,
+                -1.0,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "z_axis": [
+                -1.0,
+                4.496403249731884e-15,
+                0.0
+              ]
+            },
+            "info": {},
+            "way": "same_face"
+          },
+          {
+            "skipped": "the face is not horizontal at a model level",
+            "way": "level_plane"
+          },
+          {
+            "skipped": "the face is not horizontal",
+            "way": "found_horizontal"
+          },
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "PlanarFace",
+              "face_horizontal": false,
+              "face_normal": [
+                -1.0,
+                1.9772516377639391e-15,
+                0.0
+              ],
+              "face_vertical": true,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Walls",
+              "host_class": "Wall",
+              "host_id": 3222898,
+              "host_type": "L12d - 105mm WALL LINING FC",
+              "level_id": -1,
+              "level_match": null,
+              "mirrored": false,
+              "moved_mm": [
+                15.999999999996362,
+                0.0,
+                0.0
+              ],
+              "point_mm": [
+                18206.307627850041,
+                8016.4999999995007,
+                1550.0000000000166
+              ],
+              "room": "00.03",
+              "work_plane_flipped": false,
+              "x_axis": [
+                -1.9772516377639391e-15,
+                -1.0,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 1.526666247102488e-13,
+              "y_axis": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "z_axis": [
+                -1.0,
+                1.9772516377639391e-15,
+                0.0
+              ]
+            },
+            "info": {
+              "candidates": 6,
+              "distance_mm": 15.999999999994197,
+              "element": 3222898,
+              "side": "exterior"
+            },
+            "way": "found_wall_side"
+          },
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "PlanarFace",
+              "face_horizontal": false,
+              "face_normal": [
+                -1.0,
+                4.496403249731884e-15,
+                0.0
+              ],
+              "face_vertical": true,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Generic Models",
+              "host_class": "FamilyInstance",
+              "host_id": 4002628,
+              "host_type": "WLWA-011.1 WALL FINISH FEATURE Tile,Subway, ceramic, to full height",
+              "level_id": -1,
+              "level_match": null,
+              "mirrored": false,
+              "moved_mm": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "point_mm": [
+                18190.307627850045,
+                8016.4999999995007,
+                1550.0000000000166
+              ],
+              "room": "00.03",
+              "work_plane_flipped": false,
+              "x_axis": [
+                -4.496403249731884e-15,
+                -1.0,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "z_axis": [
+                -1.0,
+                4.496403249731884e-15,
+                0.0
+              ]
+            },
+            "info": {
+              "found_in": "instance geometry",
+              "searched": {
+                "instance": {
+                  "faces": 14,
+                  "holding_the_point": 1,
+                  "nearest_mm": 2.1657342585967854e-12,
+                  "normal_matches": 1,
+                  "planar": 14,
+                  "with_reference": 14
+                },
+                "symbol": {}
+              }
+            },
+            "way": "refound_same_host"
+          }
+        ]
+      },
+      {
+        "original": {
+          "elevation_from_level_mm": -173.23529411764682,
+          "face_class": null,
+          "face_horizontal": false,
+          "face_normal": null,
+          "face_vertical": false,
+          "facing_flipped": false,
+          "family": "TreadNosing_GEN",
+          "hand_flipped": false,
+          "has_host_face": true,
+          "host_category": "Stairs",
+          "host_class": "Stairs",
+          "host_id": 2397406,
+          "host_type": "Stair",
+          "id": 4896445,
+          "in_the_room": false,
+          "level_id": -1,
+          "level_match": null,
+          "mirrored": false,
+          "point_mm": [
+            9313.7198418623157,
+            6844.9999999995498,
+            3221.7647058823518
+          ],
+          "room": "01.12",
+          "work_plane_flipped": false,
+          "x_axis": [
+            1.2139104456549636e-14,
+            -1.0,
+            0.0
+          ],
+          "y_axis": [
+            1.0,
+            1.2139104456549636e-14,
+            0.0
+          ],
+          "z_axis": [
+            -0.0,
+            0.0,
+            1.0
+          ]
+        },
+        "trials": [
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": null,
+              "face_horizontal": false,
+              "face_normal": null,
+              "face_vertical": false,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Stairs",
+              "host_class": "Stairs",
+              "host_id": 2397406,
+              "host_type": "Stair",
+              "level_id": -1,
+              "level_match": null,
+              "mirrored": false,
+              "moved_mm": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "point_mm": [
+                9313.7198418623157,
+                6844.9999999995498,
+                3221.7647058823518
+              ],
+              "room": "01.12",
+              "work_plane_flipped": false,
+              "x_axis": [
+                1.1403392895416231e-14,
+                -1.0,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": -3.8166656177562201e-14,
+              "y_axis": [
+                1.0,
+                1.1403392895416231e-14,
+                0.0
+              ],
+              "z_axis": [
+                -0.0,
+                0.0,
+                1.0
+              ]
+            },
+            "info": {},
+            "way": "same_face"
+          },
+          {
+            "skipped": "the face is not horizontal at a model level",
+            "way": "level_plane"
+          },
+          {
+            "skipped": "the face is not horizontal",
+            "way": "found_horizontal"
+          },
+          {
+            "skipped": "the face is not vertical",
+            "way": "found_wall_side"
+          },
+          {
+            "skipped": "no host or no face normal",
+            "way": "refound_same_host"
+          }
+        ]
+      },
+      {
+        "original": {
+          "elevation_from_level_mm": 2619.9999999999991,
+          "face_class": "PlanarFace",
+          "face_horizontal": true,
+          "face_normal": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "face_vertical": false,
+          "facing_flipped": false,
+          "family": "LIGHT_LINEAR_90_LFX",
+          "hand_flipped": false,
+          "has_host_face": true,
+          "host_category": "Floors",
+          "host_class": "Floor",
+          "host_id": 2411209,
+          "host_type": "JOIST ZONE Floor_240mm",
+          "id": 4948199,
+          "in_the_room": false,
+          "level_id": -1,
+          "level_match": {
+            "at_level": false,
+            "delta_mm": -324.99999999999869,
+            "level": "LEVEL 01"
+          },
+          "mirrored": false,
+          "point_mm": [
+            7898.1695781972994,
+            12144.999999999578,
+            3070.0000000000018
+          ],
+          "room": "01.22",
+          "work_plane_flipped": false,
+          "x_axis": [
+            5.0577723827287453e-15,
+            -1.0,
+            0.0
+          ],
+          "y_axis": [
+            -1.0,
+            -5.0577723827287453e-15,
+            -0.0
+          ],
+          "z_axis": [
+            0.0,
+            0.0,
+            -1.0
+          ]
+        },
+        "trials": [
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "PlanarFace",
+              "face_horizontal": true,
+              "face_normal": [
+                0.0,
+                0.0,
+                -1.0
+              ],
+              "face_vertical": false,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Floors",
+              "host_class": "Floor",
+              "host_id": 2411209,
+              "host_type": "JOIST ZONE Floor_240mm",
+              "level_id": -1,
+              "level_match": {
+                "at_level": false,
+                "delta_mm": -324.99999999999869,
+                "level": "LEVEL 01"
+              },
+              "mirrored": false,
+              "moved_mm": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "point_mm": [
+                7898.1695781972994,
+                12144.999999999578,
+                3070.0000000000018
+              ],
+              "room": "01.22",
+              "work_plane_flipped": false,
+              "x_axis": [
+                5.0577723827287453e-15,
+                -1.0,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                -1.0,
+                -5.0577723827287453e-15,
+                -0.0
+              ],
+              "z_axis": [
+                0.0,
+                0.0,
+                -1.0
+              ]
+            },
+            "info": {},
+            "way": "same_face"
+          },
+          {
+            "skipped": "the face is not horizontal at a model level",
+            "way": "level_plane"
+          },
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "PlanarFace",
+              "face_horizontal": true,
+              "face_normal": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "face_vertical": false,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Floors",
+              "host_class": "Floor",
+              "host_id": 5078669,
+              "host_type": "INS-107_Insulation_BRADFORD GOLD_140mm (R2.5)",
+              "level_id": -1,
+              "level_match": {
+                "at_level": false,
+                "delta_mm": -185.00000000000179,
+                "level": "LEVEL 01"
+              },
+              "mirrored": false,
+              "moved_mm": [
+                0.0,
+                0.0,
+                139.99999999999687
+              ],
+              "point_mm": [
+                7898.1695781972994,
+                12144.999999999578,
+                3209.9999999999986
+              ],
+              "room": "01.01",
+              "work_plane_flipped": false,
+              "x_axis": [
+                5.0577723827287453e-15,
+                -1.0,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                1.0,
+                5.0577723827287453e-15,
+                0.0
+              ],
+              "z_axis": [
+                0.0,
+                -0.0,
+                1.0
+              ]
+            },
+            "info": {
+              "candidates": 4,
+              "category": "Floors",
+              "element": 5078669,
+              "height_difference_mm": 139.99999999999849,
+              "top": true
+            },
+            "way": "found_horizontal"
+          },
+          {
+            "skipped": "the face is not vertical",
+            "way": "found_wall_side"
+          },
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "PlanarFace",
+              "face_horizontal": true,
+              "face_normal": [
+                0.0,
+                0.0,
+                -1.0
+              ],
+              "face_vertical": false,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Floors",
+              "host_class": "Floor",
+              "host_id": 2411209,
+              "host_type": "JOIST ZONE Floor_240mm",
+              "level_id": -1,
+              "level_match": {
+                "at_level": false,
+                "delta_mm": -324.99999999999869,
+                "level": "LEVEL 01"
+              },
+              "mirrored": false,
+              "moved_mm": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "point_mm": [
+                7898.1695781972994,
+                12144.999999999578,
+                3070.0000000000018
+              ],
+              "room": "01.22",
+              "work_plane_flipped": false,
+              "x_axis": [
+                5.0577723827287453e-15,
+                -1.0,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                -1.0,
+                -5.0577723827287453e-15,
+                -0.0
+              ],
+              "z_axis": [
+                0.0,
+                0.0,
+                -1.0
+              ]
+            },
+            "info": {
+              "found_in": "instance geometry",
+              "searched": {
+                "instance": {
+                  "faces": 26,
+                  "holding_the_point": 1,
+                  "nearest_mm": 1.6243006939475892e-12,
+                  "normal_matches": 1,
+                  "planar": 26,
+                  "with_reference": 26
+                },
+                "symbol": {}
+              }
+            },
+            "way": "refound_same_host"
+          }
+        ]
+      },
+      {
+        "original": {
+          "elevation_from_level_mm": 8.5783442700496835,
+          "face_class": "RuledFace",
+          "face_horizontal": false,
+          "face_normal": null,
+          "face_vertical": false,
+          "facing_flipped": false,
+          "family": "DRAIN_FLOOR_TRENCH_WITH_TILE_INSET_HYDR_001",
+          "hand_flipped": false,
+          "has_host_face": true,
+          "host_category": "Floors",
+          "host_class": "Floor",
+          "host_id": 3890518,
+          "host_type": "Concrete_DriveWay_120mm",
+          "id": 4958665,
+          "in_the_room": false,
+          "level_id": -1,
+          "level_match": null,
+          "mirrored": false,
+          "point_mm": [
+            13824.082040307227,
+            -16.701087029915357,
+            458.57834427004889
+          ],
+          "room": "EX.05",
+          "work_plane_flipped": false,
+          "x_axis": [
+            0.99999999843049436,
+            -7.3166399317229177e-06,
+            -5.5547081700381685e-05
+          ],
+          "y_axis": [
+            1.7138691025838138e-07,
+            0.99183109117392976,
+            -0.1275581694000931
+          ],
+          "z_axis": [
+            5.6026619850267165e-05,
+            0.12755816919036977,
+            0.99183108961849897
+          ]
+        },
+        "trials": [
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "RuledFace",
+              "face_horizontal": false,
+              "face_normal": null,
+              "face_vertical": false,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Floors",
+              "host_class": "Floor",
+              "host_id": 3890518,
+              "host_type": "Concrete_DriveWay_120mm",
+              "level_id": -1,
+              "level_match": null,
+              "mirrored": false,
+              "moved_mm": [
+                2.1657342585967854e-12,
+                0.0,
+                6.7679195581149545e-14
+              ],
+              "point_mm": [
+                13824.082040307228,
+                -16.701087029915357,
+                458.57834427004894
+              ],
+              "room": "EX.05",
+              "work_plane_flipped": false,
+              "x_axis": [
+                -0.99999990369038239,
+                -0.00042459076183741658,
+                0.00011109415286817893
+              ],
+              "x_axis_dot": -0.99999990518525506,
+              "x_axis_turn_deg": -179.97525352785644,
+              "y_axis": [
+                0.00043529328470277346,
+                -0.99183100031985594,
+                0.12755813311690606
+              ],
+              "z_axis": [
+                5.6026619850267165e-05,
+                0.12755816919036977,
+                0.99183108961849897
+              ]
+            },
+            "info": {},
+            "way": "same_face"
+          },
+          {
+            "skipped": "the face is not horizontal at a model level",
+            "way": "level_plane"
+          },
+          {
+            "skipped": "the face is not horizontal",
+            "way": "found_horizontal"
+          },
+          {
+            "skipped": "the face is not vertical",
+            "way": "found_wall_side"
+          },
+          {
+            "skipped": "no host or no face normal",
+            "way": "refound_same_host"
+          }
+        ]
+      },
+      {
+        "original": {
+          "elevation_from_level_mm": -1645.0,
+          "face_class": "PlanarFace",
+          "face_horizontal": true,
+          "face_normal": [
+            0.0,
+            0.0,
+            1.0000000000000002
+          ],
+          "face_vertical": false,
+          "facing_flipped": false,
+          "family": "Pool_SkimmerBox",
+          "hand_flipped": false,
+          "has_host_face": true,
+          "host_category": "Floors",
+          "host_class": "Floor",
+          "host_id": 5084277,
+          "host_type": "Concrete_Insitu_200mm",
+          "id": 5090228,
+          "in_the_room": false,
+          "level_id": -1,
+          "level_match": {
+            "at_level": false,
+            "delta_mm": 1299.9999999999973,
+            "level": "LEVEL 00"
+          },
+          "mirrored": false,
+          "point_mm": [
+            6252.5081514828553,
+            28496.143649008805,
+            1749.9999999999984
+          ],
+          "room": "EX.10",
+          "work_plane_flipped": false,
+          "x_axis": [
+            0.85569058080516103,
+            -0.51748780654361914,
+            0.0
+          ],
+          "y_axis": [
+            0.51748780654361914,
+            0.85569058080516103,
+            -0.0
+          ],
+          "z_axis": [
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        "trials": [
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "PlanarFace",
+              "face_horizontal": true,
+              "face_normal": [
+                0.0,
+                0.0,
+                1.0000000000000002
+              ],
+              "face_vertical": false,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Floors",
+              "host_class": "Floor",
+              "host_id": 5084277,
+              "host_type": "Concrete_Insitu_200mm",
+              "level_id": -1,
+              "level_match": {
+                "at_level": false,
+                "delta_mm": 1299.9999999999973,
+                "level": "LEVEL 00"
+              },
+              "mirrored": false,
+              "moved_mm": [
+                1.0828671292983927e-12,
+                0.0,
+                0.0
+              ],
+              "point_mm": [
+                6252.5081514828571,
+                28496.143649008805,
+                1749.9999999999984
+              ],
+              "room": "EX.10",
+              "work_plane_flipped": false,
+              "x_axis": [
+                0.85569058080516103,
+                -0.51748780654361903,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 6.3611093629270335e-15,
+              "y_axis": [
+                0.51748780654361903,
+                0.85569058080516103,
+                -0.0
+              ],
+              "z_axis": [
+                0.0,
+                0.0,
+                1.0
+              ]
+            },
+            "info": {},
+            "way": "same_face"
+          },
+          {
+            "skipped": "the face is not horizontal at a model level",
+            "way": "level_plane"
+          },
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "PlanarFace",
+              "face_horizontal": true,
+              "face_normal": [
+                -0.0,
+                0.0,
+                1.0
+              ],
+              "face_vertical": false,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Floors",
+              "host_class": "Floor",
+              "host_id": 3788908,
+              "host_type": "Lawn_150mm",
+              "level_id": -1,
+              "level_match": {
+                "at_level": true,
+                "delta_mm": -1.8950174762721871e-12,
+                "level": "LEVEL 00"
+              },
+              "mirrored": false,
+              "moved_mm": [
+                4.3314685171935709e-12,
+                8.6629370343871418e-12,
+                -1299.9999999999993
+              ],
+              "point_mm": [
+                6252.5081514828598,
+                28496.143649008813,
+                449.9999999999992
+              ],
+              "room": "EX.10",
+              "work_plane_flipped": false,
+              "x_axis": [
+                0.85569058080516114,
+                -0.51748780654361914,
+                0.0
+              ],
+              "x_axis_dot": 1.0000000000000002,
+              "x_axis_turn_deg": 6.3611093629270335e-15,
+              "y_axis": [
+                0.51748780654361914,
+                0.85569058080516114,
+                -0.0
+              ],
+              "z_axis": [
+                0.0,
+                0.0,
+                1.0
+              ]
+            },
+            "info": {
+              "candidates": 1,
+              "category": "Floors",
+              "element": 3788908,
+              "height_difference_mm": -1299.9999999999973,
+              "top": true
+            },
+            "way": "found_horizontal"
+          },
+          {
+            "skipped": "the face is not vertical",
+            "way": "found_wall_side"
+          },
+          {
+            "searched": {
+              "instance": {
+                "faces": 18,
+                "normal_matches": 1,
+                "planar": 18,
+                "with_reference": 18
+              },
+              "symbol": {}
+            },
+            "skipped": "no face of the host with that normal holds the point",
+            "way": "refound_same_host"
+          }
+        ]
+      },
+      {
+        "original": {
+          "elevation_from_level_mm": 2100.0,
+          "face_class": "PlanarFace",
+          "face_horizontal": false,
+          "face_normal": [
+            -3.3131817765571495e-15,
+            -1.0,
+            0.0
+          ],
+          "face_vertical": true,
+          "facing_flipped": false,
+          "family": "LIGHT_LINEAR_90_LFX",
+          "hand_flipped": false,
+          "has_host_face": true,
+          "host_category": "Walls",
+          "host_class": "Wall",
+          "host_id": 5471267,
+          "host_type": "PT1a - 103mm TIMBER STUD PARTITION",
+          "id": 5188395,
+          "in_the_room": false,
+          "level_id": -1,
+          "level_match": null,
+          "mirrored": false,
+          "point_mm": [
+            9115.3076278500666,
+            6846.9999999995543,
+            2550.0000000000014
+          ],
+          "room": "00.06",
+          "work_plane_flipped": false,
+          "x_axis": [
+            1.0,
+            -3.3131817765571495e-15,
+            0.0
+          ],
+          "y_axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "z_axis": [
+            -3.3131817765571495e-15,
+            -1.0,
+            0.0
+          ]
+        },
+        "trials": [
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "PlanarFace",
+              "face_horizontal": false,
+              "face_normal": [
+                -3.3131817765571495e-15,
+                -1.0,
+                0.0
+              ],
+              "face_vertical": true,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Walls",
+              "host_class": "Wall",
+              "host_id": 5471267,
+              "host_type": "PT1a - 103mm TIMBER STUD PARTITION",
+              "level_id": -1,
+              "level_match": null,
+              "mirrored": false,
+              "moved_mm": [
+                -2.1657342585967854e-12,
+                0.0,
+                0.0
+              ],
+              "point_mm": [
+                9115.3076278500648,
+                6846.9999999995543,
+                2550.0000000000014
+              ],
+              "room": "00.06",
+              "work_plane_flipped": false,
+              "x_axis": [
+                1.0,
+                -3.3131817765571495e-15,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "z_axis": [
+                -3.3131817765571495e-15,
+                -1.0,
+                0.0
+              ]
+            },
+            "info": {},
+            "way": "same_face"
+          },
+          {
+            "skipped": "the face is not horizontal at a model level",
+            "way": "level_plane"
+          },
+          {
+            "skipped": "the face is not horizontal",
+            "way": "found_horizontal"
+          },
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "PlanarFace",
+              "face_horizontal": false,
+              "face_normal": [
+                -3.3131817765571495e-15,
+                -1.0,
+                0.0
+              ],
+              "face_vertical": true,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Walls",
+              "host_class": "Wall",
+              "host_id": 5471267,
+              "host_type": "PT1a - 103mm TIMBER STUD PARTITION",
+              "level_id": -1,
+              "level_match": null,
+              "mirrored": false,
+              "moved_mm": [
+                -2.1657342585967854e-12,
+                0.0,
+                0.0
+              ],
+              "point_mm": [
+                9115.3076278500648,
+                6846.9999999995543,
+                2550.0000000000014
+              ],
+              "room": "00.06",
+              "work_plane_flipped": false,
+              "x_axis": [
+                1.0,
+                -3.3131817765571495e-15,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "z_axis": [
+                -3.3131817765571495e-15,
+                -1.0,
+                0.0
+              ]
+            },
+            "info": {
+              "candidates": 4,
+              "distance_mm": 2.1657342585967854e-12,
+              "element": 5471267,
+              "side": "interior"
+            },
+            "way": "found_wall_side"
+          },
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "PlanarFace",
+              "face_horizontal": false,
+              "face_normal": [
+                -3.3131817765571495e-15,
+                -1.0,
+                0.0
+              ],
+              "face_vertical": true,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Walls",
+              "host_class": "Wall",
+              "host_id": 5471267,
+              "host_type": "PT1a - 103mm TIMBER STUD PARTITION",
+              "level_id": -1,
+              "level_match": null,
+              "mirrored": false,
+              "moved_mm": [
+                -2.1657342585967854e-12,
+                0.0,
+                0.0
+              ],
+              "point_mm": [
+                9115.3076278500648,
+                6846.9999999995543,
+                2550.0000000000014
+              ],
+              "room": "00.06",
+              "work_plane_flipped": false,
+              "x_axis": [
+                1.0,
+                -3.3131817765571495e-15,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "z_axis": [
+                -3.3131817765571495e-15,
+                -1.0,
+                0.0
+              ]
+            },
+            "info": {
+              "found_in": "instance geometry",
+              "searched": {
+                "instance": {
+                  "faces": 6,
+                  "holding_the_point": 1,
+                  "nearest_mm": 2.1657342585967854e-12,
+                  "normal_matches": 1,
+                  "planar": 6,
+                  "with_reference": 6
+                },
+                "symbol": {}
+              }
+            },
+            "way": "refound_same_host"
+          }
+        ]
+      },
+      {
+        "original": {
+          "elevation_from_level_mm": 899.99999999999682,
+          "face_class": null,
+          "face_horizontal": false,
+          "face_normal": null,
+          "face_vertical": false,
+          "facing_flipped": false,
+          "family": "Sink_Single_Laundry_HYBA_080",
+          "hand_flipped": false,
+          "has_host_face": true,
+          "host_category": "Casework",
+          "host_class": "FamilyInstance",
+          "host_id": 3107749,
+          "host_type": "FIJO-059g",
+          "id": 5266888,
+          "in_the_room": false,
+          "level_id": -1,
+          "level_match": null,
+          "mirrored": false,
+          "point_mm": [
+            4696.0469681558106,
+            4612.9999999995962,
+            4294.9999999999955
+          ],
+          "room": "01.08",
+          "work_plane_flipped": false,
+          "x_axis": [
+            -4.5519144009631213e-15,
+            -1.0,
+            1.4642108503829385e-29
+          ],
+          "y_axis": [
+            1.0,
+            -4.5519144009631213e-15,
+            -3.2166924098421803e-15
+          ],
+          "z_axis": [
+            3.2166924098421803e-15,
+            0.0,
+            1.0
+          ]
+        },
+        "trials": [
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": null,
+              "face_horizontal": false,
+              "face_normal": null,
+              "face_vertical": false,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Casework",
+              "host_class": "FamilyInstance",
+              "host_id": 3107749,
+              "host_type": "FIJO-059g",
+              "level_id": -1,
+              "level_match": null,
+              "mirrored": false,
+              "moved_mm": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "point_mm": [
+                4696.0469681558106,
+                4612.9999999995962,
+                4294.9999999999955
+              ],
+              "room": "01.08",
+              "work_plane_flipped": false,
+              "x_axis": [
+                -4.5519144009631213e-15,
+                -1.0,
+                1.4642108503829385e-29
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                1.0,
+                -4.5519144009631213e-15,
+                -3.2166924098421803e-15
+              ],
+              "z_axis": [
+                3.2166924098421803e-15,
+                0.0,
+                1.0
+              ]
+            },
+            "info": {},
+            "way": "same_face"
+          },
+          {
+            "skipped": "the face is not horizontal at a model level",
+            "way": "level_plane"
+          },
+          {
+            "skipped": "the face is not horizontal",
+            "way": "found_horizontal"
+          },
+          {
+            "skipped": "the face is not vertical",
+            "way": "found_wall_side"
+          },
+          {
+            "skipped": "no host or no face normal",
+            "way": "refound_same_host"
+          }
+        ]
+      },
+      {
+        "original": {
+          "elevation_from_level_mm": -4791.1873090883118,
+          "face_class": "PlanarFace",
+          "face_horizontal": false,
+          "face_normal": [
+            4.6326794351787775e-15,
+            1.0,
+            -0.0
+          ],
+          "face_vertical": true,
+          "facing_flipped": false,
+          "family": "LIGHT_WALL MOUNTED_90_LFX",
+          "hand_flipped": false,
+          "has_host_face": true,
+          "host_category": "Walls",
+          "host_class": "Wall",
+          "host_id": 2625363,
+          "host_type": "BRK-001a_Brickwork_Veneer",
+          "id": 5598905,
+          "in_the_room": false,
+          "level_id": -1,
+          "level_match": null,
+          "mirrored": false,
+          "point_mm": [
+            8934.3076278500776,
+            15659.999999999553,
+            2053.8126909116891
+          ],
+          "room": "EX.04",
+          "work_plane_flipped": false,
+          "x_axis": [
+            -1.0,
+            4.6326794351787775e-15,
+            0.0
+          ],
+          "y_axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "z_axis": [
+            4.6326794351787775e-15,
+            1.0,
+            -0.0
+          ]
+        },
+        "trials": [
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "PlanarFace",
+              "face_horizontal": false,
+              "face_normal": [
+                4.6326794351787775e-15,
+                1.0,
+                -0.0
+              ],
+              "face_vertical": true,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Walls",
+              "host_class": "Wall",
+              "host_id": 2625363,
+              "host_type": "BRK-001a_Brickwork_Veneer",
+              "level_id": -1,
+              "level_match": null,
+              "mirrored": false,
+              "moved_mm": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "point_mm": [
+                8934.3076278500776,
+                15659.999999999553,
+                2053.8126909116891
+              ],
+              "room": "EX.04",
+              "work_plane_flipped": false,
+              "x_axis": [
+                -1.0,
+                4.6326794351787775e-15,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "z_axis": [
+                4.6326794351787775e-15,
+                1.0,
+                -0.0
+              ]
+            },
+            "info": {},
+            "way": "same_face"
+          },
+          {
+            "skipped": "the face is not horizontal at a model level",
+            "way": "level_plane"
+          },
+          {
+            "skipped": "the face is not horizontal",
+            "way": "found_horizontal"
+          },
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "PlanarFace",
+              "face_horizontal": false,
+              "face_normal": [
+                4.6326794351787775e-15,
+                1.0,
+                -0.0
+              ],
+              "face_vertical": true,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Walls",
+              "host_class": "Wall",
+              "host_id": 2625363,
+              "host_type": "BRK-001a_Brickwork_Veneer",
+              "level_id": -1,
+              "level_match": null,
+              "mirrored": false,
+              "moved_mm": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "point_mm": [
+                8934.3076278500776,
+                15659.999999999553,
+                2053.8126909116891
+              ],
+              "room": "EX.04",
+              "work_plane_flipped": false,
+              "x_axis": [
+                -1.0,
+                4.6326794351787775e-15,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "z_axis": [
+                4.6326794351787775e-15,
+                1.0,
+                -0.0
+              ]
+            },
+            "info": {
+              "candidates": 4,
+              "distance_mm": 2.1657342585967854e-12,
+              "element": 2625363,
+              "side": "exterior"
+            },
+            "way": "found_wall_side"
+          },
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "PlanarFace",
+              "face_horizontal": false,
+              "face_normal": [
+                4.6326794351787775e-15,
+                1.0,
+                -0.0
+              ],
+              "face_vertical": true,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Walls",
+              "host_class": "Wall",
+              "host_id": 2625363,
+              "host_type": "BRK-001a_Brickwork_Veneer",
+              "level_id": -1,
+              "level_match": null,
+              "mirrored": false,
+              "moved_mm": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "point_mm": [
+                8934.3076278500776,
+                15659.999999999553,
+                2053.8126909116891
+              ],
+              "room": "EX.04",
+              "work_plane_flipped": false,
+              "x_axis": [
+                -1.0,
+                4.6326794351787775e-15,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "z_axis": [
+                4.6326794351787775e-15,
+                1.0,
+                -0.0
+              ]
+            },
+            "info": {
+              "found_in": "instance geometry",
+              "searched": {
+                "instance": {
+                  "faces": 9,
+                  "holding_the_point": 1,
+                  "nearest_mm": 2.1657342585967854e-12,
+                  "normal_matches": 1,
+                  "planar": 9,
+                  "with_reference": 9
+                },
+                "symbol": {}
+              }
+            },
+            "way": "refound_same_host"
+          }
+        ]
+      },
+      {
+        "original": {
+          "elevation_from_level_mm": 910.0,
+          "face_class": "PlanarFace",
+          "face_horizontal": true,
+          "face_normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "face_vertical": false,
+          "facing_flipped": false,
+          "family": "Mixer_Basin_HYTP_007",
+          "hand_flipped": false,
+          "has_host_face": true,
+          "host_category": "Generic Models",
+          "host_class": "FamilyInstance",
+          "host_id": 3223563,
+          "host_type": "GEN-Clinical Handwash-BVNDH-14",
+          "id": 5775568,
+          "in_the_room": false,
+          "level_id": -1,
+          "level_match": {
+            "at_level": false,
+            "delta_mm": 909.99999999999807,
+            "level": "LEVEL 00"
+          },
+          "mirrored": false,
+          "point_mm": [
+            15709.307627850063,
+            6575.4666295466141,
+            1359.9999999999991
+          ],
+          "room": "00.03",
+          "work_plane_flipped": false,
+          "x_axis": [
+            -1.0,
+            3.5527136788005009e-15,
+            0.0
+          ],
+          "y_axis": [
+            -3.5527136788005009e-15,
+            -1.0,
+            0.0
+          ],
+          "z_axis": [
+            -0.0,
+            0.0,
+            1.0
+          ]
+        },
+        "trials": [
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "PlanarFace",
+              "face_horizontal": true,
+              "face_normal": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "face_vertical": false,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Generic Models",
+              "host_class": "FamilyInstance",
+              "host_id": 3223563,
+              "host_type": "GEN-Clinical Handwash-BVNDH-14",
+              "level_id": -1,
+              "level_match": {
+                "at_level": false,
+                "delta_mm": 909.99999999999807,
+                "level": "LEVEL 00"
+              },
+              "mirrored": false,
+              "moved_mm": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "point_mm": [
+                15709.307627850063,
+                6575.4666295466141,
+                1359.9999999999991
+              ],
+              "room": "00.03",
+              "work_plane_flipped": false,
+              "x_axis": [
+                -1.0,
+                3.5527136788005009e-15,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                -3.5527136788005009e-15,
+                -1.0,
+                0.0
+              ],
+              "z_axis": [
+                -0.0,
+                0.0,
+                1.0
+              ]
+            },
+            "info": {},
+            "way": "same_face"
+          },
+          {
+            "skipped": "the face is not horizontal at a model level",
+            "way": "level_plane"
+          },
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "PlanarFace",
+              "face_horizontal": true,
+              "face_normal": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "face_vertical": false,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Floors",
+              "host_class": "Floor",
+              "host_id": 4556953,
+              "host_type": "FL-401_PORCELANE TILE FLOOR FINISH",
+              "level_id": -1,
+              "level_match": {
+                "at_level": true,
+                "delta_mm": -1.8950174762721871e-12,
+                "level": "LEVEL 00"
+              },
+              "mirrored": false,
+              "moved_mm": [
+                0.0,
+                0.0,
+                -910.0
+              ],
+              "point_mm": [
+                15709.307627850063,
+                6575.4666295466141,
+                449.9999999999992
+              ],
+              "room": "00.03",
+              "work_plane_flipped": false,
+              "x_axis": [
+                -1.0,
+                3.5527136788005009e-15,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                -3.5527136788005009e-15,
+                -1.0,
+                0.0
+              ],
+              "z_axis": [
+                0.0,
+                -0.0,
+                1.0
+              ]
+            },
+            "info": {
+              "candidates": 8,
+              "category": "Floors",
+              "element": 4556953,
+              "height_difference_mm": -909.99999999999807,
+              "top": true
+            },
+            "way": "found_horizontal"
+          },
+          {
+            "skipped": "the face is not vertical",
+            "way": "found_wall_side"
+          },
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "PlanarFace",
+              "face_horizontal": true,
+              "face_normal": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "face_vertical": false,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Generic Models",
+              "host_class": "FamilySymbol",
+              "host_id": 2244069,
+              "host_type": "GEN-Clinical Handwash-BVNDH-14",
+              "level_id": -1,
+              "level_match": {
+                "at_level": false,
+                "delta_mm": -440.00000000000296,
+                "level": "LEVEL 00"
+              },
+              "mirrored": false,
+              "moved_mm": [
+                0.0,
+                0.0,
+                -1350.0000000000011
+              ],
+              "point_mm": [
+                15709.307627850063,
+                6575.4666295466141,
+                9.9999999999981277
+              ],
+              "room": null,
+              "work_plane_flipped": false,
+              "x_axis": [
+                -1.0,
+                3.5527136788005009e-15,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                -3.5527136788005009e-15,
+                -1.0,
+                0.0
+              ],
+              "z_axis": [
+                0.0,
+                0.0,
+                1.0
+              ]
+            },
+            "info": {
+              "found_in": "instance geometry",
+              "searched": {
+                "instance": {
+                  "faces": 13,
+                  "holding_the_point": 1,
+                  "nearest_mm": 1.8950174762721871e-12,
+                  "normal_matches": 1,
+                  "planar": 3,
+                  "with_reference": 3
+                },
+                "symbol": {}
+              }
+            },
+            "way": "refound_same_host"
+          }
+        ]
+      },
+      {
+        "original": {
+          "elevation_from_level_mm": 869.99999999999716,
+          "face_class": "PlanarFace",
+          "face_horizontal": true,
+          "face_normal": [
+            3.2166924098421803e-15,
+            0.0,
+            1.0
+          ],
+          "face_vertical": false,
+          "facing_flipped": false,
+          "family": "Printer_Desktop_FQGE_532",
+          "hand_flipped": false,
+          "has_host_face": true,
+          "host_category": "Casework",
+          "host_class": "FamilyInstance",
+          "host_id": 5930861,
+          "host_type": "FIJO-062_EX",
+          "id": 5938520,
+          "in_the_room": false,
+          "level_id": -1,
+          "level_match": {
+            "at_level": false,
+            "delta_mm": 869.99999999999716,
+            "level": "LEVEL 01"
+          },
+          "mirrored": false,
+          "point_mm": [
+            5090.3076278500575,
+            9686.9999999995762,
+            4264.9999999999973
+          ],
+          "room": "01.09",
+          "work_plane_flipped": null,
+          "x_axis": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "y_axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "z_axis": [
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        "trials": [
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "PlanarFace",
+              "face_horizontal": true,
+              "face_normal": [
+                3.2166924098421803e-15,
+                0.0,
+                1.0
+              ],
+              "face_vertical": false,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Casework",
+              "host_class": "FamilyInstance",
+              "host_id": 5930861,
+              "host_type": "FIJO-062_EX",
+              "level_id": -1,
+              "level_match": {
+                "at_level": false,
+                "delta_mm": 869.99999999999716,
+                "level": "LEVEL 01"
+              },
+              "mirrored": false,
+              "moved_mm": [
+                -1.0828671292983927e-12,
+                0.0,
+                0.0
+              ],
+              "point_mm": [
+                5090.3076278500566,
+                9686.9999999995762,
+                4264.9999999999973
+              ],
+              "room": "01.09",
+              "work_plane_flipped": null,
+              "x_axis": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                0.0,
+                1.0,
+                0.0
+              ],
+              "z_axis": [
+                0.0,
+                0.0,
+                1.0
+              ]
+            },
+            "info": {},
+            "way": "same_face"
+          },
+          {
+            "skipped": "the face is not horizontal at a model level",
+            "way": "level_plane"
+          },
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "PlanarFace",
+              "face_horizontal": true,
+              "face_normal": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "face_vertical": false,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Floors",
+              "host_class": "Floor",
+              "host_id": 5493079,
+              "host_type": "64mm TIMBER FLOORING BUILD UP",
+              "level_id": -1,
+              "level_match": {
+                "at_level": false,
+                "delta_mm": -21.000000000000099,
+                "level": "LEVEL 01"
+              },
+              "mirrored": false,
+              "moved_mm": [
+                1.0828671292983927e-12,
+                0.0,
+                -890.99999999999727
+              ],
+              "point_mm": [
+                5090.3076278500585,
+                9686.9999999995762,
+                3374.0
+              ],
+              "room": "01.09",
+              "work_plane_flipped": null,
+              "x_axis": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                0.0,
+                1.0,
+                0.0
+              ],
+              "z_axis": [
+                0.0,
+                0.0,
+                1.0
+              ]
+            },
+            "info": {
+              "candidates": 4,
+              "category": "Floors",
+              "element": 5493079,
+              "height_difference_mm": -890.99999999999727,
+              "top": true
+            },
+            "way": "found_horizontal"
+          },
+          {
+            "skipped": "the face is not vertical",
+            "way": "found_wall_side"
+          },
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "PlanarFace",
+              "face_horizontal": true,
+              "face_normal": [
+                3.2166924098421803e-15,
+                0.0,
+                1.0
+              ],
+              "face_vertical": false,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Casework",
+              "host_class": "FamilySymbol",
+              "host_id": 5939161,
+              "host_type": "FIJO-062_EX",
+              "level_id": -1,
+              "level_match": {
+                "at_level": false,
+                "delta_mm": 869.99999999999773,
+                "level": "LEVEL 01"
+              },
+              "mirrored": false,
+              "moved_mm": [
+                0.0,
+                -1.0828671292983927e-12,
+                5.4143356464919636e-13
+              ],
+              "point_mm": [
+                5090.3076278500575,
+                9686.9999999995762,
+                4264.9999999999982
+              ],
+              "room": "01.09",
+              "work_plane_flipped": null,
+              "x_axis": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                0.0,
+                1.0,
+                0.0
+              ],
+              "z_axis": [
+                0.0,
+                0.0,
+                1.0
+              ]
+            },
+            "info": {
+              "found_in": "instance geometry",
+              "searched": {
+                "instance": {
+                  "faces": 6,
+                  "holding_the_point": 1,
+                  "nearest_mm": 5.4143356464919636e-13,
+                  "normal_matches": 1,
+                  "planar": 6,
+                  "with_reference": 6
+                },
+                "symbol": {}
+              }
+            },
+            "way": "refound_same_host"
+          }
+        ]
+      },
+      {
+        "original": {
+          "elevation_from_level_mm": 0.0,
+          "face_class": null,
+          "face_horizontal": false,
+          "face_normal": null,
+          "face_vertical": false,
+          "facing_flipped": false,
+          "family": "FloorBox_Power_Data_AV_Flush_Mounted_ITIN_143",
+          "hand_flipped": false,
+          "has_host_face": false,
+          "host_category": "Levels",
+          "host_class": "Level",
+          "host_id": 290501,
+          "host_type": "LEVEL 01",
+          "id": 5946925,
+          "in_the_room": false,
+          "level_id": -1,
+          "level_match": null,
+          "mirrored": false,
+          "point_mm": [
+            6236.8076278500839,
+            12541.517471272551,
+            3394.9999999999986
+          ],
+          "room": "01.01",
+          "work_plane_flipped": false,
+          "x_axis": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "y_axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "z_axis": [
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        "trials": [
+          {
+            "skipped": "no reference",
+            "way": "same_face"
+          },
+          {
+            "skipped": "the face is not horizontal at a model level",
+            "way": "level_plane"
+          },
+          {
+            "skipped": "the face is not horizontal",
+            "way": "found_horizontal"
+          },
+          {
+            "skipped": "the face is not vertical",
+            "way": "found_wall_side"
+          },
+          {
+            "skipped": "no host or no face normal",
+            "way": "refound_same_host"
+          }
+        ]
+      },
+      {
+        "original": {
+          "elevation_from_level_mm": 0.0,
+          "face_class": "PlanarFace",
+          "face_horizontal": true,
+          "face_normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "face_vertical": false,
+          "facing_flipped": false,
+          "family": "AV_Amplifier_ITAV_500",
+          "hand_flipped": false,
+          "has_host_face": true,
+          "host_category": "Floors",
+          "host_class": "Floor",
+          "host_id": 3214157,
+          "host_type": "FL-601_HARDWOOD TIMBER FLOORING",
+          "id": 6161411,
+          "in_the_room": false,
+          "level_id": -1,
+          "level_match": {
+            "at_level": true,
+            "delta_mm": 0.0,
+            "level": "LEVEL 01"
+          },
+          "mirrored": false,
+          "point_mm": [
+            2983.8076278500748,
+            11090.034942545532,
+            3395.0000000000005
+          ],
+          "room": "01.01",
+          "work_plane_flipped": null,
+          "x_axis": [
+            7.7715611723760938e-16,
+            1.0,
+            0.0
+          ],
+          "y_axis": [
+            -1.0,
+            7.7715611723760938e-16,
+            0.0
+          ],
+          "z_axis": [
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        "trials": [
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "PlanarFace",
+              "face_horizontal": true,
+              "face_normal": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "face_vertical": false,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Floors",
+              "host_class": "Floor",
+              "host_id": 3214157,
+              "host_type": "FL-601_HARDWOOD TIMBER FLOORING",
+              "level_id": -1,
+              "level_match": {
+                "at_level": true,
+                "delta_mm": 0.0,
+                "level": "LEVEL 01"
+              },
+              "mirrored": false,
+              "moved_mm": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "point_mm": [
+                2983.8076278500748,
+                11090.034942545532,
+                3395.0000000000005
+              ],
+              "room": "01.01",
+              "work_plane_flipped": null,
+              "x_axis": [
+                7.7715611723760938e-16,
+                1.0,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                -1.0,
+                7.7715611723760938e-16,
+                0.0
+              ],
+              "z_axis": [
+                0.0,
+                0.0,
+                1.0
+              ]
+            },
+            "info": {},
+            "way": "same_face"
+          },
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": null,
+              "face_horizontal": false,
+              "face_normal": null,
+              "face_vertical": false,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Levels",
+              "host_class": "Level",
+              "host_id": 290501,
+              "host_type": "LEVEL 01",
+              "level_id": -1,
+              "level_match": null,
+              "mirrored": false,
+              "moved_mm": [
+                2.9237412491056604e-11,
+                3.0320279620354994e-11,
+                0.0
+              ],
+              "point_mm": [
+                2983.8076278501044,
+                11090.034942545562,
+                3395.0000000000005
+              ],
+              "room": "01.01",
+              "work_plane_flipped": null,
+              "x_axis": [
+                7.7715611723760938e-16,
+                1.0,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                -1.0,
+                7.7715611723760938e-16,
+                0.0
+              ],
+              "z_axis": [
+                0.0,
+                0.0,
+                1.0
+              ]
+            },
+            "info": {
+              "level": "LEVEL 01"
+            },
+            "way": "level_plane"
+          },
+          {
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "PlanarFace",
+              "face_horizontal": true,
+              "face_normal": [
+                -0.0,
+                0.0,
+                1.0
+              ],
+              "face_vertical": false,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Floors",
+              "host_class": "Floor",
+              "host_id": 2411209,
+              "host_type": "JOIST ZONE Floor_240mm",
+              "level_id": -1,
+              "level_match": {
+                "at_level": false,
+                "delta_mm": -85.000000000000171,
+                "level": "LEVEL 01"
+              },
+              "mirrored": false,
+              "moved_mm": [
+                -1.0828671292983927e-12,
+                0.0,
+                -85.000000000000171
+              ],
+              "point_mm": [
+                2983.8076278500739,
+                11090.034942545532,
+                3310.0
+              ],
+              "room": "01.01",
+              "work_plane_flipped": null,
+              "x_axis": [
+                7.7715611723760938e-16,
+                1.0,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                -1.0,
+                7.7715611723760938e-16,
+                0.0
+              ],
+              "z_axis": [
+                0.0,
+                0.0,
+                1.0
+              ]
+            },
+            "info": {
+              "candidates": 3,
+              "category": "Floors",
+              "element": 2411209,
+              "height_difference_mm": -85.000000000000171,
+              "top": true
+            },
+            "way": "found_horizontal"
+          },
+          {
+            "skipped": "the face is not vertical",
+            "way": "found_wall_side"
+          },
+          {
+            "searched": {
+              "instance": {
+                "faces": 22,
+                "normal_matches": 1,
+                "planar": 22,
+                "with_reference": 22
+              },
+              "symbol": {}
+            },
+            "skipped": "no face of the host with that normal holds the point",
+            "way": "refound_same_host"
+          }
+        ]
+      },
+      {
+        "original": {
           "elevation_from_level_mm": 3898.9999999999841,
           "face_class": "PlanarFace",
           "face_horizontal": false,
@@ -9531,6 +14593,7 @@
           "host_id": 6400428,
           "host_type": "WLWA-001 WALL FINISH Tile, ceramic, to full height",
           "id": 6401183,
+          "in_the_room": true,
           "level_id": -1,
           "level_match": null,
           "mirrored": false,
@@ -9621,10 +14684,81 @@
             "way": "found_horizontal"
           },
           {
-            "skipped": "no wall within 600.0 mm on the level",
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "PlanarFace",
+              "face_horizontal": false,
+              "face_normal": [
+                -3.3131817765571495e-15,
+                -1.0,
+                0.0
+              ],
+              "face_vertical": true,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Walls",
+              "host_class": "Wall",
+              "host_id": 5430852,
+              "host_type": "L12d/A - 105mm WALL LINING FC",
+              "level_id": -1,
+              "level_match": null,
+              "mirrored": false,
+              "moved_mm": [
+                0.0,
+                14.999999999999838,
+                0.0
+              ],
+              "point_mm": [
+                9008.096355835256,
+                9050.999999999558,
+                4348.9999999999854
+              ],
+              "room": "01.11",
+              "work_plane_flipped": false,
+              "x_axis": [
+                -1.0,
+                3.3131817765571495e-15,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 2.5444437451708134e-13,
+              "y_axis": [
+                -0.0,
+                0.0,
+                -1.0
+              ],
+              "z_axis": [
+                -3.3131817765571495e-15,
+                -1.0,
+                0.0
+              ]
+            },
+            "info": {
+              "candidates": 6,
+              "distance_mm": 14.999999999997673,
+              "element": 5430852,
+              "side": "exterior"
+            },
             "way": "found_wall_side"
           },
           {
+            "searched": {
+              "instance": {
+                "faces": 6,
+                "nearest_mm": 14.999999999997673,
+                "normal_matches": 1,
+                "planar": 6,
+                "with_reference": 6
+              },
+              "symbol": {
+                "faces": 6,
+                "nearest_mm": 14.999999999997673,
+                "normal_matches": 1,
+                "planar": 6,
+                "with_reference": 6
+              }
+            },
             "skipped": "no face of the host with that normal holds the point",
             "way": "refound_same_host"
           }
@@ -9650,6 +14784,7 @@
           "host_id": 5431095,
           "host_type": "PT2b/A - 112mm TIMBER STUD PARTITION WET 1 SIDE",
           "id": 6401288,
+          "in_the_room": true,
           "level_id": -1,
           "level_match": null,
           "mirrored": false,
@@ -9740,7 +14875,62 @@
             "way": "found_horizontal"
           },
           {
-            "skipped": "no wall within 600.0 mm on the level",
+            "copy": {
+              "elevation_from_level_mm": 0.0,
+              "face_class": "PlanarFace",
+              "face_horizontal": false,
+              "face_normal": [
+                1.0,
+                -1.665489725993988e-15,
+                0.0
+              ],
+              "face_vertical": true,
+              "facing_flipped": false,
+              "hand_flipped": false,
+              "has_host_face": true,
+              "host_category": "Walls",
+              "host_class": "Wall",
+              "host_id": 5431095,
+              "host_type": "PT2b/A - 112mm TIMBER STUD PARTITION WET 1 SIDE",
+              "level_id": -1,
+              "level_match": null,
+              "mirrored": false,
+              "moved_mm": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "point_mm": [
+                8564.307627850063,
+                9025.9999999995434,
+                5364.3529320488324
+              ],
+              "room": "01.11",
+              "work_plane_flipped": false,
+              "x_axis": [
+                1.665489725993988e-15,
+                1.0,
+                0.0
+              ],
+              "x_axis_dot": 1.0,
+              "x_axis_turn_deg": 0.0,
+              "y_axis": [
+                -0.0,
+                0.0,
+                1.0
+              ],
+              "z_axis": [
+                1.0,
+                -1.665489725993988e-15,
+                0.0
+              ]
+            },
+            "info": {
+              "candidates": 4,
+              "distance_mm": 2.1657342585967854e-12,
+              "element": 5431095,
+              "side": "interior"
+            },
             "way": "found_wall_side"
           },
           {
@@ -9794,7 +14984,20 @@
                 0.0
               ]
             },
-            "info": {},
+            "info": {
+              "found_in": "instance geometry",
+              "searched": {
+                "instance": {
+                  "faces": 9,
+                  "holding_the_point": 1,
+                  "nearest_mm": 2.1657342585967854e-12,
+                  "normal_matches": 1,
+                  "planar": 9,
+                  "with_reference": 9
+                },
+                "symbol": {}
+              }
+            },
             "way": "refound_same_host"
           }
         ]
