@@ -1048,6 +1048,9 @@ def _run_session(project, doc, model_id, claim, prompts, return_value):
         return_value.append_message("{} report(s) sent, {} failed or aborted".format(len(outcome["reports"]), len(not_done)))
     for line in not_done:
         _fail(return_value, line)
+    with_warnings = task_session.warned(outcome["reports"])
+    if with_warnings:
+        run_report.warned("{} completed with warnings".format(run_report.noun(with_warnings, "task")))
     return outcome
 
 

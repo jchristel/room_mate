@@ -153,5 +153,12 @@ class NotDone(unittest.TestCase):
         self.assertEqual([], s.not_done([{"id": "t1"}], [{"task_id": "t1", "status": "completed"}]))
 
 
+class Warned(unittest.TestCase):
+    def test_only_tasks_done_with_warnings_are_counted(self):
+        reports = [{"status": "completed"}, {"status": "completed_with_warnings"}, {"status": "failed"}]
+        self.assertEqual(1, s.warned(reports))
+        self.assertEqual(0, s.warned(None))
+
+
 if __name__ == "__main__":
     unittest.main()

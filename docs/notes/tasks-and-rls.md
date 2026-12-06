@@ -62,7 +62,8 @@ leaves an empty list out of a task, so the page reads a task back with its lists
   one reading as `moved` by half the difference. Do not run an update on a room in that state: the strays are `missing` to the audit
   and would be added again, and an overwrite would not clear them.
 - **After writing, the room of every instance placed or moved is asked** (`apply_write._check_rooms`, words in `room_m/placed_check.py`,
-  duHast `get_room_or_space_id`, as the FF&E push asks it); one not in the task's room is a warning with its element id. **Not run in Revit.**
+  duHast `get_room_or_space_id`, as the FF&E push asks it); one not in the task's room is a warning with its element id. Run in Revit only with nothing to
+  report (2026-12-06): the warning itself has not been seen.
 - **A mirrored original is reproduced by mirroring the copy, and nothing else is needed** (measured 2026-12-06, Revit 2026,
   `scripts/probe_mirroring.py`, result in `scripts/fixtures/room-mirroring-probe.json`). In WC 01.11 the 7 originals with
   `Mirrored` set are the 7 the populate run lost; each came back to its room, position, height, flags, nested parts and
@@ -70,10 +71,15 @@ leaves an empty list out of a task, so the page reads a task back with its lists
   turned back to the original's. The 6 unmirrored ones were right as placed, and mirroring some of them moved them out. Flips
   do not do it: most of these families cannot flip. The transform's axes do not show a mirror, so only `FamilyInstance.Mirrored`
   can. 54 of 642 FF&E hosts in the model are mirrored. Not tried: a mirrored instance with `HandFlipped` instead of
-  `FacingFlipped` (2 in the model), and one flipped both ways without being mirrored (1). **Built since, not run in Revit**: the push sends `mirrored`, the blueprint and the
+  `FacingFlipped` (2 in the model), and one flipped both ways without being mirrored (1). **Built since**: the push sends `mirrored`, the blueprint and the
   task item keep it, `apply_write._set_mirrored` mirrors a level-based instance, and the audit reports a difference
   (`blueprints.md`). It needs a new FF&E push and a new blueprint capture; until then it is unknown, and a task says so
   (`mirror_unknown`).
+- **The second populate run** (2026-12-06, same room, `WC` revision 3, 7 of 15 items mirrored): 13 placed, 2 work-plane
+  refused, none outside the room. The audit of the next push: 9 `in_place`, 4 `moved` (the wall finishes, 21 and 431 mm,
+  default width again), 2 `unsupported_host`, none missing or `mirror_differs`. The switch is `in_place` at exactly the 5 mm
+  tolerance: its origin is where the task asked and its outline's centre sits 5 mm off the captured one; cause not looked into.
+  A run with warned tasks now ends "completed WITH WARNINGS" (`report.warned`), not "no problems"; that line is not run in Revit.
 - **Sheets, viewports and tags are not made by this button.** A `create_rls` task goes to the sheet handler of the Tasks button
   (below), which numbers, names and sizes everything from the model's RLS settings and the task's `rls` plan. A populate task
   that still asks for sheets (`create_rls` on it) is warned about (`task_plan.SHEETS_ELSEWHERE`) and places its items only. The

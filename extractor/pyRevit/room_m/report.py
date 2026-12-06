@@ -23,6 +23,7 @@ CANCELLED = "[cancelled]"
 
 _said = set()
 _baseline = [0]
+_warnings = []
 
 
 def _print(text):
@@ -40,6 +41,7 @@ def begin(result=None, sink=None, title=None):
     With a `title`, the run's log file is started too (`room_m.task_log`: `RoomMate\\RoomMate.log`), which is where
     `server_failure` writes what a server said in full."""
     _said.clear()
+    del _warnings[:]
     _baseline[0] = len(_lines_of(result))
     _sink[0] = sink or _print
     if title:
@@ -216,6 +218,12 @@ def say_ingest(entity, reply, result=None):
     return clean
 
 
+def warned(what):
+    """Record that something was done but not cleanly (`1 task completed with warnings`). It does not turn the run
+    red; `finish` then says so instead of "no problems"."""
+    _warnings.append(what)
+
+
 def finish(result, what):
     """The closing line, the same for every button.
 
@@ -234,11 +242,13 @@ def finish(result, what):
     path = log_path()
     if path:
         _sink[0]("Log file: {}".format(path))
-    if ok:
+    if ok and _warnings:
+        closing = "Finished: {} - completed WITH WARNINGS: {}. Read the lines above.".format(what, "; ".join(_warnings))
+    elif ok:
         closing = "Finished: {} - completed with no problems.".format(what)
     else:
         closing = "Finished: {} - completed WITH PROBLEMS. Read the lines marked {} or {} above.".format(
             what, FAILED, HELD)
     _sink[0](closing)
-    _record(closing, None if ok else FAILED)
+    _record(closing, FAILED if not ok else HELD if _warnings else None)
     return ok
