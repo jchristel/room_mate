@@ -45,6 +45,7 @@ from Autodesk.Revit.DB import (
     TransactionStatus,
     XYZ,
 )
+from Autodesk.Revit.DB.Structure import StructuralType
 
 from duHast.Revit.Family.family_instance_facts import get_family_name, get_room_or_space_id
 from duHast.Revit.Family.family_instance_place import (
@@ -372,8 +373,13 @@ class TaskWriter(object):
     def _place_line(self, item, symbol, room, level):
         """A new instance of a line based item along the task's line, on the face `host_face` names, by the same rule a
         point item's face is found by (`_place_on_face`): a floor or level item whose height is a level's goes on that
-        level's plane, any other ceiling or floor on the face at exactly that height under the line's middle. A ValueError
-        says why it is not placed. Not run in Revit."""
+        level, any other ceiling or floor on the face at exactly that height under the line's middle. A ValueError says
+        why it is not placed.
+
+        **A level is NOT given as a face here, unlike a point item's.** `NewFamilyInstance(plane reference, line, symbol)`
+        refuses a level's plane ("does not coincide with the input face") even with the line at the plane's own height; the
+        curve and level overload makes it, with the level as its work plane (scripts/probe_line_placement.py, Revit 2026).
+        The floor face call was measured by the same probe."""
         label = "'{}' / '{}'".format(item.get("family_name"), item.get("type_name"))
         plan = geo.face_plan(item)
         ends = geo.line_ends(item)
@@ -384,23 +390,24 @@ class TaskWriter(object):
         z = level_z_ft(room, level) + geo.mm_to_ft(height)
         tolerance = geo.mm_to_ft(geo.HEIGHT_TOLERANCE_MM)
         (x1, y1), (x2, y2) = [(geo.mm_to_ft(x), geo.mm_to_ft(y)) for x, y in ends]
-        reference = None
+        activate_symbol_without_transaction_wrapper(self.doc, symbol)
+
+        def line_at(height_ft):
+            return Line.CreateBound(XYZ(x1, y1, height_ft), XYZ(x2, y2, height_ft))
+
         if face in ("floor", "level"):
             on_level = get_level_at_height(self.doc, z, tolerance)
             if on_level is not None:
-                reference, z = on_level.GetPlaneReference(), on_level.ProjectElevation
-            elif face == "level":
+                return self.doc.Create.NewFamilyInstance(
+                    line_at(on_level.ProjectElevation), symbol, on_level, StructuralType.NonStructural)
+            if face == "level":
                 raise ValueError("no level at {:.0f} mm above the room's level, so {} is not placed".format(height, label))
-        if reference is None:
-            middle = XYZ((x1 + x2) / 2.0, (y1 + y2) / 2.0, z)
-            found = find_horizontal_face_at_height(
-                self.doc, middle, z, "Ceilings" if face == "ceiling" else "Floors", tolerance)
-            if found is None:
-                raise ValueError("no {} at {:.0f} mm above the room's level under this line, so {} is not placed".format(
-                    face, height, label))
-            reference, z = found["reference"], found["point"].Z
-        activate_symbol_without_transaction_wrapper(self.doc, symbol)
-        return self.doc.Create.NewFamilyInstance(reference, Line.CreateBound(XYZ(x1, y1, z), XYZ(x2, y2, z)), symbol)
+        middle = XYZ((x1 + x2) / 2.0, (y1 + y2) / 2.0, z)
+        found = find_horizontal_face_at_height(self.doc, middle, z, "Ceilings" if face == "ceiling" else "Floors", tolerance)
+        if found is None:
+            raise ValueError("no {} at {:.0f} mm above the room's level under this line, so {} is not placed".format(
+                face, height, label))
+        return self.doc.Create.NewFamilyInstance(found["reference"], line_at(found["point"].Z), symbol)
 
     def _set_parameters(self, item, instance):
         """Copy the instance parameters the task lists onto a new instance, as the blueprint had them, in whatever room: a

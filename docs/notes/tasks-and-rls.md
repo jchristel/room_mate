@@ -161,6 +161,9 @@ leaves an empty list out of a task, so the page reads a task back with its lists
   **First run (2026-12-07): 15 of 16, the line refused** on the level's plane: `NewFamilyInstance(level.GetPlaneReference(), line, symbol)`
   raised "does not coincide with the input face", though that reference takes a point item. `scripts/probe_line_placement.py` tries the
   candidate calls (rolled back); the plug-in is to be changed to whichever it shows works.
+  **Probe result** (`scripts/fixtures/room-line-placement-probe.json`): the level's plane and a sketch plane on the level are both refused with
+  the line at the plane's own height; `NewFamilyInstance(curve, symbol, level, NonStructural)` makes it with `Work Plane = Level : LEVEL 01`
+  and exact ends, and the floor top face works too. `_place_line` now uses the curve and level call on a level. Not yet re-run as a task.
   The MCP server is its own process: one started before this change drops `host_face` when it reads a task, so `get_task` through it
   does not show the field the stored task has. Walls are not derived: a side cannot be read from the category, and capture would have to record the normal.
 - **Sheets, viewports and tags are not made by this button.** A `create_rls` task goes to the sheet handler of the Tasks button
