@@ -75,10 +75,8 @@ family = "Finish_Wall_Left_064_GEN"
 parameters = [
     "WIDTH_BVN",
     "Void_Width",
-    "Void_OffsetNeg",
     "Void_Height",
     "Void_Height_AFFL",
-    "Void_OffsetPos",
     "Void_Visibility",
     "Void_Offset",
 ]
