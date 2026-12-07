@@ -325,6 +325,10 @@ class TaskWriter(object):
             instance = self._place_line(item, symbol, room, level)
         else:
             raise ValueError("placement type {} is not supported".format(kind))
+        if kind in (FamilyPlacementType.WorkPlaneBased, FamilyPlacementType.CurveBased):
+            note = self._set_schedule_level(item, instance, level)
+            if note:
+                notes.append(note)
         # the parameters first: some change the shape (a width), and the mirror is about the instance as it will be
         notes.extend(self._set_parameters(item, instance))
         # a face based instance is mirrored no more than a wall hosted one: neither has been measured
@@ -338,6 +342,28 @@ class TaskWriter(object):
             if note:
                 notes.append(note)
         return instance
+
+    def _set_schedule_level(self, item, instance, level):
+        """Give a face or line based instance the room's level, as placing it by hand does; return a warning where that
+        cannot be done, else None.
+
+        **The placement calls for these take no level**, and an instance without one reads `Elevation from Level` 0 while
+        standing at its face's height, with `Level` empty: wrong in every schedule and tag. `Schedule Level` is the
+        writable one of the two, and setting it fills in both (a ceiling grille read 2700 and LEVEL 01, unmoved:
+        scripts/probe_face_elevation.py, Revit 2026). Setting `Elevation from Level` itself is refused (read only), and
+        moving or copying the instance changes nothing. The probe measured a ceiling face; a floor, a level and a line
+        are given the same and are not measured."""
+        label = "'{}' / '{}'".format(item.get("family_name"), item.get("type_name"))
+        try:
+            self.doc.Regenerate()
+            parameter = instance.get_Parameter(BuiltInParameter.INSTANCE_SCHEDULE_ONLY_LEVEL_PARAM)
+            if parameter is None or parameter.IsReadOnly:
+                return None
+            parameter.Set(level.Id)
+            return None
+        except Exception as e:
+            task_log.exception("could not set the schedule level of {}".format(label))
+            return "{}: its level could not be set, so Elevation from Level may read 0: {}".format(label, e)
 
     def _place_on_face(self, item, symbol, room, level):
         """A new instance of a work plane based item, hung where the server said it hangs (`host_face`), or a ValueError saying

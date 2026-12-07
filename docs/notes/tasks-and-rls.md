@@ -181,6 +181,12 @@ leaves an empty list out of a task, so the page reads a task back with its lists
   carries it. Testing stopped there by decision. **Never run in Revit:** an update task moving or adding a line (a dry run was queued, not
   run), a line on a floor or ceiling face off a level, and a line into a room other than its own. House A's WC revision 6 was captured with
   the line still moved (280 mm), not as first drawn (196 mm).
+  **Why a face copy read 0, and the fix (2026-12-07).** `scripts/probe_face_elevation.py`: all 15 hand placed grilles have `Level` and
+  `Schedule Level`, every API made one had neither. Setting `Schedule Level` (writable) after `NewFamilyInstance(reference, point,
+  direction, symbol)` gives `Elevation from Level` 2700 and `Level` LEVEL 01, same point and face. Not it: setting the elevation (read only),
+  a nudge, a copy; the host element overloads put it at z 0, unhosted and upside down. `apply_write._set_schedule_level` does it for
+  `WorkPlaneBased` and `CurveBased` with the room's level. **Not yet run through a task**; floor, level and line cases not measured. The
+  measured `height_mm` stays: copies made before this still read 0.
   The MCP server is its own process: one started before this change drops `host_face` when it reads a task, so `get_task` through it
   does not show the field the stored task has. Walls are not derived: a side cannot be read from the category, and capture would have to record the normal.
 - **Sheets, viewports and tags are not made by this button.** A `create_rls` task goes to the sheet handler of the Tasks button
