@@ -81,7 +81,13 @@ def _plan_move(item, live):
         return None, "{}: element {} is {:.0f} mm from its place, past the {:.0f} mm the task allows, so it was not moved".format(
             where, element_id, distance, reach
         )
-    turn = _turn(now.get("angle"), item)
+    # A line is moved by giving it its new line, which sets its length and direction too, so there is no turn.
+    ends = geo.line_ends(item)
+    if (ends is None) != (now.get("line") is None):
+        return None, "{}: element {} and the item are not both lines, so it was not moved".format(where, element_id)
+    if ends is not None:
+        distance = max(math.hypot(a[0] - b[0], a[1] - b[1]) for a, b in zip(ends, now["line"]))
+    turn = 0.0 if ends is not None else _turn(now.get("angle"), item)
     if distance <= IN_PLACE_MM and abs(turn) <= IN_PLACE_RAD:
         return None, task_plan.info("{}: element {} is already in place".format(where, element_id))
     return {
@@ -92,14 +98,16 @@ def _plan_move(item, live):
         "dy_mm": dy,
         "distance_mm": distance,
         "turn": turn,
+        "line": ends,
     }, None
 
 
 def plan(task, live):
     """`(steps, notes)` for an update task against the room as it is now.
 
-    `live` is `{element id (text): {"unique_id", "x_mm", "y_mm", "angle"}}` for the FF&E in the room in the task's
-    phase (`angle` in radians, or None). A step is `{"op": "add", "item"}` or `{"op": "move", ...}`; a note is
+    `live` is `{element id (text): {"unique_id", "x_mm", "y_mm", "angle", "line"}}` for the FF&E in the room in the
+    task's phase (`angle` in radians, or None; `line` is a line based instance's two ends, mm, and its `x_mm`, `y_mm`
+    the middle of them, else None). A step is `{"op": "add", "item"}` or `{"op": "move", ...}`; a note is
     a plain string (a warning) or a `task_plan.Info`."""
     steps = []
     notes = []
@@ -129,6 +137,9 @@ def describe(step):
         mirrored = ", mirrored" if item.get("mirrored") else ""
         return "would add {} at ({:.0f}, {:.0f}) mm{}".format(_label(item), item["x_mm"], item["y_mm"], mirrored)
     text = "would move element {} ({}) by {:.0f} mm".format(step["element_id"], _label(item), step["distance_mm"])
+    if step.get("line"):
+        text = "would move element {} ({}) onto its line, {:.0f} mm at the farther end".format(
+            step["element_id"], _label(item), step["distance_mm"])
     if abs(step["turn"]) > IN_PLACE_RAD:
         text += " and turn it {:.0f} degrees".format(math.degrees(step["turn"]))
     return text

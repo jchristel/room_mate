@@ -94,24 +94,33 @@ class RevitFacts(object):
 
     def live_items(self, room, phase_name):
         """What an update needs to know of each FF&E instance in the room: `{element id (text): {"unique_id",
-        "x_mm", "y_mm", "angle", "instance"}}`. An instance with no point location (a line based or hosted
-        family) is left out: an update moves only the ones that have a point. `angle` is the rotation in
-        radians, or None when it cannot be read."""
+        "x_mm", "y_mm", "angle", "line", "instance"}}`. A line based instance gives its two ends as `line` and their
+        middle as `x_mm`, `y_mm` (what the push records as its insertion point); `angle` is the rotation in radians, or
+        None when it cannot be read or it is a line. An instance with neither a point nor a curve is left out."""
         out = {}
         for instance in self.room_items(room, phase_name):
             location = getattr(instance, "Location", None)
             point = getattr(location, "Point", None)
+            line = None
+            angle = None
             if point is None:
-                continue
-            try:
-                angle = float(location.Rotation)
-            except Exception:
-                angle = None
+                curve = getattr(location, "Curve", None)
+                if curve is None or not curve.IsBound:
+                    continue
+                start, end = curve.GetEndPoint(0), curve.GetEndPoint(1)
+                line = ((start.X * MM_PER_FT, start.Y * MM_PER_FT), (end.X * MM_PER_FT, end.Y * MM_PER_FT))
+                point = curve.Evaluate(0.5, True)
+            else:
+                try:
+                    angle = float(location.Rotation)
+                except Exception:
+                    angle = None
             out[element_id_str(instance.Id)] = {
                 "unique_id": instance.UniqueId,
                 "x_mm": point.X * MM_PER_FT,
                 "y_mm": point.Y * MM_PER_FT,
                 "angle": angle,
+                "line": line,
                 "instance": instance,
             }
         return out

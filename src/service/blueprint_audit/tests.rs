@@ -20,6 +20,7 @@ fn item(id: &str, code: Option<&str>, at: Pt) -> Layout {
         family_name: None,
         centre: at,
         facing: (1.0, 0.0),
+        ends: None,
         hosting: Some(level_hosting()),
         class: ItemClass::Free,
         kit: None,
@@ -38,6 +39,7 @@ fn element(id: &str, code: Option<&str>, at: Pt) -> Element {
         centre: Some(at),
         insertion: None,
         facing: Some((1.0, 0.0)),
+        ends: None,
         hosting: level_hosting(),
         kit: None,
         mirrored: None,
@@ -652,4 +654,29 @@ fn a_pair_carries_where_the_origin_was_read_and_its_offset_from_the_middle() {
     let a = audit(&layout, &[plain], true, &policy());
     assert_eq!(None, a.verdicts[0].origin_mm);
     assert_eq!(Some((0.0, 0.0)), a.verdicts[0].seen_mm, "where it was read is still known");
+}
+
+/// A line based pair is compared end by end: the same middle with a shorter line is moved, not in place.
+#[test]
+fn test_a_line_is_compared_by_its_ends() {
+    let on_level = Hosting {
+        placement_type: Some("CurveBased".to_string()),
+        host_kind: Some("Levels".to_string()),
+        face_hosted: false,
+    };
+    assert_eq!(supported(Some(&on_level)), Support::Yes);
+    let mut on_wall = on_level.clone();
+    on_wall.host_kind = Some("Walls".to_string());
+    assert_eq!(supported(Some(&on_wall)), Support::No(Unsupported::Placement));
+
+    let mut wanted = item("a", Some("RAIL"), (0.0, 0.0));
+    wanted.ends = Some([(-100.0, 0.0), (100.0, 0.0)]);
+    let mut found = element("1", Some("RAIL"), (0.0, 0.0));
+    found.ends = Some([(-100.0, 0.0), (100.0, 0.0)]);
+    let same = audit(&[wanted.clone()], &[found.clone()], true, &policy());
+    assert_eq!(1, count(&same, VerdictKind::InPlace));
+    found.ends = Some([(-40.0, 0.0), (40.0, 0.0)]);
+    let shorter = audit(&[wanted], &[found], true, &policy());
+    assert_eq!(1, count(&shorter, VerdictKind::Moved));
+    assert_eq!(Some(60.0), shorter.verdicts[0].distance_mm);
 }

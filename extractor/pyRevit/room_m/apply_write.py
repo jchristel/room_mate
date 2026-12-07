@@ -266,7 +266,14 @@ class TaskWriter(object):
             notes.append("could not check which room the items are in: {}".format(e))
 
     def _move(self, step, instance):
-        """Move an instance by the step's offset, then turn it about its new point."""
+        """Move an instance by the step's offset, then turn it about its new point. A line based instance is given its new
+        line instead, at the height it is at, which keeps the element (its id, work plane and parameters)."""
+        if step.get("line"):
+            curve = instance.Location.Curve
+            (x1, y1), (x2, y2) = [(geo.mm_to_ft(x), geo.mm_to_ft(y)) for x, y in step["line"]]
+            instance.Location.Curve = Line.CreateBound(
+                XYZ(x1, y1, curve.GetEndPoint(0).Z), XYZ(x2, y2, curve.GetEndPoint(1).Z))
+            return
         ElementTransformUtils.MoveElement(
             self.doc, instance.Id, XYZ(geo.mm_to_ft(step["dx_mm"]), geo.mm_to_ft(step["dy_mm"]), 0.0))
         if abs(step["turn"]) > apply_update.IN_PLACE_RAD:

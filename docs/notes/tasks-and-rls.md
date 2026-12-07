@@ -167,6 +167,11 @@ leaves an empty list out of a task, so the page reads a task back with its lists
   **Run in Revit (2026-12-07): 16 of 16 into WC 01.11**, and the re-pushed line's ends are the task's to under 0.1 mm, the same length and
   facing as the original, `Work Plane = Level : LEVEL 01`. A line made this way reports `face_hosted: false` with host Levels, which
   `face_kind` reads as a level either way. Not run: a line off a level (floor or ceiling face through the task), into another room.
+  **Audit and update (built 2026-12-07, not run in Revit).** The audit judges a `CurveBased` item on a floor, ceiling or level, pairs by the
+  middle and judges in place by the WORSE END (`Layout::ends`, `Element::ends`), so a line of the wrong length is `moved`. An update adds a
+  missing line as a populate does and moves one by setting `Location.Curve` (same element, its own height); `live_items` gives a line its
+  ends and middle. `assemble_items` now places `Item.curve` into the project frame: it did not, so a line in a model with a frame offset
+  was captured in the wrong place. A line with no type code is `no_code` like any item.
   The MCP server is its own process: one started before this change drops `host_face` when it reads a task, so `get_task` through it
   does not show the field the stored task has. Walls are not derived: a side cannot be read from the category, and capture would have to record the normal.
 - **Sheets, viewports and tags are not made by this button.** A `create_rls` task goes to the sheet handler of the Tasks button

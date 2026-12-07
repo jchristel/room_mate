@@ -81,6 +81,15 @@ pub fn supported(hosting: Option<&Hosting>) -> Support {
     let Some(placement) = h.placement_type.as_deref() else {
         return Support::No(Unsupported::PlacementUnknown);
     };
+    // A line based family on a ceiling, a floor or a level is judged by its two ends in plan (`Layout::ends`): a populate
+    // task places it along them. On anything else it hangs where a plan cannot judge it.
+    if placement == "CurveBased" {
+        let horizontal = h.host_kind.as_deref().map(str::trim).is_some_and(|k| {
+            k.eq_ignore_ascii_case("levels")
+                || (h.face_hosted && (k.eq_ignore_ascii_case("ceilings") || k.eq_ignore_ascii_case("floors")))
+        });
+        return if horizontal { Support::Yes } else { Support::No(Unsupported::Placement) };
+    }
     if !LEVEL_PLACEMENTS.contains(&placement) {
         return Support::No(Unsupported::Placement);
     }
@@ -119,6 +128,8 @@ pub struct Layout {
     pub centre: Pt,
     /// Unit vector of the facing, same frame.
     pub facing: Pt,
+    /// A line based item's two ends, same frame; `None` for every other item.
+    pub ends: Option<[Pt; 2]>,
     /// How it was hosted when captured; `None` on a blueprint captured before that was recorded.
     pub hosting: Option<Hosting>,
     pub class: ItemClass,
@@ -156,6 +167,8 @@ pub struct Element {
     /// The instance's origin (the point Revit moves), same frame. `None` when the model gave none.
     pub insertion: Option<Pt>,
     pub facing: Option<Pt>,
+    /// A line based element's two ends, same frame; `None` for every other element.
+    pub ends: Option<[Pt; 2]>,
     pub hosting: Hosting,
     /// What its family brings with it; `None` when the snapshot cannot say (see `blueprint_capture::kit_of`).
     pub kit: Option<Vec<KitPart>>,
@@ -638,6 +651,12 @@ fn match_by_place(items: &[&Layout], found: &[&Element], policy: &BlueprintAudit
             taken[j] = true;
             let turn = es[j].facing.map(|f| turn_between(l.facing, f));
             let facing_agrees = turn.is_none_or(|t| t <= policy.turn_tolerance_deg);
+            // Two lines are compared end by end, so one with the right middle and the wrong length or direction is not in
+            // place; the worse end is the distance said.
+            let d = match (l.ends, es[j].ends) {
+                (Some([a, b]), Some([x, y])) => dist(a, x).max(dist(b, y)),
+                _ => d,
+            };
             let kind = if d <= policy.place_tolerance_mm && facing_agrees {
                 VerdictKind::InPlace
             } else {
@@ -661,7 +680,7 @@ fn match_by_place(items: &[&Layout], found: &[&Element], policy: &BlueprintAudit
             v.mirror_differs = mirror_differs;
             v.parameters_differ = parameters_differ;
             v.kit_diff = kit_diff;
-            v.paired_by = (by_count && d > policy.near_tolerance_mm).then_some(PairedBy::Count);
+            v.paired_by = (by_count && distance(l, es[j]) > policy.near_tolerance_mm).then_some(PairedBy::Count);
             v.seen_mm = es[j].insertion;
             v.origin_mm = origin_of(es[j]);
             out.push(v);

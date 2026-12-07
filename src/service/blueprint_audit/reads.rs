@@ -138,6 +138,7 @@ pub fn audit_content(
     let judge_location = matches!(resolution.fit.kind, FitKind::Plain | FitKind::Manual | FitKind::Framed);
     // A room's addition is a copy of a blueprint item: its code, kit and hosting are that item's, under its own id.
     let layout_item = |id: String, type_name: String, source: &BlueprintItem, centre: Pt, facing: Pt| Layout {
+        ends: None,
         id,
         code: type_code_of(parameter, &source.type_properties, &source.properties),
         type_name,
@@ -161,13 +162,15 @@ pub fn audit_content(
             .filter_map(|p| {
                 let source_id = p.clone_of.as_deref().unwrap_or(&p.item_id);
                 let source = content.items.iter().find(|i| i.id == source_id)?;
-                Some(layout_item(
+                let mut item = layout_item(
                     p.item_id.clone(),
                     p.type_name.clone(),
                     source,
                     (p.centre.x, p.centre.y),
                     (p.facing.x, p.facing.y),
-                ))
+                );
+                item.ends = p.ends.map(|[a, b]| [(a.x, a.y), (b.x, b.y)]);
+                Some(item)
             })
             .collect()
     } else {
@@ -230,6 +233,12 @@ fn room_elements(
             centre: element_centre(&it.item),
             insertion: it.item.insertion_point.as_ref().map(|p| (p.x * FT_TO_MM, p.y * FT_TO_MM)),
             facing: it.item.facing.as_ref().map(|f| (f.x, f.y)),
+            ends: it.item.curve.as_ref().map(|c| {
+                [
+                    (c.start.x * FT_TO_MM, c.start.y * FT_TO_MM),
+                    (c.end.x * FT_TO_MM, c.end.y * FT_TO_MM),
+                ]
+            }),
             hosting: super::super::blueprint_capture::hosting_of(&it.item),
             kit: kit_of(&it.item),
             mirrored: it.item.mirrored,
