@@ -60,6 +60,7 @@ from duHast.Revit.Family.family_instance_place_on_face import (
     get_level_at_height,
     place_instance_on_face_without_transaction_wrapper,
     place_instance_on_level_plane_without_transaction_wrapper,
+    set_schedule_level_without_transaction_wrapper,
 )
 from duHast.Revit.Family.family_symbol_lookup import activate_symbol_without_transaction_wrapper
 from duHast.Revit.Family.family_utils import load_family
@@ -347,19 +348,13 @@ class TaskWriter(object):
         """Give a face or line based instance the room's level, as placing it by hand does; return a warning where that
         cannot be done, else None.
 
-        **The placement calls for these take no level**, and an instance without one reads `Elevation from Level` 0 while
-        standing at its face's height, with `Level` empty: wrong in every schedule and tag. `Schedule Level` is the
-        writable one of the two, and setting it fills in both (a ceiling grille read 2700 and LEVEL 01, unmoved:
-        scripts/probe_face_elevation.py, Revit 2026). Setting `Elevation from Level` itself is refused (read only), and
-        moving or copying the instance changes nothing. The probe measured a ceiling face; a floor, a level and a line
-        are given the same and are not measured."""
+        The placement calls for these take no level, and an instance without one reads `Elevation from Level` 0 while
+        standing at its face's height: wrong in every schedule and tag. duHast sets `Schedule Level`, which fills in the
+        rest (measured on a ceiling face, scripts/probe_face_elevation.py; a floor, a level and a line are given the same
+        and are not measured). An instance with no such writable parameter is left as it is."""
         label = "'{}' / '{}'".format(item.get("family_name"), item.get("type_name"))
         try:
-            self.doc.Regenerate()
-            parameter = instance.get_Parameter(BuiltInParameter.INSTANCE_SCHEDULE_ONLY_LEVEL_PARAM)
-            if parameter is None or parameter.IsReadOnly:
-                return None
-            parameter.Set(level.Id)
+            set_schedule_level_without_transaction_wrapper(self.doc, instance, level)
             return None
         except Exception as e:
             task_log.exception("could not set the schedule level of {}".format(label))
