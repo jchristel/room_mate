@@ -77,6 +77,15 @@ class LineBasedCurve(unittest.TestCase):
         self.assertIsNone(post_ffe.translate_item(item, {"facts": {}})["curve"])
 
 
+class MeasuredHeight(unittest.TestCase):
+    def test_the_height_is_where_the_item_is_above_its_rooms_level(self):
+        item = export_item()
+        item["location_point"]["translation_coord"]["z"] = 6115.0
+        out = post_ffe.translate_item(item, contribution({"room": "9", "room_level_z_mm": 3395.0}))
+        self.assertEqual(2720.0, out["height_mm"])
+        self.assertIsNone(post_ffe.translate_item(item, contribution({"room": "9"}))["height_mm"])
+
+
 class ItemFactsReading(unittest.TestCase):
     """`item_facts` over a stand-in for duHast's `get_item_facts`, which Revit-less CPython cannot import."""
 
@@ -91,6 +100,7 @@ class ItemFactsReading(unittest.TestCase):
         from room_m.utils import items
 
         with mock.patch.object(items, "phase_by_name", lambda doc, name: object()), \
+                mock.patch.object(items, "room_level_elevations_mm", lambda doc: {"9": 3395.0}), \
                 mock.patch.object(items, "get_item_facts", lambda doc, phase, categories, identify_by: found):
             return items.item_facts(None, "New Construction", [])
 
@@ -99,6 +109,7 @@ class ItemFactsReading(unittest.TestCase):
                                      "placement_type": "WorkPlaneBased", "unique_id": "u-101", "mirrored": True}})
         self.assertEqual("WorkPlaneBased", facts["101"]["placement_type"])
         self.assertEqual("u-101", facts["101"]["unique_id"])
+        self.assertEqual(3395.0, facts["101"]["room_level_z_mm"], "a face based item in a room gets its room's level")
         self.assertIs(True, facts["101"]["mirrored"])
 
     def test_a_duhast_without_them_gives_none_not_a_key_error(self):

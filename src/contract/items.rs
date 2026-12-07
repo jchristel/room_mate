@@ -235,6 +235,12 @@ pub struct Item {
     #[serde(default)]
     pub curve: Option<ItemCurve>,
 
+    /// How high a face based item's point is above its ROOM's level, mm, measured. **Preferred to the instance's
+    /// `Elevation from Level`**, which reads 0.0 on a family placed on a face through the API (a task's own copy) while it
+    /// stands at the face's height. `None` for any other item, one in no room, or an older push.
+    #[serde(default)]
+    pub height_mm: Option<f64>,
+
     /// The item's footprint, in the **room convention verbatim**: `loops[0]` is
     /// the outer loop, `loops[1..]` are holes, points are decimal feet in model
     /// space, Y up.
@@ -645,6 +651,7 @@ mod tests {
             insertion_point: None,
             facing: None,
             curve: None,
+            height_mm: None,
             loops: vec![],
             super_component_id: None,
             sub_components: Vec::new(),

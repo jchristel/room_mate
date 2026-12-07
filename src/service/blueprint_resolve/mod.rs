@@ -390,7 +390,7 @@ impl Context<'_> {
                 unplaced: super::hosted_face::unplaced(
                     item.hosting.as_ref(),
                     &item.properties,
-                    item.line.as_ref().and_then(|l| l.height_mm),
+                    item.measured_height_mm(),
                 ),
                 ends: self.line_ends(item, pose),
             });
@@ -411,7 +411,7 @@ impl Context<'_> {
                 unplaced: super::hosted_face::unplaced(
                     a.item.hosting.as_ref(),
                     &a.item.properties,
-                    a.item.line.as_ref().and_then(|l| l.height_mm),
+                    a.item.measured_height_mm(),
                 ),
                 ends: self.line_ends(a.item, pose),
             });
@@ -851,6 +851,7 @@ mod tests {
             mirrored: None,
             curve: None,
             line_height_mm: None,
+            height_mm: None,
             properties: vec![],
             type_properties: vec![],
         }

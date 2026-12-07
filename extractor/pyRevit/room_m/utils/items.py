@@ -136,13 +136,13 @@ def item_facts(doc, phase_name, categories, identify_by="room"):
             "unique_id": found.get("unique_id"),
             "mirrored": found.get("mirrored"),
         }
-    # A line based item's height is read from its curve against its ROOM's level: the family has no
-    # `Elevation from Level` and can have no level at all (a line on a floor's face: level id -1). Only walked when
-    # a line based item is in a room, so every other push pays nothing.
-    lines = [f for f in facts.values() if f["placement_type"] == "CurveBased" and f["room"]]
-    if lines:
+    # A face or line based item's height is measured from where it IS against its ROOM's level. A line may have no
+    # `Elevation from Level` and no level at all, and a family placed on a face through the API reads 0.0 there while
+    # standing at the face's height (measured, Revit 2026). Only walked when such an item is in a room.
+    measured = [f for f in facts.values() if f["placement_type"] in ("CurveBased", "WorkPlaneBased") and f["room"]]
+    if measured:
         elevations = room_level_elevations_mm(doc)
-        for f in lines:
+        for f in measured:
             f["room_level_z_mm"] = elevations.get(f["room"])
     return facts
 

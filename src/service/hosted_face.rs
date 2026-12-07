@@ -77,16 +77,23 @@ fn face_kind(h: &Hosting) -> Option<FaceKind> {
 
 /// The face a work plane based item is hung on, `None` for anything else (a level based item, a wall, another family's face, an
 /// older blueprint that did not record hosting, or an item with no readable height).
-pub fn host_face_of(hosting: Option<&Hosting>, properties: &[Property]) -> Option<HostFace> {
+///
+/// **The measured height wins over the property** (`contract::Item::height_mm`): a task's own face placed copy reads
+/// `Elevation from Level` 0.0, so a blueprint captured from one would put a ceiling item on no ceiling. The property is
+/// the fallback for a blueprint captured before the height was measured.
+pub fn host_face_of(hosting: Option<&Hosting>, properties: &[Property], measured_mm: Option<f64>) -> Option<HostFace> {
     let h = hosting?;
     if h.placement_type.as_deref() != Some("WorkPlaneBased") {
         return None;
     }
     let kind = face_kind(h)?;
-    let height_mm = properties
-        .iter()
-        .find(|p| p.name == HEIGHT_PROPERTY)
-        .and_then(|p| p.value.trim().parse::<f64>().ok())
+    let height_mm = measured_mm
+        .or_else(|| {
+            properties
+                .iter()
+                .find(|p| p.name == HEIGHT_PROPERTY)
+                .and_then(|p| p.value.trim().parse::<f64>().ok())
+        })
         .filter(|v| v.is_finite())?;
     Some(HostFace { kind, height_mm })
 }
@@ -151,7 +158,7 @@ impl NotPlaced {
 /// that recorded no hosting**: that cannot be told, which is not a reason, and the plug-in decides from the family.
 ///
 /// The one place that knows, so the viewer can show which items a task leaves out and the plug-in can say why it did.
-pub fn unplaced(hosting: Option<&Hosting>, properties: &[Property], line_height_mm: Option<f64>) -> Option<Unplaced> {
+pub fn unplaced(hosting: Option<&Hosting>, properties: &[Property], measured_mm: Option<f64>) -> Option<Unplaced> {
     let h = hosting?;
     let placement = h.placement_type.as_deref()?;
     let host = h.host_kind.as_deref().map(|k| k.trim().to_ascii_lowercase());
@@ -160,7 +167,7 @@ pub fn unplaced(hosting: Option<&Hosting>, properties: &[Property], line_height_
         "TwoLevelsBased" => NotPlaced::TwoLevelsBased,
         // A line is placed on a floor, a ceiling or a level at its height; any other line is not placed.
         "CurveBased" => {
-            if line_host_face_of(hosting, line_height_mm).is_some() {
+            if line_host_face_of(hosting, measured_mm).is_some() {
                 return None;
             }
             if face_kind(h).is_some() {
@@ -174,7 +181,7 @@ pub fn unplaced(hosting: Option<&Hosting>, properties: &[Property], line_height_
             Some(_) => NotPlaced::HostedOnNonWall,
         },
         "WorkPlaneBased" => {
-            if host_face_of(hosting, properties).is_some() {
+            if host_face_of(hosting, properties, measured_mm).is_some() {
                 return None;
             }
             match host.as_deref() {
@@ -236,6 +243,13 @@ mod tests {
     }
 
     #[test]
+    fn test_the_measured_height_wins_over_a_property_that_reads_zero() {
+        let ceiling = hosting("WorkPlaneBased", "Ceilings", true);
+        let found = host_face_of(Some(&ceiling), &height("0.0"), Some(2700.0)).unwrap();
+        assert_eq!(2700.0, found.height_mm);
+    }
+
+    #[test]
     fn test_a_line_on_a_floor_with_a_height_is_placed_and_without_one_says_so() {
         let floor = hosting("CurveBased", "Floors", true);
         assert_eq!(None, unplaced(Some(&floor), &[], Some(0.0)));
@@ -258,13 +272,13 @@ mod tests {
 
     #[test]
     fn test_a_ceiling_or_floor_face_with_a_height_is_derived_from_what_the_blueprint_already_says() {
-        let c = host_face_of(Some(&hosting("WorkPlaneBased", "Ceilings", true)), &height("2700.0")).unwrap();
+        let c = host_face_of(Some(&hosting("WorkPlaneBased", "Ceilings", true)), &height("2700.0"), None).unwrap();
         assert_eq!((c.kind, c.height_mm), (FaceKind::Ceiling, 2700.0));
-        let f = host_face_of(Some(&hosting("WorkPlaneBased", " Floors ", true)), &height("0")).unwrap();
+        let f = host_face_of(Some(&hosting("WorkPlaneBased", " Floors ", true)), &height("0"), None).unwrap();
         assert_eq!((f.kind, f.height_mm), (FaceKind::Floor, 0.0));
         // a level's plane, whether or not the model calls it face hosted
         for face in [false, true] {
-            let l = host_face_of(Some(&hosting("WorkPlaneBased", "Levels", face)), &height("0.0")).unwrap();
+            let l = host_face_of(Some(&hosting("WorkPlaneBased", "Levels", face)), &height("0.0"), None).unwrap();
             assert_eq!((l.kind, l.height_mm), (FaceKind::Level, 0.0), "face {face}");
         }
     }
@@ -279,10 +293,14 @@ mod tests {
             ("OneLevelBased", "Ceilings", true),
             ("WorkPlaneBased", "Ceilings", false),
         ] {
-            assert_eq!(None, host_face_of(Some(&hosting(placement, host, face)), &h), "{placement} {host} {face}");
+            assert_eq!(
+                None,
+                host_face_of(Some(&hosting(placement, host, face)), &h, None),
+                "{placement} {host} {face}"
+            );
         }
         // an older blueprint that recorded no hosting cannot be told
-        assert_eq!(None, host_face_of(None, &h));
+        assert_eq!(None, host_face_of(None, &h, None));
     }
 
     #[test]
@@ -333,9 +351,9 @@ mod tests {
     fn test_an_unreadable_or_missing_height_is_no_face_and_never_zero() {
         let ceiling = hosting("WorkPlaneBased", "Ceilings", true);
         for v in ["", "None", "no Value", "Exception: x", "NaN"] {
-            assert_eq!(None, host_face_of(Some(&ceiling), &height(v)), "{v:?}");
+            assert_eq!(None, host_face_of(Some(&ceiling), &height(v), None), "{v:?}");
         }
-        assert_eq!(None, host_face_of(Some(&ceiling), &[]));
+        assert_eq!(None, host_face_of(Some(&ceiling), &[], None));
     }
 
     #[test]

@@ -90,14 +90,16 @@ fn task_item(
         x_mm,
         y_mm,
         origin_mm: source.origin_mm,
-        host_face: super::super::hosted_face::host_face_of(source.hosting.as_ref(), &source.properties).or_else(|| {
-            let height = source.line.as_ref().and_then(|l| l.height_mm);
-            super::super::hosted_face::line_host_face_of(source.hosting.as_ref(), height)
-        }),
+        host_face: super::super::hosted_face::host_face_of(
+            source.hosting.as_ref(),
+            &source.properties,
+            source.measured_height_mm(),
+        )
+        .or_else(|| super::super::hosted_face::line_host_face_of(source.hosting.as_ref(), source.measured_height_mm())),
         unplaced: super::super::hosted_face::unplaced(
             source.hosting.as_ref(),
             &source.properties,
-            source.line.as_ref().and_then(|l| l.height_mm),
+            source.measured_height_mm(),
         ),
         line: p.ends.map(|[a, b]| {
             let (start_x_mm, start_y_mm) = to_model.point((a.x, a.y));

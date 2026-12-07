@@ -2781,6 +2781,7 @@ mod tests {
             insertion_point: None,
             facing: None,
             curve: None,
+            height_mm: None,
             loops: vec![],
             super_component_id: parent.map(str::to_string),
             sub_components: Vec::new(),

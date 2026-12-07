@@ -79,6 +79,8 @@ pub struct SourceItem {
     pub curve: Option<(Pt, Pt)>,
     /// `contract::ItemCurve::height_mm`: how high a line is above the room's level, mm.
     pub line_height_mm: Option<f64>,
+    /// `contract::Item::height_mm`: how high a face based item is above the room's level, mm.
+    pub height_mm: Option<f64>,
 }
 
 /// How an FF&E item is hosted, as the audit reads it on both sides (`blueprint_audit::supported`): copied
@@ -354,6 +356,7 @@ pub(super) fn place_item(s: SourceItem, origin: Pt, coarse: &[Pt], es: &[Edge]) 
             origin_mm,
             mirrored: s.mirrored,
             line,
+            height_mm: s.height_mm,
         },
         Measured { ht, hn, corners: box_corners(c, f, hu, hv), area: 4.0 * hu * hv },
     )
@@ -525,6 +528,7 @@ mod tests {
             mirrored: None,
             curve: None,
             line_height_mm: None,
+            height_mm: None,
             properties: vec![],
             type_properties: vec![],
         }

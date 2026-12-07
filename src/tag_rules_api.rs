@@ -272,6 +272,7 @@ mod tests {
                     mirrored: None,
                     curve: None,
                     line_height_mm: None,
+                    height_mm: None,
                     properties: vec![],
                     type_properties: vec![],
                 }

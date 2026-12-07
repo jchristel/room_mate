@@ -172,6 +172,11 @@ leaves an empty list out of a task, so the page reads a task back with its lists
   missing line as a populate does and moves one by setting `Location.Curve` (same element, its own height); `live_items` gives a line its
   ends and middle. `assemble_items` now places `Item.curve` into the project frame: it did not, so a line in a model with a frame offset
   was captured in the wrong place. A line with no type code is `no_code` like any item.
+  **A face item's height is measured, not read (2026-12-07).** A family placed on a face through the API reads `Elevation from Level` 0.0
+  while standing at the face's height (the hosted faces probe showed it: copies at the original's z with 0.0 where it read 2720), so a
+  blueprint captured from a task's own copy put the House A grille on no ceiling. The extractor sends `height_mm` (the item's point above its
+  room's level) for face and line based items; it wins over the property, which stays the fallback for older captures. Anything else that
+  reads `Elevation from Level` of a task placed face item still sees 0.0.
   The MCP server is its own process: one started before this change drops `host_face` when it reads a task, so `get_task` through it
   does not show the field the stored task has. Walls are not derived: a side cannot be read from the category, and capture would have to record the normal.
 - **Sheets, viewports and tags are not made by this button.** A `create_rls` task goes to the sheet handler of the Tasks button

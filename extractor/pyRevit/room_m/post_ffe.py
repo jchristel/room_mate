@@ -138,6 +138,16 @@ def line_height_mm(curve, level_z_mm):
     return round(start - level_z_mm, 1)
 
 
+def height_above_mm(location, level_z_mm):
+    """How high an item's own point is above `level_z_mm`, mm, or None: no level, or an unreadable z."""
+    if level_z_mm is None:
+        return None
+    try:
+        return round(float(location["translation_coord"]["z"]) - level_z_mm, 1)
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
 def curve_from_export(curve, level_z_mm=None):
     """`{"start": {"x","y"}, "end": {"x","y"}}` in decimal feet from duHast's `location_curve` (millimetres), or None.
 
@@ -258,6 +268,9 @@ def translate_item(item, contribution):
         "owner_spaces": facts.get("owner_spaces") or [],
         "insertion_point": plan_point_from_mm(location.get("translation_coord")),
         "facing": facing_from_rotation(location.get("rotation_coord")),
+        # measured height above the room's level, for a face based item (`item_facts` gives the level only for those and
+        # lines; a line's own height is on `curve`)
+        "height_mm": height_above_mm(location, facts.get("room_level_z_mm")),
         # a line based instance's two ends (its `insertion_point` is the midpoint); None for every other placement
         "curve": curve_from_export(item.get("location_curve"), facts.get("room_level_z_mm")),
         # Read from the export and NOT measured here -- see the module

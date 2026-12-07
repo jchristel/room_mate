@@ -225,6 +225,9 @@ pub struct BlueprintItem {
     /// and the viewer keep working on a point; only a consumer that places or draws it as a line reads this.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub line: Option<LineEnds>,
+    /// `contract::Item::height_mm` as captured. `None` on a blueprint captured before this existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub height_mm: Option<f64>,
 }
 
 /// The two ends of a line based item (see `BlueprintItem::line`). A `Placement` per end, `facing_deg` along the line.
@@ -238,6 +241,11 @@ pub struct LineEnds {
 }
 
 impl BlueprintItem {
+    /// The height the item was MEASURED at above its room's level, mm: a line's from its curve, else its point's.
+    pub fn measured_height_mm(&self) -> Option<f64> {
+        self.line.as_ref().and_then(|l| l.height_mm).or(self.height_mm)
+    }
+
     /// A short, stable fingerprint of WHERE this item's recipe puts it: the edge, how far along and how far in (each
     /// with its mode), the edge length and depth they were measured against, and the facing.
     ///
