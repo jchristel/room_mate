@@ -387,7 +387,11 @@ impl Context<'_> {
                 edge: pose.edge,
                 rule: pose.rule.clone(),
                 clone_of: None,
-                unplaced: super::hosted_face::unplaced(item.hosting.as_ref(), &item.properties),
+                unplaced: super::hosted_face::unplaced(
+                    item.hosting.as_ref(),
+                    &item.properties,
+                    item.line.as_ref().and_then(|l| l.height_mm),
+                ),
                 ends: self.line_ends(item, pose),
             });
         }
@@ -404,7 +408,11 @@ impl Context<'_> {
                 edge: pose.edge,
                 rule: pose.rule.clone(),
                 clone_of: Some(a.clone_of.to_string()),
-                unplaced: super::hosted_face::unplaced(a.item.hosting.as_ref(), &a.item.properties),
+                unplaced: super::hosted_face::unplaced(
+                    a.item.hosting.as_ref(),
+                    &a.item.properties,
+                    a.item.line.as_ref().and_then(|l| l.height_mm),
+                ),
                 ends: self.line_ends(a.item, pose),
             });
         }
@@ -842,6 +850,7 @@ mod tests {
             kit: None,
             mirrored: None,
             curve: None,
+            line_height_mm: None,
             properties: vec![],
             type_properties: vec![],
         }

@@ -136,4 +136,27 @@ def item_facts(doc, phase_name, categories, identify_by="room"):
             "unique_id": found.get("unique_id"),
             "mirrored": found.get("mirrored"),
         }
+    # A line based item's height is read from its curve against its ROOM's level: the family has no
+    # `Elevation from Level` and can have no level at all (a line on a floor's face: level id -1). Only walked when
+    # a line based item is in a room, so every other push pays nothing.
+    lines = [f for f in facts.values() if f["placement_type"] == "CurveBased" and f["room"]]
+    if lines:
+        elevations = room_level_elevations_mm(doc)
+        for f in lines:
+            f["room_level_z_mm"] = elevations.get(f["room"])
     return facts
+
+
+def room_level_elevations_mm(doc):
+    """`{room id: elevation of the room's level, mm}` against the project origin (`Level.ProjectElevation`, the datum the
+    export's points are in; `Level.Elevation` is a shared coordinate). A room whose level cannot be read is left out."""
+    from duHast.Revit.Rooms.rooms import get_all_placed_rooms
+    from room_m.utils.generic import element_id_str
+
+    out = {}
+    for room in get_all_placed_rooms(doc):
+        try:
+            out[element_id_str(room.Id)] = room.Level.ProjectElevation * 304.8
+        except Exception:
+            continue
+    return out

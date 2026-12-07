@@ -232,6 +232,9 @@ pub struct BlueprintItem {
 pub struct LineEnds {
     pub start: Placement,
     pub end: Placement,
+    /// `contract::ItemCurve::height_mm`, as captured: what the face the line lies on is found by.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub height_mm: Option<f64>,
 }
 
 impl BlueprintItem {

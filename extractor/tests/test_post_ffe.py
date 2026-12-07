@@ -60,7 +60,15 @@ class LineBasedCurve(unittest.TestCase):
         item = export_item()
         item["location_curve"] = {"start_point": {"x": 304.8, "y": 0.0, "z": 5.0}, "end_point": {"x": 609.6, "y": 304.8, "z": 5.0}}
         out = post_ffe.translate_item(item, {"facts": {}})
-        self.assertEqual({"start": {"x": 1.0, "y": 0.0}, "end": {"x": 2.0, "y": 1.0}}, out["curve"])
+        self.assertEqual({"start": {"x": 1.0, "y": 0.0}, "end": {"x": 2.0, "y": 1.0}, "height_mm": None}, out["curve"])
+
+    def test_the_height_is_above_the_rooms_level_and_a_sloping_line_has_none(self):
+        item = export_item()
+        item["location_curve"] = {"start_point": {"x": 0.0, "y": 0.0, "z": 3100.0}, "end_point": {"x": 304.8, "y": 0.0, "z": 3100.0}}
+        facts = contribution({"room": "9", "room_level_z_mm": 3000.0})
+        self.assertEqual(100.0, post_ffe.translate_item(item, facts)["curve"]["height_mm"])
+        item["location_curve"]["end_point"]["z"] = 3200.0
+        self.assertIsNone(post_ffe.translate_item(item, facts)["curve"]["height_mm"])
 
     def test_a_point_item_has_none_and_half_a_curve_is_none(self):
         self.assertIsNone(post_ffe.translate_item(export_item(), {"facts": {}})["curve"])

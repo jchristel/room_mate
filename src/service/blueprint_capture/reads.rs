@@ -147,6 +147,7 @@ pub fn capture_room(
                     .curve
                     .as_ref()
                     .map(|c| ((c.start.x * FT_TO_MM, c.start.y * FT_TO_MM), (c.end.x * FT_TO_MM, c.end.y * FT_TO_MM))),
+                line_height_mm: it.item.curve.as_ref().and_then(|c| c.height_mm),
                 properties: properties_of(&it.item.properties),
                 type_properties: properties_of(type_props),
             });

@@ -115,6 +115,7 @@ pub fn reshape(content: &RevisionContent, target: Target) -> Result<RevisionCont
             kit: item.kit.clone(),
             mirrored: item.mirrored,
             curve: None,
+            line_height_mm: None,
             properties: item.properties.clone(),
             type_properties: item.type_properties.clone(),
         };
@@ -197,6 +198,7 @@ mod tests {
             kit: None,
             mirrored: None,
             curve: None,
+            line_height_mm: None,
             properties: Vec::new(),
             type_properties: Vec::new(),
         }

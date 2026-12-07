@@ -60,6 +60,7 @@ from duHast.Revit.Family.family_instance_place_on_face import (
     place_instance_on_face_without_transaction_wrapper,
     place_instance_on_level_plane_without_transaction_wrapper,
 )
+from duHast.Revit.Family.family_symbol_lookup import activate_symbol_without_transaction_wrapper
 from duHast.Revit.Family.family_utils import load_family
 from duHast.Revit.Common.parameter_set_utils import set_parameter_without_transaction_wrapper_by_name
 
@@ -312,16 +313,19 @@ class TaskWriter(object):
                 instance, item.get("facing_x") or 0.0, item.get("facing_y") or 0.0)
         elif kind == FamilyPlacementType.WorkPlaneBased:
             instance = self._place_on_face(item, symbol, room, level)
+        elif kind == FamilyPlacementType.CurveBased:
+            instance = self._place_line(item, symbol, room, level)
         else:
             raise ValueError("placement type {} is not supported".format(kind))
         # the parameters first: some change the shape (a width), and the mirror is about the instance as it will be
         notes.extend(self._set_parameters(item, instance))
         # a face based instance is mirrored no more than a wall hosted one: neither has been measured
-        note = self._set_mirrored(item, instance, hosted or kind == FamilyPlacementType.WorkPlaneBased)
+        on_face = kind in (FamilyPlacementType.WorkPlaneBased, FamilyPlacementType.CurveBased)
+        note = self._set_mirrored(item, instance, hosted or on_face)
         if note:
             notes.append(note)
         set_created_phase_without_transaction_wrapper(instance, phase)
-        if not hosted and kind != FamilyPlacementType.WorkPlaneBased:
+        if not hosted and not on_face:
             note = self._set_height(item, instance)
             if note:
                 notes.append(note)
@@ -364,6 +368,39 @@ class TaskWriter(object):
             raise ValueError("no {} at {:.0f} mm above the room's level under this point, so {} is not placed".format(
                 face, height, label))
         return place_instance_on_face_without_transaction_wrapper(self.doc, symbol, found["reference"], found["point"], direction)
+
+    def _place_line(self, item, symbol, room, level):
+        """A new instance of a line based item along the task's line, on the face `host_face` names, by the same rule a
+        point item's face is found by (`_place_on_face`): a floor or level item whose height is a level's goes on that
+        level's plane, any other ceiling or floor on the face at exactly that height under the line's middle. A ValueError
+        says why it is not placed. Not run in Revit."""
+        label = "'{}' / '{}'".format(item.get("family_name"), item.get("type_name"))
+        plan = geo.face_plan(item)
+        ends = geo.line_ends(item)
+        if plan is None or ends is None:
+            raise ValueError("{} is a line based family and the task does not say where its line runs and on what, so it "
+                             "is not placed".format(label))
+        face, height = plan
+        z = level_z_ft(room, level) + geo.mm_to_ft(height)
+        tolerance = geo.mm_to_ft(geo.HEIGHT_TOLERANCE_MM)
+        (x1, y1), (x2, y2) = [(geo.mm_to_ft(x), geo.mm_to_ft(y)) for x, y in ends]
+        reference = None
+        if face in ("floor", "level"):
+            on_level = get_level_at_height(self.doc, z, tolerance)
+            if on_level is not None:
+                reference, z = on_level.GetPlaneReference(), on_level.ProjectElevation
+            elif face == "level":
+                raise ValueError("no level at {:.0f} mm above the room's level, so {} is not placed".format(height, label))
+        if reference is None:
+            middle = XYZ((x1 + x2) / 2.0, (y1 + y2) / 2.0, z)
+            found = find_horizontal_face_at_height(
+                self.doc, middle, z, "Ceilings" if face == "ceiling" else "Floors", tolerance)
+            if found is None:
+                raise ValueError("no {} at {:.0f} mm above the room's level under this line, so {} is not placed".format(
+                    face, height, label))
+            reference, z = found["reference"], found["point"].Z
+        activate_symbol_without_transaction_wrapper(self.doc, symbol)
+        return self.doc.Create.NewFamilyInstance(reference, Line.CreateBound(XYZ(x1, y1, z), XYZ(x2, y2, z)), symbol)
 
     def _set_parameters(self, item, instance):
         """Copy the instance parameters the task lists onto a new instance, as the blueprint had them, in whatever room: a

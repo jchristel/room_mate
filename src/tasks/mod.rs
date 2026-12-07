@@ -125,6 +125,15 @@ pub struct BlueprintRef {
     pub revision: u32,
 }
 
+/// Where a line based item runs from and to, millimetres, in the target model's frame (see `TaskItem::line`).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct TaskLine {
+    pub start_x_mm: f64,
+    pub start_y_mm: f64,
+    pub end_x_mm: f64,
+    pub end_y_mm: f64,
+}
+
 /// One family instance to place, in the target model's own frame.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TaskItem {
@@ -157,6 +166,10 @@ pub struct TaskItem {
     /// places nothing. Absent: it is placed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unplaced: Option<crate::service::hosted_face::Unplaced>,
+    /// A line based item's two ends, in the target model's frame: it is placed along this line, on the face `host_face`
+    /// names, and `x_mm`/`y_mm` is only its middle. Absent for every other item.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub line: Option<TaskLine>,
     /// Whether the instance is to be mirrored, as the blueprint item was captured. Absent: not recorded.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mirrored: Option<bool>,

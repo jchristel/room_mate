@@ -110,6 +110,21 @@ def face_plan(item):
     return kind, height
 
 
+def line_ends(item):
+    """Where a line based item runs: `((x, y), (x, y))` mm in the model's frame, or None when the task carries no line
+    (an older server) or a malformed one: such an item is not placed, never placed from its middle."""
+    line = item.get("line")
+    if not isinstance(line, dict):
+        return None
+    try:
+        values = [float(line[key]) for key in ("start_x_mm", "start_y_mm", "end_x_mm", "end_y_mm")]
+    except (KeyError, TypeError, ValueError):
+        return None
+    if any(v != v for v in values) or math.hypot(values[2] - values[0], values[3] - values[1]) < HEIGHT_TOLERANCE_MM:
+        return None
+    return (values[0], values[1]), (values[2], values[3])
+
+
 def unplaced_reason(item):
     """Why the server says this item is not placed, as text, or None when it is. The server is the one place that knows
     (`service::hosted_face::unplaced`); the plug-in reports its words and places nothing."""

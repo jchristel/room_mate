@@ -77,6 +77,8 @@ pub struct SourceItem {
     /// A line based item's two ends (`contract::Item::curve`), same frame as the footprint. Such an item has no
     /// footprint of its own: capture draws a thin one along the line.
     pub curve: Option<(Pt, Pt)>,
+    /// `contract::ItemCurve::height_mm`: how high a line is above the room's level, mm.
+    pub line_height_mm: Option<f64>,
 }
 
 /// How an FF&E item is hosted, as the audit reads it on both sides (`blueprint_audit::supported`): copied
@@ -331,7 +333,7 @@ pub(super) fn place_item(s: SourceItem, origin: Pt, coarse: &[Pt], es: &[Edge]) 
     };
     let line = s.curve.map(|(a, b)| {
         let end = |p: Pt| locate(translate(p, origin), unit(sub(b, a)), 0.0, 0.0, coarse, es).0;
-        LineEnds { start: end(a), end: end(b) }
+        LineEnds { start: end(a), end: end(b), height_mm: s.line_height_mm }
     });
 
     (
@@ -522,6 +524,7 @@ mod tests {
             kit: None,
             mirrored: None,
             curve: None,
+            line_height_mm: None,
             properties: vec![],
             type_properties: vec![],
         }

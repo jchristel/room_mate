@@ -52,6 +52,29 @@ pub struct HostFace {
     pub height_mm: f64,
 }
 
+/// The face a LINE based item lies on, by the same rule as a point item's: the kind from what hosts it, the height from
+/// its curve (`LineEnds::height_mm`, above the room's level), since the family need not have `Elevation from Level`. A
+/// floor face at a level's height is then that level's plane to the plug-in, as it is for any floor hosted item.
+pub fn line_host_face_of(hosting: Option<&Hosting>, height_mm: Option<f64>) -> Option<HostFace> {
+    let h = hosting?;
+    if h.placement_type.as_deref() != Some("CurveBased") {
+        return None;
+    }
+    Some(HostFace { kind: face_kind(h)?, height_mm: height_mm.filter(|v| v.is_finite())? })
+}
+
+/// Which face the host is. A ceiling or a floor is a face of another element, so the host is a face; a level is a plane,
+/// and the model says a work plane family on one is face hosted in some instances and not in others (the same family,
+/// placed by hand or by a task).
+fn face_kind(h: &Hosting) -> Option<FaceKind> {
+    match (h.host_kind.as_deref()?.trim().to_ascii_lowercase().as_str(), h.face_hosted) {
+        ("ceilings", true) => Some(FaceKind::Ceiling),
+        ("floors", true) => Some(FaceKind::Floor),
+        ("levels", _) => Some(FaceKind::Level),
+        _ => None,
+    }
+}
+
 /// The face a work plane based item is hung on, `None` for anything else (a level based item, a wall, another family's face, an
 /// older blueprint that did not record hosting, or an item with no readable height).
 pub fn host_face_of(hosting: Option<&Hosting>, properties: &[Property]) -> Option<HostFace> {
@@ -59,14 +82,7 @@ pub fn host_face_of(hosting: Option<&Hosting>, properties: &[Property]) -> Optio
     if h.placement_type.as_deref() != Some("WorkPlaneBased") {
         return None;
     }
-    // A ceiling or a floor is a face of another element, so the host is a face; a level is a plane, and the model says a work
-    // plane family on one is face hosted in some instances and not in others (the same family, placed by hand or by a task).
-    let kind = match (h.host_kind.as_deref()?.trim().to_ascii_lowercase().as_str(), h.face_hosted) {
-        ("ceilings", true) => FaceKind::Ceiling,
-        ("floors", true) => FaceKind::Floor,
-        ("levels", _) => FaceKind::Level,
-        _ => return None,
-    };
+    let kind = face_kind(h)?;
     let height_mm = properties
         .iter()
         .find(|p| p.name == HEIGHT_PROPERTY)
@@ -112,7 +128,9 @@ impl NotPlaced {
     fn why(self) -> &'static str {
         match self {
             NotPlaced::TwoLevelsBased => "it is placed between two levels, which a task does not place yet",
-            NotPlaced::LineBased => "it is a line based family, which a task does not place yet",
+            NotPlaced::LineBased => {
+                "it is a line based family on no floor, ceiling or level, which a task does not place yet"
+            }
             NotPlaced::OtherFamilyFace => {
                 "it hangs on the face of another family (a wall finish, say), which a task does not place"
             }
@@ -133,14 +151,24 @@ impl NotPlaced {
 /// that recorded no hosting**: that cannot be told, which is not a reason, and the plug-in decides from the family.
 ///
 /// The one place that knows, so the viewer can show which items a task leaves out and the plug-in can say why it did.
-pub fn unplaced(hosting: Option<&Hosting>, properties: &[Property]) -> Option<Unplaced> {
+pub fn unplaced(hosting: Option<&Hosting>, properties: &[Property], line_height_mm: Option<f64>) -> Option<Unplaced> {
     let h = hosting?;
     let placement = h.placement_type.as_deref()?;
     let host = h.host_kind.as_deref().map(|k| k.trim().to_ascii_lowercase());
     let kind = match placement {
         "OneLevelBased" => return None,
         "TwoLevelsBased" => NotPlaced::TwoLevelsBased,
-        "CurveBased" => NotPlaced::LineBased,
+        // A line is placed on a floor, a ceiling or a level at its height; any other line is not placed.
+        "CurveBased" => {
+            if line_host_face_of(hosting, line_height_mm).is_some() {
+                return None;
+            }
+            if face_kind(h).is_some() {
+                NotPlaced::NoHeight
+            } else {
+                NotPlaced::LineBased
+            }
+        }
         "OneLevelBasedHosted" => match host.as_deref() {
             None | Some("walls") => return None,
             Some(_) => NotPlaced::HostedOnNonWall,
@@ -208,6 +236,27 @@ mod tests {
     }
 
     #[test]
+    fn test_a_line_on_a_floor_with_a_height_is_placed_and_without_one_says_so() {
+        let floor = hosting("CurveBased", "Floors", true);
+        assert_eq!(None, unplaced(Some(&floor), &[], Some(0.0)));
+        assert_eq!(Some(NotPlaced::NoHeight), unplaced(Some(&floor), &[], None).map(|u| u.kind));
+    }
+
+    #[test]
+    fn test_a_line_on_a_face_takes_its_kind_from_the_host_and_its_height_from_the_curve() {
+        let floor = hosting("CurveBased", "Floors", true);
+        let found = line_host_face_of(Some(&floor), Some(0.0)).unwrap();
+        assert_eq!((found.kind, found.height_mm), (FaceKind::Floor, 0.0));
+        assert_eq!(
+            None,
+            line_host_face_of(Some(&floor), None),
+            "a sloping line, or one with no height, lies on no face"
+        );
+        assert_eq!(None, line_host_face_of(Some(&hosting("CurveBased", "Walls", true)), Some(0.0)));
+        assert_eq!(None, line_host_face_of(Some(&hosting("WorkPlaneBased", "Floors", true)), Some(0.0)));
+    }
+
+    #[test]
     fn test_a_ceiling_or_floor_face_with_a_height_is_derived_from_what_the_blueprint_already_says() {
         let c = host_face_of(Some(&hosting("WorkPlaneBased", "Ceilings", true)), &height("2700.0")).unwrap();
         assert_eq!((c.kind, c.height_mm), (FaceKind::Ceiling, 2700.0));
@@ -245,7 +294,7 @@ mod tests {
                 host_kind: host.map(str::to_string),
                 face_hosted: face,
             };
-            unplaced(Some(&hosting), &h).map(|u| u.kind)
+            unplaced(Some(&hosting), &h, None).map(|u| u.kind)
         };
         for (p, host, face) in [
             ("OneLevelBased", None, false),
@@ -274,10 +323,10 @@ mod tests {
             host_kind: Some("Ceilings".into()),
             face_hosted: true,
         };
-        assert_eq!(Some(NotPlaced::NoHeight), unplaced(Some(&ceiling), &[]).map(|u| u.kind));
+        assert_eq!(Some(NotPlaced::NoHeight), unplaced(Some(&ceiling), &[], None).map(|u| u.kind));
         // no hosting recorded, or no placement type: cannot be told, so not a reason
-        assert_eq!(None, unplaced(None, &h));
-        assert_eq!(None, unplaced(Some(&Hosting::default()), &h));
+        assert_eq!(None, unplaced(None, &h, None));
+        assert_eq!(None, unplaced(Some(&Hosting::default()), &h, None));
     }
 
     #[test]

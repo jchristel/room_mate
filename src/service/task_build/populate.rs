@@ -90,8 +90,20 @@ fn task_item(
         x_mm,
         y_mm,
         origin_mm: source.origin_mm,
-        host_face: super::super::hosted_face::host_face_of(source.hosting.as_ref(), &source.properties),
-        unplaced: super::super::hosted_face::unplaced(source.hosting.as_ref(), &source.properties),
+        host_face: super::super::hosted_face::host_face_of(source.hosting.as_ref(), &source.properties).or_else(|| {
+            let height = source.line.as_ref().and_then(|l| l.height_mm);
+            super::super::hosted_face::line_host_face_of(source.hosting.as_ref(), height)
+        }),
+        unplaced: super::super::hosted_face::unplaced(
+            source.hosting.as_ref(),
+            &source.properties,
+            source.line.as_ref().and_then(|l| l.height_mm),
+        ),
+        line: p.ends.map(|[a, b]| {
+            let (start_x_mm, start_y_mm) = to_model.point((a.x, a.y));
+            let (end_x_mm, end_y_mm) = to_model.point((b.x, b.y));
+            crate::tasks::TaskLine { start_x_mm, start_y_mm, end_x_mm, end_y_mm }
+        }),
         mirrored: source.mirrored,
         parameters: super::super::blueprint_parameters::ticked_values(
             &source.properties,
@@ -436,6 +448,7 @@ mod tests {
             mirrored: None,
             host_face: None,
             unplaced: None,
+            line: None,
             parameters: vec![],
             facing_x: facing.0,
             facing_y: facing.1,

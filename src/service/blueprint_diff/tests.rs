@@ -27,6 +27,7 @@ fn src(id: &str, type_name: &str, c: Pt) -> SourceItem {
         kit: None,
         mirrored: None,
         curve: None,
+        line_height_mm: None,
         properties: vec![],
         type_properties: vec![],
     }

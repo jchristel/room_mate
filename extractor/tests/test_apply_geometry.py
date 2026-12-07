@@ -62,6 +62,13 @@ def room_rule(head=(20.0, 10.0), vp="floor plan"):
 
 
 class HostedFaces(unittest.TestCase):
+    def test_a_line_needs_all_four_numbers_and_a_length(self):
+        line = {"start_x_mm": 0, "start_y_mm": 0, "end_x_mm": 200, "end_y_mm": 0}
+        self.assertEqual(((0.0, 0.0), (200.0, 0.0)), g.line_ends({"line": line}))
+        self.assertIsNone(g.line_ends({}))
+        self.assertIsNone(g.line_ends({"line": {"start_x_mm": 0}}))
+        self.assertIsNone(g.line_ends({"line": dict(line, end_x_mm=0)}))
+
     def test_a_ceiling_or_floor_face_is_read_from_the_task(self):
         self.assertEqual(("ceiling", 2700.0), g.face_plan({"host_face": {"kind": "ceiling", "height_mm": 2700}}))
         self.assertEqual(("floor", 0.0), g.face_plan({"host_face": {"kind": "floor", "height_mm": "0.0"}}))

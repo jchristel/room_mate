@@ -120,7 +120,25 @@ def plan_point_from_mm(translation):
         return None
 
 
-def curve_from_export(curve):
+# Ends further apart in height than this are a sloping line, which lies on no plane.
+LEVEL_LINE_TOLERANCE_MM = 1.0
+
+
+def line_height_mm(curve, level_z_mm):
+    """How high a level line is above `level_z_mm`, mm, or None: no level, an unreadable z, or a sloping line."""
+    if level_z_mm is None:
+        return None
+    try:
+        start = float(curve["start_point"]["z"])
+        end = float(curve["end_point"]["z"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    if abs(start - end) > LEVEL_LINE_TOLERANCE_MM:
+        return None
+    return round(start - level_z_mm, 1)
+
+
+def curve_from_export(curve, level_z_mm=None):
     """`{"start": {"x","y"}, "end": {"x","y"}}` in decimal feet from duHast's `location_curve` (millimetres), or None.
 
     Only a line based instance has one. Both ends or nothing: a curve with one readable end is no curve, and a consumer
@@ -131,7 +149,7 @@ def curve_from_export(curve):
     end = plan_point_from_mm(curve.get("end_point"))
     if start is None or end is None:
         return None
-    return {"start": start, "end": end}
+    return {"start": start, "end": end, "height_mm": line_height_mm(curve, level_z_mm)}
 
 
 def facing_from_rotation(rotation):
@@ -241,7 +259,7 @@ def translate_item(item, contribution):
         "insertion_point": plan_point_from_mm(location.get("translation_coord")),
         "facing": facing_from_rotation(location.get("rotation_coord")),
         # a line based instance's two ends (its `insertion_point` is the midpoint); None for every other placement
-        "curve": curve_from_export(item.get("location_curve")),
+        "curve": curve_from_export(item.get("location_curve"), facts.get("room_level_z_mm")),
         # Read from the export and NOT measured here -- see the module
         # docstring. Empty stays a legal value: a family with no solid geometry
         # has no footprint, and the viewer draws it as a marker.

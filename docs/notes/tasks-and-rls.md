@@ -148,6 +148,16 @@ leaves an empty list out of a task, so the page reads a task back with its lists
   The resolver puts each end by its own recipe and carries it by what moved the item from its own recipe (a follower, a nudge, a turn), and
   `Placed.ends` carries the two points. The viewer's ghost already draws the thin box along the line. Not built: `TaskItem` carrying the ends
   and the plug-in placing by curve, which needs a rail in a room in Revit; `LineBased` is still refused until then. Not run against a real line item.
+  **The line's height and face (2026-12-07).** A line on a floor's face (House A's test family in WC 01.11) has no `Elevation from Level` and
+  level id -1, so the extractor sends `curve.height_mm`: the curve's z above its ROOM's `Level.ProjectElevation` (None for a sloping line or no
+  room). It is captured on `LineEnds::height_mm` and `hosted_face::line_host_face_of` gives the line the same face rule as a point item: a floor
+  face at a level's height is that level's plane (decided by the user). Not run in Revit. A server or extension older than this drops the
+  curve silently: the first two test pushes had none, for one reason each.
+  **Placement by line built (2026-12-07):** `TaskItem.line` carries the two ends in the model's frame; a `CurveBased` item on a floor,
+  ceiling or level with a height is no longer `unplaced`, and `apply_write._place_line` finds the face as `_place_on_face` does and calls
+  `NewFamilyInstance(reference, Line, symbol)` (in the plug-in, not duHast). Populate only: an update task and the audit do not handle a
+  line (no point location). A line is not mirrored. The ends scale by their own recipes, so a line stretches with the room. **Not run in
+  Revit.** The 2026-12-07 push of House A had both ends and capture took the line (196 mm, matching its `Length`).
   The MCP server is its own process: one started before this change drops `host_face` when it reads a task, so `get_task` through it
   does not show the field the stored task has. Walls are not derived: a side cannot be read from the category, and capture would have to record the normal.
 - **Sheets, viewports and tags are not made by this button.** A `create_rls` task goes to the sheet handler of the Tasks button

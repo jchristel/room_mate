@@ -62,6 +62,10 @@ pub struct ItemHost {
 pub struct ItemCurve {
     pub start: Point2D,
     pub end: Point2D,
+    /// How high the line is above its ROOM's level, mm; `None` for a sloping line, an item in no room or an older push.
+    /// Read from the curve because a line based item can have no `Elevation from Level` and no level at all.
+    #[serde(default)]
+    pub height_mm: Option<f64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
