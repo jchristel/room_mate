@@ -158,6 +158,9 @@ leaves an empty list out of a task, so the page reads a task back with its lists
   `NewFamilyInstance(reference, Line, symbol)` (in the plug-in, not duHast). Populate only: an update task and the audit do not handle a
   line (no point location). A line is not mirrored. The ends scale by their own recipes, so a line stretches with the room. **Not run in
   Revit.** The 2026-12-07 push of House A had both ends and capture took the line (196 mm, matching its `Length`).
+  **First run (2026-12-07): 15 of 16, the line refused** on the level's plane: `NewFamilyInstance(level.GetPlaneReference(), line, symbol)`
+  raised "does not coincide with the input face", though that reference takes a point item. `scripts/probe_line_placement.py` tries the
+  candidate calls (rolled back); the plug-in is to be changed to whichever it shows works.
   The MCP server is its own process: one started before this change drops `host_face` when it reads a task, so `get_task` through it
   does not show the field the stored task has. Walls are not derived: a side cannot be read from the category, and capture would have to record the normal.
 - **Sheets, viewports and tags are not made by this button.** A `create_rls` task goes to the sheet handler of the Tasks button
