@@ -189,7 +189,21 @@ def reference_then_nudge(doc, symbol):
     return instance
 
 
-WAYS = [by_reference, by_reference_point_on_the_level, by_face_object, by_host_element, by_host_element_and_level,
+def reference_then_set_schedule_level(doc, symbol):
+    """Place as now, then give it the level. The first run's one difference between a hand placed instance and every one
+    made here: by hand it has `Schedule Level` and `Level` filled, ours have neither, and `Schedule Level` is writable."""
+    from Autodesk.Revit.DB import BuiltInParameter
+
+    instance = by_reference(doc, symbol)
+    doc.Regenerate()
+    parameter = instance.get_Parameter(BuiltInParameter.INSTANCE_SCHEDULE_ONLY_LEVEL_PARAM)
+    if parameter is None:
+        parameter = instance.LookupParameter("Schedule Level")
+    parameter.Set(level_of(doc).Id)
+    return instance
+
+
+WAYS = [reference_then_set_schedule_level, by_reference, by_reference_point_on_the_level, by_face_object, by_host_element, by_host_element_and_level,
         by_host_element_and_direction, by_copying_one, reference_then_set_elevation, reference_then_nudge]
 
 
