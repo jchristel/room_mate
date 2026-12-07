@@ -177,6 +177,10 @@ leaves an empty list out of a task, so the page reads a task back with its lists
   blueprint captured from a task's own copy put the House A grille on no ceiling. The extractor sends `height_mm` (the item's point above its
   room's level) for face and line based items; it wins over the property, which stays the fallback for older captures. Anything else that
   reads `Elevation from Level` of a task placed face item still sees 0.0.
+  **Run in Revit (2026-12-07):** the task placed grille pushed `height_mm` 2700 with the parameter still 0.0, and blueprint revision 6
+  carries it. Testing stopped there by decision. **Never run in Revit:** an update task moving or adding a line (a dry run was queued, not
+  run), a line on a floor or ceiling face off a level, and a line into a room other than its own. House A's WC revision 6 was captured with
+  the line still moved (280 mm), not as first drawn (196 mm).
   The MCP server is its own process: one started before this change drops `host_face` when it reads a task, so `get_task` through it
   does not show the field the stored task has. Walls are not derived: a side cannot be read from the category, and capture would have to record the normal.
 - **Sheets, viewports and tags are not made by this button.** A `create_rls` task goes to the sheet handler of the Tasks button
