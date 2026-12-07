@@ -44,7 +44,62 @@ fn element(id: &str, code: Option<&str>, at: Pt) -> Element {
         kit: None,
         mirrored: None,
         properties: None,
+        placed_item: None,
     }
+}
+
+fn placed_for(mut e: Element, item: &str) -> Element {
+    e.placed_item = Some(item.to_string());
+    e
+}
+
+#[test]
+fn what_a_task_placed_is_paired_to_its_item_at_any_distance_and_two_swapped_read_as_moved() {
+    let layout = [
+        item("a", Some("GUARD"), (0.0, 0.0)),
+        item("b", Some("GUARD"), (3000.0, 0.0)),
+    ];
+    let swapped = [
+        placed_for(element("1", Some("GUARD"), (3000.0, 0.0)), "a"),
+        placed_for(element("2", Some("GUARD"), (0.0, 0.0)), "b"),
+    ];
+    let a = audit(&layout, &swapped, true, &policy());
+    assert_eq!(RoomState::Tracked, a.state);
+    assert_eq!(
+        vec![
+            (VerdictKind::Moved, Some("a"), Some("1")),
+            (VerdictKind::Moved, Some("b"), Some("2"))
+        ],
+        kinds(&a)
+    );
+    assert!(a.verdicts.iter().all(|v| v.paired_by == Some(PairedBy::Ledger)));
+}
+
+#[test]
+fn a_record_is_taken_before_a_nearer_unrecorded_element_and_the_rest_match_by_place() {
+    let layout = [
+        item("a", Some("GUARD"), (0.0, 0.0)),
+        item("b", Some("GUARD"), (3000.0, 0.0)),
+    ];
+    let found = [
+        element("hand", Some("GUARD"), (0.0, 0.0)),
+        placed_for(element("ours", Some("GUARD"), (200.0, 0.0)), "a"),
+    ];
+    let a = audit(&layout, &found, true, &policy());
+    assert_eq!(RoomState::Mixed, a.state);
+    assert_eq!(3, a.verdicts.len());
+    assert_eq!(1, count(&a, VerdictKind::Missing));
+    assert_eq!(1, count(&a, VerdictKind::Extra));
+    assert!(kinds(&a).contains(&(VerdictKind::Moved, Some("a"), Some("ours"))));
+}
+
+#[test]
+fn a_recorded_element_whose_code_changed_is_not_paired_by_the_record() {
+    let layout = [item("a", Some("GUARD"), (0.0, 0.0))];
+    let found = [placed_for(element("1", Some("RAIL"), (2000.0, 0.0)), "a")];
+    let a = audit(&layout, &found, true, &policy());
+    assert_eq!(1, count(&a, VerdictKind::Missing));
+    assert_eq!(1, count(&a, VerdictKind::Foreign));
 }
 
 fn kinds(a: &Audit) -> Vec<(VerdictKind, Option<&str>, Option<&str>)> {

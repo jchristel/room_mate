@@ -91,6 +91,7 @@ pub fn audit_assignment(
         &revision.content,
         &parameter,
         &policy,
+        &crate::tasks::list_all(projects_dir, project).map_err(|e| ServiceError::Internal(e.into()))?,
     )?
     .map(|(audit, _)| audit))
 }
@@ -109,6 +110,7 @@ pub fn audit_content(
     content: &RevisionContent,
     parameter: &str,
     policy: &BlueprintAuditPolicy,
+    tasks: &[crate::tasks::Task],
 ) -> Result<Option<(AssignmentAudit, Resolution)>, ServiceError> {
     let room = RoomRef {
         model_id: assignment.room.model_id.clone(),
@@ -186,7 +188,15 @@ pub fn audit_content(
             .collect()
     };
 
-    let elements = room_elements(state, project, &room, parameter)?;
+    let mut elements = room_elements(state, project, &room, parameter)?;
+    // What a task of THIS blueprint put here: another blueprint's item ids mean nothing in this layout.
+    let ledger = crate::tasks::ledger(tasks, &room.model_id, &room.room_id);
+    for e in &mut elements {
+        e.placed_item = ledger
+            .iter()
+            .find(|row| row.blueprint_id == blueprint.id && row.is_element(&e.id, e.unique_id.as_deref()))
+            .map(|row| row.item_id.clone());
+    }
     let audit = AssignmentAudit {
         assignment_id: assignment.id.clone(),
         blueprint_id: blueprint.id.clone(),
@@ -243,6 +253,7 @@ fn room_elements(
             kit: kit_of(&it.item),
             mirrored: it.item.mirrored,
             properties: (!instance.is_empty()).then_some(instance),
+            placed_item: None,
         });
     }
     Ok(out)

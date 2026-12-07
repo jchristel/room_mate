@@ -320,8 +320,7 @@ pub fn populate_from_assignment(
 /// worked out HERE and not in the session. The room is audited (`blueprint_audit`: by code, then by place) and the task
 /// holds only what the audit found to do, each with its action: a `missing` item is an `add`, a `moved` element is a
 /// `move` of that element. In `Locations` mode only the moves. Everything else the audit found (an extra, a surplus, a
-/// foreign element, a different type, a different kit) is not acted on without a ledger of what Revit placed, and is
-/// a finding saying how many.
+/// foreign element, a different type, a different kit) is not acted on, and is a finding saying how many.
 ///
 /// Refused, naming why: a room the blueprint does not fit (nothing is placed to compare with), and a nudge held
 /// against a recipe the revision moved (a person decides it in the assign view first).
@@ -401,7 +400,7 @@ pub fn update_from_assignment(
                 // Nothing to compare with, so the old rule: a pair made by place within the near tolerance of its place;
                 // a pair made by count has no limit (the count named it and the `UniqueId` still guards it).
                 item.reach_mm = match verdict.paired_by {
-                    Some(PairedBy::Count) => None,
+                    Some(PairedBy::Count | PairedBy::Ledger) => None,
                     None => Some(audited.audit.near_tolerance_mm),
                 };
             }

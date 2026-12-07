@@ -1,7 +1,7 @@
 use super::*;
 
-/// Without a ledger nothing is known to be the blueprint's, so the only things planned are the two that need no
-/// such knowledge: a layout item nothing is (`add`) and the right element a little out of place (`move`).
+/// The only things planned are the two that remove nothing: a layout item nothing is (`add`) and the right element
+/// a little out of place (`move`).
 #[test]
 fn test_only_a_missing_item_and_a_moved_element_are_planned_for_action() {
     use VerdictKind::*;

@@ -149,6 +149,12 @@ class Reporting(unittest.TestCase):
         verdict["task"]["kind"] = "populate_room"
         self.assertNotIn("sheets", tp.result_report(verdict))
 
+    def test_what_was_written_is_reported_and_a_failure_reports_none(self):
+        element = {"item_id": "i", "element_id": "1", "unique_id": "u", "op": "add"}
+        verdict = {"task": {"id": "t", "kind": "populate_room"}, "aborts": [], "warnings": [], "placed": [element]}
+        self.assertEqual([element], tp.result_report(verdict)["placed"])
+        self.assertNotIn("placed", tp.result_report(verdict, error="Revit refused"))
+
     def test_a_clean_run_completes_and_an_error_fails(self):
         (v,) = tp.plan_tasks([populate()], Facts())
         self.assertEqual("completed", tp.result_report(v)["status"])

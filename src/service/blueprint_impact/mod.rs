@@ -6,8 +6,8 @@
 //! reduces the verdicts to what a person would approve (`Action`). Beside it rides the revision diff from the
 //! revision the assignment pins to the target (`blueprint_diff`), so a person reads WHY a room is on the list.
 //!
-//! **What is planned is only what the audit can prove without a ledger.** Nothing records which element Revit
-//! placed (plan step 4), so an element is never planned for removal, retype or replacement here: `extra`, `surplus`,
+//! **Only an add and a move are planned.** Acting on what a task is on record as having placed is not built, so an
+//! element is never planned for removal, retype or replacement here: `extra`, `surplus`,
 //! `foreign`, `substituted`, `kit_differs`, `mirror_differs` and `parameters_differ` are `report`, which says "look at this" and does nothing. A `move` is
 //! a right element a little out of place; an `add` is a layout item nothing in the room is. A family reload is
 //! refused (plan 5.4), so a kit that differs is a report whatever the revisions did.
@@ -46,7 +46,7 @@ pub enum Action {
     Add,
     /// The right element, near its place: move it.
     Move,
-    /// Something to look at that nothing is done about without a ledger.
+    /// Something to look at that nothing is done about.
     Report,
 }
 
@@ -207,6 +207,8 @@ pub fn impact(
         Err(e) => return Err(super::task_build::blueprint_error(e)),
     };
 
+    // Read once: every room's ledger comes from the same records.
+    let tasks = crate::tasks::list_all(projects_dir, project).map_err(|e| ServiceError::Internal(e.into()))?;
     // One diff per pinned revision, not per room.
     let mut diffs: BTreeMap<u32, Option<RevisionDiff>> = BTreeMap::new();
     let mut rooms = Vec::new();
@@ -216,13 +218,23 @@ pub fn impact(
                 .revision(assignment.revision)
                 .map(|r| diff(&r.content, &content, policy.near_tolerance_mm))
         });
-        let room =
-            match audit_content(state, project, assignment, &blueprint, info.revision, &content, &parameter, &policy) {
-                Ok(Some((audit, resolution))) => room_impact(assignment, from.as_ref(), audit, resolution),
-                Ok(None) => bare(assignment, RoomStatus::RoomGone, None),
-                Err(ServiceError::Invalid(why)) => bare(assignment, RoomStatus::Error, Some(why)),
-                Err(e) => return Err(e),
-            };
+        let audited = audit_content(
+            state,
+            project,
+            assignment,
+            &blueprint,
+            info.revision,
+            &content,
+            &parameter,
+            &policy,
+            &tasks,
+        );
+        let room = match audited {
+            Ok(Some((audit, resolution))) => room_impact(assignment, from.as_ref(), audit, resolution),
+            Ok(None) => bare(assignment, RoomStatus::RoomGone, None),
+            Err(ServiceError::Invalid(why)) => bare(assignment, RoomStatus::Error, Some(why)),
+            Err(e) => return Err(e),
+        };
         rooms.push(room);
     }
     rooms.sort_by(|a, b| (a.status, &a.room_name).cmp(&(b.status, &b.room_name)));
@@ -273,7 +285,7 @@ fn action_of(kind: VerdictKind) -> Option<Action> {
     match kind {
         VerdictKind::Missing => Some(Action::Add),
         VerdictKind::Moved => Some(Action::Move),
-        // Without a ledger none of these may be acted on: they are not known to be the blueprint's.
+        // None of these is acted on: removal, retype and replacement are not built.
         VerdictKind::Extra
         | VerdictKind::Surplus
         | VerdictKind::Foreign

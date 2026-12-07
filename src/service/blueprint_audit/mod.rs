@@ -11,12 +11,13 @@
 //! place". There is deliberately no family-and-type-name fallback: a wrong match here would move or remove a
 //! real element.
 //!
-//! **What this does NOT judge yet, and the audit says so rather than staying silent:** nothing here knows which
-//! elements Revit placed from a task, because nothing records that (the ledger, build step 4), so every room is
-//! `Empty`, `Untracked` or `CannotJudge` and a verdict about a found element is an inference from code and
-//! place, never a proof. The ledger-only verdicts (`drifted`, `retired`, `removed_by_hand`, `moved_out`), the
-//! `component_edited` (a nested instance's own properties differ: the blueprint stores no nested instances) and the
-//! height check (`height_differs`) are not here either.
+//! **What a task placed is on record** (`tasks::ledger`): such an element is paired to the item it was placed
+//! for, and the room says so (`Tracked`, `Mixed`). A verdict about any other element is an inference from code
+//! and place, never a proof.
+//!
+//! **What this does NOT judge yet:** the ledger-only verdicts (`drifted`, `retired`, `removed_by_hand`,
+//! `moved_out`), `component_edited` (a nested instance's own properties differ: the blueprint stores no nested
+//! instances) and the height check (`height_differs`).
 //!
 //! The pure part is [`audit`] over [`Layout`] and [`Element`], so it is tested without a server; `reads` makes
 //! those from an assignment and the project's FF&E.
@@ -176,6 +177,8 @@ pub struct Element {
     pub mirrored: Option<bool>,
     /// Its instance properties; `None` when the push carried none, which is not "no parameters".
     pub properties: Option<Vec<Property>>,
+    /// The item of THIS blueprint a task placed this element for (`tasks::ledger`); `None` when no task did.
+    pub placed_item: Option<String>,
 }
 
 /// What a verdict says. Ordered so a summary reads from fine to needs-a-person.
@@ -264,8 +267,8 @@ pub struct Verdict {
     /// For a pair whose kits differ: the parts.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub kit_diff: Option<KitDiff>,
-    /// Set when the pair is further apart than the near tolerance and was made because it is the only one of its code
-    /// on each side. Left out for a pair made by place.
+    /// Set when something other than place made the pair: a task's record, or, past the near tolerance, being the only
+    /// one of its code on each side. Left out for a pair made by place.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub paired_by: Option<PairedBy>,
     /// For a matched pair: where the element's origin is in the project's plan frame, millimetres, as the server read it.
@@ -279,10 +282,12 @@ pub struct Verdict {
     pub origin_mm: Option<[f64; 2]>,
 }
 
-/// How a pair beyond the near tolerance was made.
+/// What made a pair, when place did not.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PairedBy {
+    /// A task placed this element for this item (`tasks::ledger`): a record, not an inference, at any distance.
+    Ledger,
     /// One item and one element of the code, so nothing else either could be. An inference, never a proof: a person
     /// may have deleted the original and placed another on purpose.
     Count,
@@ -340,9 +345,12 @@ fn compare_kit(layout: Option<&[KitPart]>, element: Option<&[KitPart]>) -> (KitS
 pub enum RoomState {
     /// Nothing in the room: every layout item is missing and a populate fills it.
     Empty,
-    /// Furnished by hand or by another process, and nothing records what is the blueprint's: matched by code
-    /// and place, an inference.
+    /// No element here is on record as placed by a task: matched by code and place, an inference.
     Untracked,
+    /// A task placed every element in the room for this blueprint.
+    Tracked,
+    /// A task placed some of them; the rest are matched by code and place.
+    Mixed,
     /// The blueprint does not fit the room (`edge_count_differs`, `mirror_image`, `no_fit`), so there are no
     /// expected positions: presence by code only.
     CannotJudge,
@@ -569,12 +577,17 @@ pub fn audit(layout: &[Layout], elements: &[Element], judge_location: bool, poli
         }
     }
 
+    let ledgered = elements.iter().filter(|e| e.placed_item.is_some()).count();
     let state = if elements.is_empty() {
         RoomState::Empty
-    } else if judge_location {
-        RoomState::Untracked
-    } else {
+    } else if !judge_location {
         RoomState::CannotJudge
+    } else if ledgered == 0 {
+        RoomState::Untracked
+    } else if ledgered == elements.len() {
+        RoomState::Tracked
+    } else {
+        RoomState::Mixed
     };
 
     if judge_location {
@@ -610,7 +623,42 @@ pub fn audit(layout: &[Layout], elements: &[Element], judge_location: bool, poli
     }
 }
 
-/// The by-place match: within one code, pair items and elements by smallest total distance (not greedy nearest,
+/// Middle to middle; infinite for an element the model gave no position, so it is never near anything.
+fn centre_distance(l: &Layout, e: &Element) -> f64 {
+    e.centre.map_or(f64::INFINITY, |c| dist(l.centre, c))
+}
+
+/// Which element each item of one code takes, and which of those pairs the ledger recorded rather than the match
+/// worked out. Past `cap` every distance costs the same, so one far pair does not drag the others.
+fn pair_one_code(items: &[&Layout], found: &[&Element], cap: f64) -> (Vec<Option<usize>>, Vec<bool>) {
+    let mut pairing: Vec<Option<usize>> = vec![None; items.len()];
+    let mut recorded = vec![false; items.len()];
+    let mut claimed = vec![false; found.len()];
+    for (i, l) in items.iter().enumerate() {
+        let nearest = (0..found.len())
+            .filter(|&j| !claimed[j] && found[j].centre.is_some() && found[j].placed_item.as_deref() == Some(&l.id))
+            .min_by(|&a, &b| centre_distance(l, found[a]).total_cmp(&centre_distance(l, found[b])));
+        if let Some(j) = nearest {
+            pairing[i] = Some(j);
+            recorded[i] = true;
+            claimed[j] = true;
+        }
+    }
+    let rest_items: Vec<usize> = (0..items.len()).filter(|&i| !recorded[i]).collect();
+    let rest_elements: Vec<usize> = (0..found.len()).filter(|&j| !claimed[j]).collect();
+    let cost: Vec<Vec<f64>> = rest_items
+        .iter()
+        .map(|&i| rest_elements.iter().map(|&j| centre_distance(items[i], found[j]).min(cap)).collect())
+        .collect();
+    for (row, column) in assign(&cost, rest_items.len(), rest_elements.len()).into_iter().enumerate() {
+        pairing[rest_items[row]] = column.map(|c| rest_elements[c]);
+    }
+    (pairing, recorded)
+}
+
+/// The by-place match. **What a task placed is paired first**, to the item it was placed for, at any distance: the
+/// record says which is which, so two of a code that swapped places read as two moved. An element whose code is no
+/// longer its item's is not paired that way. The rest: within one code, pair items and elements by smallest total distance (not greedy nearest,
 /// so two same-code items swap correctly); a pair beyond the near tolerance is not a pair, **unless it is the only
 /// item and the only element of its code** (`PairedBy::Count`).
 fn match_by_place(items: &[&Layout], found: &[&Element], policy: &BlueprintAuditPolicy, out: &mut Vec<Verdict>) {
@@ -630,9 +678,7 @@ fn match_by_place(items: &[&Layout], found: &[&Element], policy: &BlueprintAudit
     for code in &codes {
         let ls: Vec<&Layout> = items.iter().copied().filter(|l| l.code.as_deref() == Some(code)).collect();
         let es: Vec<&Element> = found.iter().copied().filter(|e| e.code.as_deref() == Some(code)).collect();
-        let distance = |l: &Layout, e: &Element| e.centre.map_or(f64::INFINITY, |c| dist(l.centre, c));
-        let cost: Vec<Vec<f64>> = ls.iter().map(|l| es.iter().map(|e| distance(l, e).min(cap)).collect()).collect();
-        let pairing = assign(&cost, ls.len(), es.len());
+        let (pairing, recorded) = pair_one_code(&ls, &es, cap);
         // One of the code on each side: no other pairing exists, so the element is the item however far it has
         // gone (it is in the room, and so is the item). With several of a code the near tolerance stays, because
         // there a far element may be a different one placed on purpose, and pairing it would move it.
@@ -643,8 +689,8 @@ fn match_by_place(items: &[&Layout], found: &[&Element], policy: &BlueprintAudit
                 loose_items.push(l);
                 continue;
             };
-            let d = distance(l, es[j]);
-            if d > policy.near_tolerance_mm && !by_count {
+            let d = centre_distance(l, es[j]);
+            if d > policy.near_tolerance_mm && !by_count && !recorded[i] {
                 loose_items.push(l);
                 continue;
             }
@@ -680,7 +726,11 @@ fn match_by_place(items: &[&Layout], found: &[&Element], policy: &BlueprintAudit
             v.mirror_differs = mirror_differs;
             v.parameters_differ = parameters_differ;
             v.kit_diff = kit_diff;
-            v.paired_by = (by_count && distance(l, es[j]) > policy.near_tolerance_mm).then_some(PairedBy::Count);
+            v.paired_by = if recorded[i] {
+                Some(PairedBy::Ledger)
+            } else {
+                (by_count && centre_distance(l, es[j]) > policy.near_tolerance_mm).then_some(PairedBy::Count)
+            };
             v.seen_mm = es[j].insertion;
             v.origin_mm = origin_of(es[j]);
             out.push(v);

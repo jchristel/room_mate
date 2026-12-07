@@ -179,6 +179,9 @@ def result_report(verdict, error=None, notes=None):
     status = "completed_with_warnings" if warnings else "completed"
     messages = _messages(verdict["warnings"]) + [str(n) for n in notes or []]
     report = {"task_id": task_id, "status": status, "messages": messages}
+    if verdict.get("placed"):
+        # what was written, so the server knows which elements its tasks put there
+        report["placed"] = verdict["placed"]
     sheets = made_sheets(verdict)
     if sheets:
         report["sheets"] = sheets

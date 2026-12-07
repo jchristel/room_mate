@@ -93,6 +93,7 @@ class TaskWriter(object):
         task_log.step("task {}: transaction group".format(task.get("id")))
         group = TransactionGroup(self.doc, "RoomMate task {}".format((task.get("room") or {}).get("number", "")))
         group.Start()
+        self._written = []
         try:
             notes = self._write(task)
             group.Assimilate()
@@ -101,8 +102,23 @@ class TaskWriter(object):
             group.RollBack()
             self.facts.refresh()
             raise
+        # only now: a rolled back task wrote nothing
+        verdict["placed"] = self._written
         self.facts.refresh()
         return notes
+
+    def _record(self, item, instance, op):
+        """Note an element written for `item`, for the report. One that cannot be read is left out and logged, never
+        a reason to fail a task that has written the model."""
+        try:
+            self._written.append({
+                "item_id": item["item_id"],
+                "element_id": element_id_str(instance.Id),
+                "unique_id": instance.UniqueId,
+                "op": op,
+            })
+        except Exception:
+            task_log.exception("could not record the element written for item {}".format(item.get("item_id")))
 
     def _write(self, task):
         room_ref = task.get("room") or {}
@@ -174,6 +190,7 @@ class TaskWriter(object):
                     instance = self._place_item(item, room, level, phase, differences)
                     if instance is not None:
                         placed.append(instance)
+                        self._record(item, instance, apply_update.ADD)
                 except Exception as e:
                     problems.append("item '{}' / '{}' not placed: {}".format(item.get("family_name"), item.get("type_name"), e))
 
@@ -222,6 +239,7 @@ class TaskWriter(object):
                         instance = live[step["element_id"]]["instance"]
                         self._move(step, instance)
                         written.append(instance)
+                    self._record(step["item"], written[-1], step["op"])
                     done.append(step)
                     task_log.info("update: done: " + apply_update.describe(step).replace("would ", "", 1))
                 except Exception as e:

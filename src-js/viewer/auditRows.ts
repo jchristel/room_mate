@@ -44,7 +44,7 @@ export interface Verdict {
   parameters_differ?: string[];
   kit_diff?: { missing: KitPart[]; extra: KitPart[] };
   /** Set when the pair is further apart than the near tolerance and was made because each side has only one of the code. */
-  paired_by?: "count";
+  paired_by?: "count" | "ledger";
 }
 
 export interface AssignmentAudit {
@@ -55,7 +55,7 @@ export interface AssignmentAudit {
   room_name: string;
   fit: string;
   type_code_parameter: string;
-  state: "empty" | "untracked" | "cannot_judge";
+  state: "empty" | "untracked" | "tracked" | "mixed" | "cannot_judge";
   place_tolerance_mm: number;
   near_tolerance_mm: number;
   turn_tolerance_deg: number;
@@ -67,7 +67,7 @@ export interface AssignmentAudit {
   verdicts: Verdict[];
 }
 
-/** What the update task does about a verdict: nothing is removed, retyped or replaced without a ledger. */
+/** What the update task does about a verdict: nothing is removed, retyped or replaced. */
 export type Action = "adds it" | "moves it" | "reported only";
 
 interface Copy {
@@ -142,6 +142,7 @@ export function note(v: Verdict): string {
   if (v.mirror_differs && v.kind !== "mirror_differs") parts.push("mirrored the other way, which a move does not change");
   if (v.parameters_differ?.length) parts.push(`${v.parameters_differ.join(", ")} ${v.parameters_differ.length === 1 ? "differs" : "differ"}${v.kind === "moved" ? ", which a move does not change" : ""}`);
   if (v.kind === "in_place" && v.kit === "unknown") parts.push("parts not compared");
+  if (v.paired_by === "ledger") parts.push("placed by a RoomMate task");
   if (v.paired_by === "count") parts.push("paired by type only: the one of its type on each side, so an inference");
   return parts.filter(Boolean).join("; ");
 }
@@ -173,7 +174,10 @@ export function groups(audit: AssignmentAudit): Group[] {
 const STATE: Record<AssignmentAudit["state"], string> = {
   empty: "The room holds nothing, so every blueprint item is missing.",
   untracked:
-    "Nothing records what a RoomMate task placed, so each verdict is an inference from type code and place, not a proof.",
+    "No element here is on record as placed by a RoomMate task, so each verdict is an inference from type code and place, not a proof.",
+  tracked: "A RoomMate task placed everything in this room, so each pair is known from its record.",
+  mixed:
+    "A RoomMate task placed some of this room's items. The rest are matched by type code and place, which is an inference.",
   cannot_judge: "The blueprint does not fit this room, so there are no expected places: only which types are present.",
 };
 

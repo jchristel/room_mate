@@ -1,73 +1,40 @@
 # Plan: blueprints (room layouts that travel)
 
-**Status: stages 0 to 6 built (PR #215), and the server half of stages 7 and 8; the Revit side is written
-(the Tasks button). **Creating a room layout sheet from a `create_rls` task has run in Revit end to end (2026-11-01);
-placing items (populate and update tasks) has not.** Revised 2026-10-20 after the author's review of the Revit task
-design and of how sheets are stored; first written 2026-10-19 from the stage 0 results
-([PLAN-blueprints-stage0.md](PLAN-blueprints-stage0.md)).**
+**Status (2026-12-07): blueprints work end to end on House A**: pushed from Revit, assigned, populated into a room,
+audited and updated. First written 2026-10-19 from the stage 0 results ([PLAN-blueprints-stage0.md](PLAN-blueprints-stage0.md)),
+revised 2026-10-20. What is built is described in the code and in [`docs/notes/`](notes/blueprints.md); this says where each
+stage stands.
 
-Built so far (PR #215): FF&E carries `family_name` and `host` (stage 1, read from Revit by the
-extractor, **not yet run in Revit**); the blueprint store with append-only revisions, pending pushed
-revisions, import and export between projects, and its HTTP and MCP surface (stage 2); capture from a
-room (stage 3, a service for the Revit push); the resolver (stage 4), which on Sample Project's real sibling rooms lands the items within
-150 mm of the real ones for 90% of ensuite pairs, 68% of `1 BED B` and 58% of `1 BED A`; the blueprint
-viewer at `/blueprints/` (stage 5: list, Import and Export, revision timeline with
-pending revisions, the room's outline, doors and FF&E, an inspector for dimension constraints, and a
-manual edge map); and **stage 6 as a mode of that page, not in the main viewer** ("Assign to rooms"):
-pick a room, see the resolver's answer drawn in it with the room's doors and where the blueprint's
-land, choose between the rotations that fit (best by doors first) or map the edges by hand, and save
-an assignment (one per room, pinning a revision; the request is stored, never the placements).
-**Several rooms can be assigned at once**: the resolver is asked about each ticked room at the best
-fit and a verdict (fits, to look at, cannot be placed) is shown before assigning. Doors are captured
-with the blueprint for orientation only, and break ties of shape.
-
-Track B's first slice is built too: the sheet library on its own endpoint with identity matching,
-pending renumbered pushes and `suggest`, plus the Sheets and Blueprint pyRevit buttons (**not yet run
-in Revit**). The 2026-10-20 decisions are built on the server and in the buttons (still **not run in Revit**): the
-Blueprint button pushes a room and its sheets to `POST .../blueprints/from-revit` (decisions 18 and 19),
-and the library stores a summary of each sheet's room (decision 25).
-
-**Reworked 2026-10-31 (decision 27, built).** A blueprint holds only its room. Its room layout sheets live in the sheet
-library and its tags in the tag rules, **bound to the blueprint by id** (or generic when bound to none); they arrive with a
-push of the blueprint, wait with a pending revision and are reconciled when it is accepted; a blueprint is marked not in
-use, never deleted. Tag rules are keyed by an item's type code (a project setting), and a room tag is written against the
-room's boundary. Where an older paragraph below describes sheets inside a blueprint or tags keyed by names, decision 27 is
-what is built.
-
-Built since (2026-10-21 and 22): the tag-rule store and the tag export (decision 24); the `update_room` task kind
-(server and tasks page; the plug-in does not know it, so it aborts one); a page for the sheet library and the tag
-rules (`/library/`); blueprints that need attention are flagged; **per-item overrides** (a room leaves out, moves or
-turns single items, kept with its assignment, applied by the resolver before its findings); and the **Blueprint tool
-in the main viewer** (a ghost, a best fit and a box laid by hand: see stage 6).
-
-Not built: a mirrored copy (left out on purpose, decision 7); view template in the sheet export; the Revit side
-of the update kind; running a **set of rooms** (`create_rls_set`, built 2026-11-14 on server, viewer and plug-in: see
-docs/notes/tasks-and-rls.md, Create-RLS) in Revit, with item tags and hidden walls in a set and the title block's real drawable area
-still open; and running the item-placing half in Revit (room layout sheet creation has run end to end since
-2026-11-01; the 3D views' wall hiding and transparency, nested tags, the plan crop offsets and Title on Sheet since 2026-11-08).
-
-## What exists, and what does not
-
-Grounded in the code as of 2026-10-18; rows marked *now* were true then and have since changed:
-
-| Need | State |
+| Stage | State |
 |---|---|
-| Room outline, level, properties | Have. |
-| FF&E: type, category, `insertion_point` (plan, mm), `facing`, owner room | Have. |
-| FF&E footprint (`loops`, the instance's oriented box in plan) | Have: 15,826 of 16,161 items (98%) in one interior model of the sample project (probed 2026-10-18). The "empty on every item" comments in `renderer/types.ts` predate it and are stale. |
-| FF&E instance and type **properties** (every parameter, as exported) | Have. The probe found `Elevation from Level` on 100% of items, `Host` on 99.9%, `Offset from Host` on 99.4%, `Mounting Height` on 59%. |
-| FF&E **vertical extent and sizes** | **Not needed as separate fields** (decided): they are part of the type and instance properties, which a blueprint item carries as exported. |
-| FF&E **hosting kind** | Weak: `Host` is a display string (`Level : LEVEL 1`); which wall, and where on it, is not stated. *Now:* `host` is read from Revit by the extractor (built, not yet run in Revit). |
-| Family name | **Not exported.** `type_name` is on every item; a `Family` key exists on 2 of 16,161 and holds something else. *Now:* read from Revit by the extractor (`item_facts`), built, not yet run in Revit. |
-| Units of parameter values | Display strings (`"0.0"`, `"420.0"`), not typed. The trap `docs/notes/entities.md` records for the ceiling height offset. |
-| Doors: position, `through_wall_normal`, width | Have. |
-| Authored, per-project, user-made data | Precedent: connections document (zones, passages, saved routes, reaches): one JSON per project, optimistic concurrency, replace-whole-list, "authored data outlives geometry; a stale reference is a finding, never an error". |
-| Revit extractor | pyRevit, one-way (Revit → server) for every export. *Now:* it also claims tasks from the server (the `roomtasks` channel) and writes them (the Tasks button, which now lists the queued tasks and claims only the ones ticked); room layout sheets have run in Revit, item placement has not. |
-| Anything that sends work **to** Revit | **Did not exist.** *Now:* tasks (stage 7): a record the server holds, claimed by a session; `create_rls` has run in Revit, item placement has not. |
-| Room layout sheet data | duHast has rudimentary IronPython exports, surveyed in B0 (below). *Now:* the sheet library holds them as exported, on its own endpoint. |
+| 0 Prove the model | Done |
+| 1 Export gaps (family name, hosting, placement type, `unique_id`) | Built, run in Revit |
+| 2 Store and API, 3 Capture, 4 Resolver | Built |
+| 5 Blueprint page, 6 Assigning (page and viewer tool, per-room overrides and additions) | Built |
+| 7 Revit write, thin slice | Built, run in Revit |
+| 8 Revit write, full content | Partly: see below |
+| 9 Elevation and 3D preview in the browser | Not built (optional) |
+| Track B: sheet library, tag rules, creating room layout sheets | Built; creating one room's sheets runs in Revit |
 
-So blueprints are three products in one: a constraint model, an editor, and the first
-write path into Revit. They have very different risk, which drives the staging.
+**Stage 8, run in Revit:** level based items; items on a ceiling, a floor or a level's plane; populating a line based item;
+update tasks adding and moving; copying ticked instance parameters; mirroring on populate.
+
+**Built and never run in Revit:** `overwrite_layout`; wall-hosted populate; an update moving or adding a line; a line placed
+on a floor or ceiling face off a level, or into another room; giving a face item its Schedule Level through a task; a set of
+rooms (`create_rls_set`); reporting the elements a task wrote (the ledger,
+[room state plan](PLAN-blueprint-room-state.md) section 3).
+
+**Not built:** items on a wall face, another family's face, a roof or stairs (a task reports them as not placed); removing,
+retyping or replacing an item (waits for the rest of the ledger work); a mirrored copy (left out on purpose, decision 7);
+view template in the sheet export; for a set of rooms, item tags, hidden walls and the title block's real drawable area.
+
+**To discuss:** a populate task is made on the tasks page and an update on the blueprints page, which reads as two places
+for one job (raised 2026-12-06).
+
+## Why it is staged
+
+Blueprints are three products in one: a constraint model, an editor, and the first write path into Revit. They have very
+different risk, which drives the staging.
 
 ## Design decisions
 
@@ -117,7 +84,9 @@ write path into Revit. They have very different risk, which drives the staging.
     reviews it and either accepts it as the new current or rejects it.
 11. **Removing an item from a blueprint marks it excluded; it is never deleted.** It can be
     added back, and an earlier revision's settings can be imported onto it.
-12. **Revit stays the source of truth for the model; the blueprint is the intent.** Items
+12. **Revit stays the source of truth for the model; the blueprint is the intent.**
+    *Replaced 2026-11-23: no marker is written; the server keeps a ledger instead
+    ([room state plan](PLAN-blueprint-room-state.md) section 3). As first decided:* Items
     written from a blueprint carry a marker (blueprint id, revision, item id), so a re-run
     modifies instead of duplicating, and **drift from the blueprint becomes detectable**
     (a QA report falls out of this, and may be the first thing people value).
@@ -218,7 +187,7 @@ write path into Revit. They have very different risk, which drives the staging.
     is placed relative to its element is derived from the raw observation, never stored in the export.
     **Built:** observations endpoint, the rules store (paper mm in the element's own frame, median of
     samples, a re-pushed sheet replaces its samples), rules carried in a task, the extractor sending tags, and the RLS
-    create button placing them from the server's tag plan. None of it has run in Revit.
+    create button placing them from the server's tag plan. Sheet creation with its tags runs in Revit.
 25. **A library sheet carries a stored summary of its room(s)** (decided 2026-10-20, replacing
     "worked out at read time, never stored"): the room's bounding box X and Y dimensions and
     its number of items, as at push. They make a sheet comparable with a task's room without
@@ -308,11 +277,8 @@ ensuites, land the median item within 27 to 97 mm of the real item in a sibling 
 96% of shape-compatible pairs within 150 mm). Findings folded into decisions 4, 7 and 14 to
 16. The platform question is decided (pyRevit), so there is no spike.
 
-**Stage 1 — Close the export gaps.** What a blueprint item holds is decided (the item as
-exported). Two small requests go to duHast, not `room_m`: **family name** and **hosting
-kind** (which wall or face, and where). Until the family name lands, matching is on type
-name. Probe on House A as ceilings and floors had before relying on either. *Needed by 3
-and 4.*
+**Stage 1 — Close the export gaps. Done.** Family name, hosting, the family's placement type and `unique_id` are on every
+FF&E item and have run in Revit.
 
 **Stage 2 — Blueprint store and API (own endpoint).** Blueprint document (id, name, ordered
 revisions, current revision, reference outline, items with excluded flag, doors; its sheets and tags live in
@@ -338,7 +304,7 @@ the stage 0 fixtures. The core: everything after depends on it being right.
 **Stage 5 — Blueprint viewer (a new view in RoomMate).**
 - **Left pane:** the list of blueprints, single selection, like routes and reaches.
   Import and export of blueprints (same-server projects for now). Blueprints are created only
-  by the Revit push (decision 18), so the earlier "New from a room" is to be removed.
+  by the Revit push (decision 18), and there is no "New from a room".
 - **Centre:** the room outline drawn as a polygon with a circle at each vertex, the
   FF&E and the doors, with an on/off toggle for FF&E tags.
 - **Top:** a timeline of the blueprint's revisions. Select another revision and set it
@@ -367,25 +333,13 @@ degrees; one per item, this room's only, applied to the resolver's poses before 
 findings, so a follower keeps its place unless it is overridden itself).
 *Value without Revit: planning and coverage ("which rooms follow which blueprint").*
 
-**Stage 7 — Revit write, thin slice (the walking skeleton).** **Server half built:** the task model and its
-states, making populate and create-RLS tasks from assignments or a library sheet (placements in the target
-model's own frame), the `roomtasks` ask and report channel, dismiss and resend, MCP reads. The task list is a page, `/tasks/` (filters, a task's contents and attempts, dismiss, resend, making
-tasks), and the main viewer colours rooms by their last task's state (a choice in the zone's colour picker; not in
-the SVG export). The plug-in has the decision 22 checking as a pure, CPython-tested planner (`room_m/task_plan.py`) and the `roomtasks` transport. **The apply button is written** (`room_m/apply_*.py`: the sequence, the facts the planner asks, the writer, the
-arithmetic) and not run in Revit. **Still to do:** run it, and give the plug-in the `update_room` kind.
-Original scope: task model on the server
-(decisions 21 to 23: a task is a resolved snapshot plus a status), the `roomtasks` endpoint,
-and a task list for the person (dismiss, resend). A new pyRevit button "Apply blueprint
-tasks": fetch for the open model, validate the whole list, report aborts, ask about warnings,
-then place **one family instance type** with location, rotation and marker, and report a status
-per task. Populate only, no RLS creation yet. Prove the transaction, the marker, idempotent
-re-run and the results channel before the rest. Fake-Revit interface so the executor is
-testable in CI. *The Revit write loop is the largest unknown and is deferred behind the
-viewer. Platform is pyRevit (decision 17).*
+**Stage 7 — Revit write, thin slice. Done, run in Revit.** The task model and its states, the `roomtasks` ask and report
+channel, the `/tasks/` page, the viewer's colouring by last task state, and the Tasks button (`room_m/apply_*.py`, with the
+checks in the pure planner `room_m/task_plan.py`).
 
-**Stage 8 — Revit write, full content.** `overwrite_layout` (delete then place), creating the RLS (sheets and viewports, then tags from the tag rules; needs track B's tag and view-template export), the create-RLS-from-a-sheet task (decision 26), the update task type, and all item kinds including wall-hosted and
-face-hosted (needs stage 1's hosting kind), doors (by host wall and offset), moves and
-removals of previously placed items, missing-type mapping, per-room results with reasons.
+**Stage 8 — Revit write, full content. Partly built** (the status table says what runs). Left: wall-face items and those on
+another family, a roof or stairs; doors (by host wall and offset); removals of previously placed items; mapping a missing
+type to another.
 
 **Stage 9 — Elevation and 3D preview in the browser (optional).** Boxes from item
 properties; only if track B wants to show a sheet before generating it.
@@ -457,7 +411,7 @@ items, **weighed equally**, each compared with the target room's current figures
 sheet's stored summary (B3c): area as the stored X times Y, proportions as long over short side. It returns the ranking with the figures, so a person sees why a sheet was offered.
 Nothing applies it.
 
-**B3b — A blueprint's sheets (replaces "associate sheets", 2026-10-20). Built (server and button; not run in Revit).** The
+**B3b — A blueprint's sheets (replaces "associate sheets", 2026-10-20). Built.** The
 blueprint push carries the room's sheets and is refused without them; they are bound to the blueprint in the library and
 export and import carry them as a bundle. Layout only, without tags, and without the sheet's name, number or id being used
 on assignment (decisions 18, 24 and 27).
@@ -465,7 +419,8 @@ on assignment (decisions 18, 24 and 27).
 **B3c — Library room summary. Built.** Store the room's bounding box X and Y and item count with
 each library sheet at push (decision 25), and have suggest use them.
 
-**B4 — Revit creation (not scheduled).** A task kind on the stage-7 channel: views from the
+**B4 — Revit creation. Built since (the `create_rls` and `create_rls_set` tasks; one room's sheets run in Revit, a set
+does not). As first planned:** A task kind on the stage-7 channel: views from the
 project's own templates and title block (named in the spec, never invented), viewports,
 tags, schedule. Reuses the validation, marker and per-task status rules (decisions 22 and 23).
 
@@ -491,7 +446,7 @@ does, so B4 is where that choice would be tested.)
 
 2. **The data is thick, with known gaps.** Footprints and the common elevation
    parameters are there; sizes and heights are in the properties by decision. The family name
-   and the hosting kind are now read from Revit by the extractor but not yet run in Revit, and
+   and the hosting kind are read from Revit by the extractor, and
    the units of parameter values are display strings. Tags, view scale and view templates are
    not in the sheet export. Any exporter change must come from duHast or the API (`CLAUDE.md`: do
    not re-derive in `room_m`); give stage 1 its own probe on House A. (An earlier draft said

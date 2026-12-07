@@ -19,8 +19,7 @@ middle the resolver placed into the origin with the family's offset (`TaskItem.o
 between two origins and the turn is about the new origin, so the footprint's middle ends on the item's middle.
 
 A check that fails is a note, never a guess at another element, and the other items still go ahead. Nothing here
-removes, retypes or replaces an element: without a ledger of what Revit placed they are not known to be the
-blueprint's, so the server never asks.
+removes, retypes or replaces an element: that is not built, so the server never asks.
 """
 
 import math

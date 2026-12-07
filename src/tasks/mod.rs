@@ -40,13 +40,17 @@ use crate::state::is_path_safe_component;
 use crate::tag_rules::TaskRule;
 
 mod edits;
+mod ledger;
 mod store;
 pub use edits::*;
+pub use ledger::*;
 pub use store::*;
 
 pub const SCHEMA_VERSION: u32 = 1;
 const MAX_TASKS_PER_PROJECT: usize = 50_000;
 const MAX_MESSAGES: usize = 200;
+/// More elements than a room holds; past it a report is not describing one task.
+const MAX_PLACED: usize = 5_000;
 const MAX_MESSAGE_CHARS: usize = 2_000;
 
 static SAVE_LOCK: Mutex<()> = Mutex::new(());
@@ -207,6 +211,28 @@ pub struct TaskItem {
     pub reach_mm: Option<f64>,
 }
 
+/// What a task did to one element.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PlacedOp {
+    /// A new instance: the task made it.
+    Add,
+    /// An instance that was already there, moved. A move proves nothing about who made it.
+    Move,
+}
+
+/// An element a session wrote for a task item: what the ledger (`ledger`) is read from.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlacedElement {
+    /// The blueprint item (`TaskItem::item_id`).
+    pub item_id: String,
+    pub element_id: String,
+    /// Revit's identity for the instance; absent only when the session could not read it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unique_id: Option<String>,
+    pub op: PlacedOp,
+}
+
 /// One go at a task by a Revit session.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Attempt {
@@ -221,6 +247,10 @@ pub struct Attempt {
     /// makes none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sheets: Vec<String>,
+    /// The elements the session wrote. Empty unless the attempt completed (a failed one is rolled back), and on a
+    /// plug-in that predates it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub placed: Vec<PlacedElement>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -375,6 +405,9 @@ pub struct Report {
     /// The numbers of the sheets made (`Attempt::sheets`).
     #[serde(default)]
     pub sheets: Vec<String>,
+    /// The elements written (`Attempt::placed`).
+    #[serde(default)]
+    pub placed: Vec<PlacedElement>,
 }
 
 /// What reporting did with one task.
@@ -451,6 +484,26 @@ mod tests {
             status,
             messages: vec!["done".to_string()],
             sheets: vec![],
+            placed: vec![],
+        }
+    }
+
+    #[test]
+    fn test_what_a_session_placed_is_kept_only_when_the_attempt_completed() {
+        let dir = temp_dir("placed");
+        let element = PlacedElement {
+            item_id: "i".to_string(),
+            element_id: "1".to_string(),
+            unique_id: Some("u".to_string()),
+            op: PlacedOp::Add,
+        };
+        for (room, status, kept) in [("r1", TaskState::Completed, 1), ("r2", TaskState::Failed, 0)] {
+            let id = create(&dir, "p", new_task("m", room)).unwrap().id;
+            claim(&dir, "p", "m", &[]).unwrap();
+            let mut sent = report_of(&id, status);
+            sent.placed = vec![element.clone()];
+            report(&dir, "p", vec![sent]).unwrap();
+            assert_eq!(kept, load(&dir, "p", &id).unwrap().attempts[0].placed.len());
         }
     }
 

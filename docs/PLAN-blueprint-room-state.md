@@ -1,6 +1,8 @@
 # Plan: what a room already holds, and what a blueprint change does to it
 
-Status: **design, nothing built** (2026-11-23, branch `blueprint-data-flow`, into `blueprint-feature`). It answers three
+Status (2026-12-07): **partly built.** The audit, overrides, the revision diff and impact reads, the approve flow and
+`update_room` (add and move, run in Revit) are built, and so is the first part of the ledger (section 3, not yet run in
+Revit). Section 9 has the build order and where it stands. It answers three
 questions the blueprint stack (`PLAN-blueprints.md`) leaves open: which FF&E in a room belongs to the blueprint assigned to
 it, what happens in every assigned room when the blueprint is pushed again, and where a room's own differences (overrides)
 fit in. Symbols are named, never lines.
@@ -13,22 +15,15 @@ as a quick choice; a host whose kit differs is never `in_place`; **a nested fami
 (level) placement only**, wall-hosted and face-hosted items are flagged and left alone (section 5.6); **an item with no type
 code is flagged and nothing else** (section 5.1).
 
-## 1. What exists today, and the gap
+## 1. What this builds on
 
-Verified in the code, not assumed:
+Facts the design rests on:
 
-| Fact | Where | Consequence |
-|---|---|---|
-| The resolver is **blueprint + room -> placements**. It never reads the FF&E already in the room. | `service::blueprint_resolve` | "What is in the room" is not a question any server code answers. |
-| The only room-content check is a **boolean per phase**, made in Revit: has content, and the task does not overwrite -> abort. | `task_plan` (`room_has_content`), `apply_facts.room_items` | Empty vs not empty. No notion of "this one is mine". |
-| `update_room` tasks hold what the audit found to do (`add`, `move`; step 5). | `task_build::update_from_assignment`, `UpdateMode`, `apply_update` | Removal, retype and replace wait for the ledger. |
-| Nothing records **which Revit element a task placed**. Plan decision 12 (a marker on each placed element) was never built, and this plan replaces it with a server-side ledger (section 3). | `PLAN-blueprints.md` decision 12, `apply_write` | Today "belongs to the blueprint" could only be guessed from type and position. |
-| The export carries the Revit `ElementId` as the item id (per document), and `IfcGUID` only as an instance property. **`UniqueId` is not exported.** | `contract::Opening::id`, `item_facts` | One field to add on the producer side (section 5.5). |
-| Overrides are **per assignment, per blueprint item**: exclude, nudge (whole mm, project plan frame), turn (whole degrees). They cannot add an item, change a type, or change a count. | `assignments::ItemOverride` | The corner-guard-in-a-column case cannot be expressed. |
-| An assignment **pins a revision** (items only) and reports `newer_revision`. | `assignments::Assignment`, `AssignmentRow` | Nothing re-resolves or diffs when the blueprint moves on. |
-| An item is matched in another room by family, then type name, then instance properties (decision 5); tags match by **type code** only (decision 27, `tag_type_code`). | decisions 5, 27 | **Decided: the type code is the identity for content too.** |
-| **Shared nested families are instances Revit will not let anyone move, delete or retype on their own**; they follow the host. Every door, window and FF&E item carries `sub_components` (flat, every depth, each with `parent_id`, category, family, type) **whether or not the nested instance was pushed**; a pushed one is an item with `super_component_id` (`is_component`). Capture excludes them (decision 16) and a blueprint holds none. | `contract::SubComponent`, `room_m/utils/nesting.py`, `[ffe] nested_components` | The unit of placement is the **host**; what comes with it is the host's family definition. |
-| Blueprint item placement is plan-only (edge, along, off, facing); height lives in the instance properties (`Elevation from Level`, `Mounting Height`). The kind of hosting is the extractor's `host` (`ItemHost`: the host's category, id and `face_hosted`), absent for a level-hosted instance, read by `item_facts` and not yet run in Revit; the family's placement type (`FamilyPlacementType`) is not read at all yet. | `blueprint_model::Placement` | **First iteration: level-based and work-plane (level) items only** (section 5.6). A wall- or face-hosted item cannot be judged from a plan point, so it is out of scope, flagged, not acted on. |
+- The resolver is **blueprint + room -> placements**; it never reads what the room holds. The audit does.
+- An assignment **pins a revision** and is a request, never a result.
+- **Shared nested families are instances Revit will not let anyone move, delete or retype on their own**; they follow the
+  host. The unit of placement is the host; what comes with it is the host's family definition.
+- **The type code is the identity for content**, as it is for tags (`tag_type_code`).
 
 ## 2. Vocabulary
 
@@ -56,20 +51,18 @@ was created in, plus the element id): it survives save, reopen, Save As, worksha
 element is re-created (delete and place again, copy and paste, copy into another document) -- which is exactly when it should
 no longer count as "ours".
 
-**The ledger.** When the plug-in finishes a populate or update task it already holds the elements it made. It reports, per
-item, `{item_id, element_id, unique_id}` with the task. The server stores a ledger row per placed element:
+**The ledger: first part built (2026-12-07).** A completed attempt keeps the elements it wrote (`Attempt::placed`), and
+`tasks::ledger` reads a room's rows from the task records. **No separate file** (a change from the first design): a second
+account of the same event could disagree with the first. The audit pairs by it before matching by code and place
+(`PairedBy::Ledger`), and says `tracked` or `mixed`. The plug-in's half has **not been run in Revit**.
 
-```text
-{ assignment, blueprint, revision, item_id,           // which item of which revision
-  model_id, unique_id, element_id,                    // which Revit element
-  task, placed_at,                                    // when and by what
-  replaced_from?: unique_id,                          // set when a replace superseded an older element
-  adopted?: true }                                    // linked by a person, not made by a task
-```
+Left to build:
 
-Stored as its own authored file per assignment, **not inside the assignment** (an assignment is a request, never a result)
-and not under `blueprints/` (whose listing reads every `*.json`). A replace writes a new row and keeps the old one as
-history.
+- **Adoption** (below). It is a person's record, not a task, so it needs a store of its own.
+- **What a missing or changed element means** (`removed_by_hand`, `moved_out`, `retyped_by_hand`, `retired`,
+  `not_yet_seen`, `model_changed`). Until then such an item reads `missing`, and an update adds it again.
+- **Removal and replace** in an update, with `replaced_from` on the new row.
+- **A recaptured blueprint with new item ids**: a row names an item by id, so those pair by code and place.
 
 **The key is `(model_id, unique_id)`**, with `(model_id, element_id)` as the fallback for snapshots exported before the field
 existed. Reading it back is the ordinary FF&E push: every later push contains the element, so the audit finds it by key, reads
@@ -149,7 +142,7 @@ the right place".
    the server read (`UniqueId`) and is still in the room.
    **A pair's distance is middle to middle, and the move is origin to origin**: the verdict carries the element's origin (`seen_mm`) and its
    offset from the middle (`origin_mm`), and the task moves the origin by the vector between the two origins, so the middle lands on the item's.
-   **Not built, and waits for the ledger (step 4): pairing by element id.** A blueprint item's id is the Revit element id in the room it
+   **Not built: pairing by element id.** A blueprint item's id is the Revit element id in the room it
    was captured from, so in that room (the blueprint's `source` room, same model, never any other) an element with the item's id is the
    item at any distance and with any number of its code. It is applied to that source room only: in another room the ids mean nothing.
 5. **Tolerances are project settings** (`[blueprint_audit]` in `roommate-shared`, ts-rs, a control on the settings page, a
@@ -274,22 +267,16 @@ and the plug-in reports what it did; nothing in the plan depends on the plug-in 
 
 ### 5.5 Requirements the match puts on the data
 
-| Needed | Today | Work |
-|---|---|---|
-| **Ledger**: `{item, element_id, unique_id, model_id, task, placed_at, replaced_from?, adopted?}` per placed element | not recorded | extend the task report (`room_m/post_tasks.py`, `apply_write`) to return the ids it made; new store beside the assignments; adoption writes a row with `adopted` |
-| **`unique_id` on every FF&E item** | not exported | the extractor reads `element.UniqueId` in `item_facts` (the producer, **not** duHast, as for `family_name` and `host`); contract field on the item; absent on old snapshots, which fall back to `element_id` and say so. **Needs a run in Revit.** |
-| Type code on both sides | on blueprint items as `properties`/`type_properties`; on content the same tiers | none new: the existing `tag_type_code` setting is the identity (decided). An item with no code is `no_code`. |
-| Content read in the project frame with footprint and facing | have (`insertion_point`, `facing`, `loops`) | none |
-| Height | in properties only | compare as number with the unit trap the ceiling offset taught (display strings). |
-| **Kit on both sides**: blueprint item and content each carry `sub_components` | exported on every door/window/FF&E; `BlueprintItem` has **no** `sub_components` field | **new**: capture stores each item's kit beside its properties. Without it, `kit_unknown` everywhere; a blueprint captured before has none until pushed again. |
-| Host/component link for pushed components | `super_component_id` on the item, `parent_id` on a sub component | none; the audit groups components under hosts by it |
-| **Hosting kind of every item** (level-based / work-plane vs wall or face) | `ItemHost` (`kind`, `id`, `face_hosted`), absent when `FamilyInstance.Host` is None; read by `item_facts`. **Not enough alone, and neither is the family's placement type: both are needed** (measured, section 5.6). The family's `FamilyPlacementType` is not read yet | **new**: read `FamilyPlacementType` per instance in `item_facts` and send it. An element is supported only when its placement type is `OneLevelBased`, `TwoLevelsBased` or `WorkPlaneBased` **and** it is not face-hosted **and** its `host` is a Level (a `WorkPlaneBased` family must name one: a work plane with no host, such as `<not associated>`, is not on the level) or, for the other two types, absent; anything else, **and anything that cannot be read, is `unsupported_host`**. The `Host` display parameter is not used (it names a floor on 136 level-based items). |
-| Tolerances | none | the three settings of section 5.1 |
+All of the data is in place: `unique_id`, the placement type and host of every item, the kit on both sides, the type
+code and the tolerances. What is not: **height** is only in the properties, so comparing it means reading display strings
+(the unit trap the ceiling offset taught).
 
 ### 5.6 Scope of the first iteration: level-based and work-plane (level) placement only
 
 Wall-hosted and face-hosted families (switches, sockets, rails, anything on a wall face or an element face) are **not
-supported**. They need a host wall or face, which this plan's plan-point comparison cannot judge, and the host may itself be
+supported**. *Widened 2026-12-06 and 07 (`blueprint_audit::supported`): a work-plane family on a ceiling, a floor or a
+level's plane, and a line based family on one of those, are judged and placed. The rest of this section is as first
+decided.* They need a host wall or face, which this plan's plan-point comparison cannot judge, and the host may itself be
 changed by the same update.
 
 - An element or blueprint item whose hosting is not level-based or work-plane (level) is `unsupported_host`: **flagged, listed
@@ -314,14 +301,11 @@ changed by the same update.
 
 ## 6. Overrides: what is left
 
-This is built and described in `docs/notes/blueprints.md`: exclude, nudge and turn, **additions** (the third corner
-guard), the **`base`** recipe hash with `override_stale`, and **item-frame nudges**. What remains:
+Exclude, nudge, turn, additions, `override_stale` and item-frame nudges are built (`docs/notes/blueprints.md`). What remains:
 
-- **Built, not driven in a browser:** the assign view adds, edits and previews additions, writes item-frame nudges, and resolves a held nudge (keep or drop).
-- **Substitution**: a room that takes another type of the same item. It must report its kit effect before it is saved (section 5.3),
-  so it waits for the kit comparison to be usable from an editor.
-- **An addition survives a replace** (section 5.4): the replacement is built from the effective layout, which includes it. True by
-  construction once `update_room` exists (build step 5); nothing to do until then.
+- **Not driven in a browser:** adding, editing and previewing additions, item-frame nudges and resolving a held nudge.
+- **Substitution**: a room that takes another type of the same item. It must report its kit effect before it is saved
+  (section 5.3).
 
 ## 7. Blueprint update: from a new push to every assigned room
 
@@ -403,33 +387,24 @@ resolver cannot map the edges, the audit says so rather than inventing a mapping
 
 ## 9. What gets built, in order (each step is useful alone)
 
-0. **Built (2026-11-28):** `placement_type` and `unique_id` on every FF&E item (duHast `get_item_facts`, `Item`), and `BlueprintItem::hosting`.
-   **Built, and in `docs/notes/blueprints.md`: step 1's audit read** (`service::blueprint_audit`, the `[blueprint_audit]` settings, the HTTP read and
-   `audit_assignment`) **without** the ledger rows and `height_differs`. **Step 1b is built too** (`BlueprintItem::kit`, `kit_differs`); `component_edited` is not, because a blueprint stores no nested instances.
-1. **Audit read** (`service::blueprint_audit`, `GET .../assignments/{id}/audit`, one MCP read): effective layout vs content,
-   verdicts of section 5.2 by code and location, hosts only, level-based items only, with `no_code` and `unsupported_host`
-   counted and listed. Everything is UNTRACKED until a ledger exists. Settings
-   `[blueprint_audit]`. Pure over data the server holds. **Answers the first question with no Revit change**, so it is first.
-   1b. **Kit on a blueprint item** (`BlueprintItem.sub_components`, filled at capture; an older blueprint reads `kit_unknown`
-   until pushed again).
-2. **Overrides: built on the server** (additions, `base` and `override_stale`, item-frame nudges); the viewer's assign view is not (section 6).
-3. **Built (2026-11-28): the revision diff** (`service::blueprint_diff`, derived on each read, not cached: it is cheap) **and the impact read** (`service::blueprint_impact`, `GET .../blueprints/{id}/diff` and `.../impact`, MCP `diff_blueprint` and `impact_blueprint`),
-   dry run only. **The plan holds only `add`, `move` and `report`**: `retype`, `replace`, `set_properties` and removal need the ledger (step 4), so they are not planned yet.
-4. **Ledger and `UniqueId`**: the extractor exports `unique_id`; the task report returns the placed ids; the ledger store and
-   adoption; the audit switches ledgered rooms to key matching. **Needs a run in Revit.**
-   **Also here: pairing by element id in the blueprint's own source room only** (section 5.1), with a move checked against the live
-   element by `UniqueId` and the point the server saw.
-5. **Built: `update_room` in the plug-in** (`move` confirmed in Revit on House A, 2026-11-29, and `add` on 2026-12-05) (`room_m/apply_update.py`, `apply_write._update`): `Items` (add and move) and `Locations` (move) from the plan the server
-   puts in the task, each move checked against the live element. **Removal only for ledgered elements and `replace` for a different family are not built**: they need step 4.
-   No family reload.
-6. **Built, and driven in headless Chromium on House A: the approve flow** (the blueprints page's "Update assigned rooms"): the impact list, per-room tick with "all not overridden", accept, re-pin and queue. It queues `update_room` tasks, which the plug-in now runs (step 5).
+| Step | State |
+|---|---|
+| 0 `placement_type` and `unique_id` on every item, `BlueprintItem::hosting` | Built, run in Revit |
+| 1 Audit read | Built. `height_differs` is not |
+| 1b Kit on a blueprint item, `kit_differs` | Built. `component_edited` is not: a blueprint stores no nested instances |
+| 2 Overrides | Built (section 6 for what is left) |
+| 3 Revision diff and impact read | Built. They plan `add`, `move` and `report` only |
+| 4 Ledger | **Partly built** (section 3): recorded from task reports and used by the audit. Not run in Revit. Adoption, the ledger-only verdicts, removal and replace are left |
+| 4b Pairing by element id in the blueprint's own source room (section 5.1) | Not built |
+| 5 `update_room` in the plug-in | Built; add and move run in Revit (2026-11-29, 2026-12-05). Moving or adding a line has not |
+| 6 The approve flow ("Update assigned rooms") | Built, driven in headless Chromium |
 
 Steps 1 to 3 are server and viewer only and testable on House A (`samples/house-a/`: assignments, the blueprint and a task
 already exist). 4 and 5 depend on Revit.
 
 ## 10. Decisions and what is still open
 
-- **Instance parameters are applied by choice, per family (agreed and built 2026-12-06; the Revit write is not run).** A person ticks, in the project's
+- **Instance parameters are applied by choice, per family (agreed and built 2026-12-06; the write runs in Revit, a Yes/No not exercised).** A person ticks, in the project's
   settings, which instance parameters blueprint tasks write, on **both populate and update**; nothing else is copied. Needed because
   a family's size can be an instance parameter (a wall finish's width). The list is expected to be **per family**, an exception for
   the families that need it, with nothing ticked by default.
