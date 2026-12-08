@@ -6,7 +6,7 @@
 // revision when it is still pending, re-pin each ticked room at it (keeping the room's own mapping, nudges and additions),
 // and queue an `update_room` task for each. **A room whose nudge is held is not tickable**: it needs a person in the
 // assign view first, because carrying a nudge over a recipe that moved is exactly the silent mistake the hold exists for.
-// Nothing here writes to Revit; the tasks wait for a session, and the plug-in does not know the `update_room` kind yet.
+// Nothing here writes to Revit; the tasks wait for a session.
 
 import { useEffect, useMemo, useState } from "react";
 
@@ -92,7 +92,7 @@ export function Impact({ project, blueprint, target, onAccept, onDone, onClose }
     for (const r of rooms.filter((x) => picked.has(x.assignment_id))) {
       const a = byId.get(r.assignment_id);
       if (!a) continue;
-      const sent = await api.assign(project, blueprint.id, impact.target.revision, a.room.room_id, a.mapping, a.note ?? undefined, a.overrides ?? [], a.additions ?? [], a.room.model_id);
+      const sent = await api.repin(project, a, impact.target.revision);
       if (!sent.ok) out.push(`${r.room_name}: not moved to r${impact.target.revision}: ${sent.error}`);
       else queued.push(r.assignment_id);
     }
@@ -129,7 +129,7 @@ export function Impact({ project, blueprint, target, onAccept, onDone, onClose }
       ) : null}
       {impact ? (
         <>
-          <p className="hint">A dry run: nothing is changed until you approve. Nothing is removed, retyped or replaced here; those need a record of what Revit placed, which does not exist yet.</p>
+          <p className="hint">A dry run: nothing is changed until you approve. Nothing is removed, retyped or replaced here; that is not built yet.</p>
           <div className="actions">
             <button type="button" onClick={() => setPicked(tickable(rooms, byId, false))}>
               Tick all with changes

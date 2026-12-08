@@ -106,6 +106,10 @@ export const listAssignments = (project: string) => apiGet<AssignmentRow[]>(`${b
 export const assign = (project: string, blueprintId: string, revision: number, roomId: string, mapping: Mapping, note?: string, overrides: ItemOverride[] = [], additions: ItemAddition[] = [], modelId?: string) =>
   send<unknown>("POST", `${base(project)}/assignments`, { blueprint_id: blueprintId, revision, room_id: roomId, model_id: modelId, mapping, note, overrides, additions });
 
+/** Re-pin a room's assignment at another revision, sending its own mapping, note, nudges and additions again. */
+export const repin = (project: string, a: AssignmentRow, revision: number) =>
+  assign(project, a.blueprint_id, revision, a.room.room_id, a.mapping, a.note ?? undefined, a.overrides ?? [], a.additions ?? [], a.room.model_id);
+
 export const deleteAssignment = (project: string, id: string) =>
   send<null>("DELETE", `${base(project)}/assignments/${encodeURIComponent(id)}`, null);
 

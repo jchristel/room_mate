@@ -36,9 +36,11 @@ fieldset select, fieldset input[type="number"] { width: 100%; background: var(--
 .banner.error, p.error { background: color-mix(in srgb, var(--error) 35%, var(--paper)); color: var(--danger); }
 .dirty { margin-left: auto; display: flex; gap: 0.5rem; align-items: center; color: var(--accent); font-weight: 600; }
 
-.timeline { padding: 0.5rem 1rem; border-bottom: 1px solid var(--rule); display: flex; gap: 1rem; align-items: center; overflow-x: auto; }
+.release-row { display: flex; align-items: center; border-bottom: 1px solid var(--rule); min-width: 0; }
+.release-row .move-rooms { flex: none; margin: 0 1rem 0 0.6rem; white-space: nowrap; }
+.timeline { flex: 1; min-width: 0; padding: 0.5rem 0 0.5rem 1rem; display: flex; gap: 1rem; align-items: center; overflow-x: auto; }
 .timeline ol { list-style: none; margin: 0; padding: 0; display: flex; gap: 0.4rem; align-items: center; }
-.timeline li { display: flex; align-items: center; gap: 0.3rem; }
+.timeline li { display: flex; flex: none; align-items: center; gap: 0.3rem; }
 .timeline li > button:first-child { display: grid; gap: 0; text-align: left; background: transparent; border: 1px solid var(--rule); padding: 0.2rem 0.5rem; }
 .timeline li.on > button:first-child { background: var(--fill); border-color: var(--ink); }
 .timeline li.pending > button:first-child { border-style: dashed; }

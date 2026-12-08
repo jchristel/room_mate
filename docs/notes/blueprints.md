@@ -169,6 +169,9 @@ get wrong:
   (`audit_content`, the audit read's own comparison) and plans only what needs no ledger: `add` (a missing item), `move` (the right element near its place) and `report`.
   **No element is planned for removal, retype or replacement** (the ledger records what was placed; acting on it is not built), and a held nudge (`override_stale`) makes the room `needs_decision`, never a silent carry.
   The blueprints page's **"Update assigned rooms"** (`Impact.tsx`, rules in `approve.ts`) is the approve flow: it lists the impact, ticks rooms (never one with a held nudge), then accepts a pending revision, re-pins each ticked room keeping its own mapping, nudges and additions, and queues an `update_room` task per room (a dry run unless turned off). **Driven in headless Chromium on House A (2026-11-29; not by a person).** The plug-in runs the task it queues (`update_room`, below).
+  **"Move to this revision"** (right end of the release row, outside the strip that scrolls) re-pins every room of the blueprint
+  that is on another revision and could be ticked above, and queues nothing; a held nudge, a poor fit, a gone room or an error
+  stays put and is named (`approve.movePlan`). It reads the impact, so it needs `tag_type_code` too.
 - **A blueprint is never deleted, only marked not in use** (`Blueprint::in_use`, `PUT` with `in_use`; the page's "Mark not in use"). Not in
   use: `assignments::assign` refuses it, `suggest` leaves out the sheets bound to it, and the page stops nagging about it. What is bound to it
   and every assignment already made stay as they are, and it can be marked in use again. There is no delete route; `blueprint_missing` on an

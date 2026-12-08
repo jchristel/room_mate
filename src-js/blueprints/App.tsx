@@ -19,6 +19,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import * as api from "./api.js";
 import { Assign } from "./Assign.js";
+import { leftText, movePlan } from "./approve.js";
 import { Impact } from "./Impact.js";
 import { BlueprintList } from "./BlueprintList.js";
 import { Canvas } from "./Canvas.js";
@@ -180,6 +181,40 @@ export function App() {
     const r = await api.decidePending(projectId, blueprint.id, pendingId, blueprint.taken_at, true);
     const number = r.ok ? Math.max(...r.value.revisions.map((x) => x.number)) : undefined;
     return settle(r, "Accepted: it is the new current revision.", number);
+  };
+
+  /** Re-pin every assigned room that can take the viewed revision, queuing no task. The impact read says which can,
+   *  so the rule is the approve flow's own. */
+  const moveRooms = async () => {
+    if (!projectId || !blueprint) return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const [read, rows] = await Promise.all([api.impact(projectId, blueprint.id, { revision: viewing }), api.listAssignments(projectId)]);
+      const { move, leave } = movePlan(read.rooms, viewing);
+      const left = leave.length > 0 ? ` Left where they are: ${leftText(leave)}.` : "";
+      const rooms = `${move.length} room${move.length === 1 ? "" : "s"}`;
+      if (move.length === 0) return setNotice(`No room to move to r${viewing}.${left}`);
+      if (!window.confirm(`Move ${rooms} to r${viewing}? No task is queued and nothing changes in Revit.${left}`)) return;
+      const byId = new Map(rows.map((a) => [a.id, a] as const));
+      const failed: string[] = [];
+      for (const r of move) {
+        const a = byId.get(r.assignment_id);
+        const sent = a ? await api.repin(projectId, a, viewing) : null;
+        if (!sent?.ok) failed.push(`${r.room_name}: ${sent ? sent.error : "its assignment is gone"}`);
+      }
+      const done = move.length - failed.length;
+      const said = `Moved ${done} room${done === 1 ? "" : "s"} to r${viewing}.${left}`;
+      // The notice is hidden behind an error, so a failure says both.
+      if (failed.length > 0) setError(`${said} Not moved: ${failed.join("; ")}`);
+      else setNotice(said);
+      await refreshRows(projectId);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
   };
 
   const rename = async () => {
@@ -351,6 +386,10 @@ export function App() {
                     }}
                     onSetCurrent={(n) => void setCurrent(n)}
                     onDecide={(id, accept) => void decide(id, accept)}
+                    onMoveRooms={() => void moveRooms()}
+                    moveBlocked={
+                      pendingView ? "Accept the pending revision first" : dirty ? "Save the changes first" : blueprint.in_use === false ? "A blueprint not in use takes no assignment" : null
+                    }
                   />
                   <div className="toolbar">
                     <strong>{blueprint.name}</strong>

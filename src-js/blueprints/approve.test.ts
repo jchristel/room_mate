@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { canTick, isOverridden, planText, tickable } from "./approve.js";
+import { canTick, isOverridden, leftText, movePlan, planText, tickable } from "./approve.js";
 import type { AssignmentRow, RoomImpact } from "./types.js";
 
 const room = (id: string, status: RoomImpact["status"]): RoomImpact => ({
@@ -41,5 +41,14 @@ describe("approving an update", () => {
   it("says the plan in words", () => {
     expect(planText({})).toBe("nothing to do");
     expect(planText({ add: 2, move: 1, report: 3 })).toBe("2 to add, 1 to move, 3 to look at");
+  });
+});
+
+describe("moving rooms to a revision", () => {
+  it("moves every room that can take it, nothing-to-change ones too, and names the rest", () => {
+    const rooms = [room("a", "changes"), room("b", "no_change"), room("c", "needs_decision"), { ...room("d", "changes"), pinned_revision: 2 }];
+    const { move, leave } = movePlan(rooms, 2);
+    expect(move.map((r) => r.assignment_id)).toEqual(["a", "b"]);
+    expect(leftText(leave)).toBe("c: a nudge is held: decide in the assign view first");
   });
 });

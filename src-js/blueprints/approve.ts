@@ -37,3 +37,14 @@ export function planText(counts: RoomImpact["plan_counts"]): string {
   if (counts.report) parts.push(`${counts.report} to look at`);
   return parts.length === 0 ? "nothing to do" : parts.join(", ");
 }
+
+/** "Move to this revision": which assigned rooms are re-pinned at `target`, and which are left for a person. The same
+ *  rooms the approve flow would let a person tick, "already as the revision has it" included; one already on `target`
+ *  is in neither list. */
+export function movePlan(rooms: readonly RoomImpact[], target: number): { move: RoomImpact[]; leave: RoomImpact[] } {
+  const elsewhere = rooms.filter((r) => r.pinned_revision !== target);
+  return { move: elsewhere.filter((r) => canTick(r.status)), leave: elsewhere.filter((r) => !canTick(r.status)) };
+}
+
+/** "Bed 1: a nudge is held…; Bed 2: …" for the rooms a move left alone. */
+export const leftText = (rooms: readonly RoomImpact[]): string => rooms.map((r) => `${r.room_name}: ${STATUS_TEXT[r.status]}`).join("; ");
