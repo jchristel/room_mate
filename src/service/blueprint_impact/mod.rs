@@ -20,7 +20,7 @@ use std::collections::BTreeMap;
 
 use serde::Serialize;
 
-use super::blueprint_audit::{audit_basis, audit_content, RoomState, Verdict, VerdictKind};
+use super::blueprint_audit::{audit_basis, audit_content, read_ffe, RoomState, Verdict, VerdictKind};
 use super::blueprint_diff::{diff, ItemDiff, OutlineDiff, RevisionDiff};
 use super::blueprint_model::RevisionContent;
 use super::blueprint_resolve::{Finding, FitKind};
@@ -212,6 +212,7 @@ pub fn impact(
     // One diff per pinned revision, not per room.
     let mut diffs: BTreeMap<u32, Option<RevisionDiff>> = BTreeMap::new();
     let mut rooms = Vec::new();
+    let ffe = read_ffe(state, project)?;
     for assignment in &mine {
         let from = diffs.entry(assignment.revision).or_insert_with(|| {
             blueprint
@@ -228,6 +229,7 @@ pub fn impact(
             &parameter,
             &policy,
             &tasks,
+            ffe.as_ref(),
         );
         let room = match audited {
             Ok(Some((audit, resolution))) => room_impact(assignment, from.as_ref(), audit, resolution),

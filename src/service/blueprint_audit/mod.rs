@@ -35,7 +35,7 @@ use super::blueprint_model::{Hosting, ItemClass, KitPart, Property};
 use roommate_shared::settings::BlueprintAuditPolicy;
 
 mod reads;
-pub use reads::{audit_assignment, audit_basis, audit_content, AssignmentAudit};
+pub use reads::{audit_assignment, audit_basis, audit_content, read_ffe, AssignmentAudit};
 
 /// The family placement types an item can have and still be judged by a point in plan: sitting on a level, or
 /// on a work plane that is a level. Anything else hangs on something the plan point cannot judge.

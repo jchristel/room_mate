@@ -145,6 +145,22 @@ impl RoommateMcp {
             )
     }
 
+    /// How closely each assigned room matches its blueprint -- see `service::blueprint_compliance`.
+    #[tool(
+        description = "COMPLIANCE of every assigned room with its blueprint, one row per room, least compliant first: the audit (audit_assignment) reduced to a `score` from 0 to 1 and the verdict `counts`, for one blueprint (`blueprint_id`) or the whole project. `score` is the share of the blueprint's items that are right: an `in_place` item counts 1, one that is there but not as the blueprint has it (`moved`, `kit_differs`, `mirror_differs`, `parameters_differ`) counts 0.5, and a `missing`, `removed_by_hand`, `moved_out`, `not_yet_seen` or `substituted` item counts 0; extras (`extra`, `surplus`, `foreign`) do not lower it, and `no_code` and `unsupported_host` items are not in it. `items` is how many the share is of. No `score` for a room the blueprint does not fit (`state` `cannot_judge`), a room that has gone or could not be read (`reading` `room_gone` or `error`, with `reason`); an `empty` room scores 0. `state` is the audit's (`empty`, `untracked`, `tracked`, `mixed`, `cannot_judge`). A read: worked out every time, stored nowhere. Needs the project's `tag_type_code`; refused without it."
+    )]
+    fn blueprint_compliance(&self, Parameters(p): Parameters<ComplianceParams>) -> Result<CallToolResult, McpError> {
+        let dir = self.projects_dir()?;
+        let rows = roommate::service::blueprint_compliance::compliance(
+            &self.state,
+            &dir,
+            &p.project_id,
+            p.blueprint_id.as_deref(),
+        )
+        .map_err(to_mcp_error)?;
+        list_result(&rows, "rooms", p.limit, p.offset)
+    }
+
     /// What a revision changed in a blueprint -- see `service::blueprint_diff`.
     #[tool(
         description = "DIFF two revisions of a blueprint, item by item: what a push or an edit changed. Compares recipes, never a room. Each item is paired by id first and, when the ids differ (a re-captured room, a rebuilt element), by family, type and nearness in the blueprint's own frame (`matched`: `by_id` or `by_position`; a position pairing is a guess and `matched_by_position` counts them). `changes` on an item is empty when unchanged, else any of `moved` (its recipe puts it elsewhere; `moved_mm`), `type_changed`, `kit_changed` (only when both revisions recorded a kit), `properties_changed`, `added` (new, or no longer excluded) and `retired` (gone, or newly excluded: never deleted from the earlier revision). `outline` says whether the blueprint's own room outline changed, which moves every room's fit. `counts` is items by change. Give `revision` (an accepted one; the current when omitted) or `pending` (a pushed revision awaiting review, to read it BEFORE accepting); `from` defaults to the revision before it, or the current one for a pending revision. It writes nothing."

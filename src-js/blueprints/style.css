@@ -127,6 +127,13 @@ fieldset.item-changes { margin: 0.5rem 0; }
 
 /* The approve flow: one row per assigned room, worst first. */
 main.impact { overflow: auto; padding: 0 16px 16px; }
+/* The table needs more than the middle column: it takes the right column's too. */
+.page > main.compliance { grid-column: 2 / -1; }
+.compliance-table { border-collapse: collapse; font-size: 0.78rem; margin: 0.5rem 0; }
+.compliance-table th, .compliance-table td { padding: 0.25rem 0.7rem; border-bottom: 1px solid var(--rule, #8884); text-align: right; white-space: nowrap; }
+.compliance-table th:nth-child(-n+4), .compliance-table td:nth-child(-n+4) { text-align: left; }
+.compliance-table tr.room_gone, .compliance-table tr.error { opacity: 0.6; }
+.compliance-table .swatch { display: inline-block; width: 0.8rem; height: 0.8rem; margin-right: 0.4rem; vertical-align: -0.1rem; border: 1px solid var(--rule, #8884); }
 .impact-rooms { list-style: none; margin: 8px 0; padding: 0; }
 .impact-rooms .room { padding: 6px 0; border-bottom: 1px solid var(--rule, #8884); }
 .impact-rooms .room.needs_decision, .impact-rooms .room.error { border-left: 3px solid var(--warn, #c60); padding-left: 8px; }

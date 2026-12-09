@@ -20,6 +20,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import * as api from "./api.js";
 import { Assign } from "./Assign.js";
 import { leftText, movePlan } from "./approve.js";
+import { Compliance } from "./Compliance.js";
 import { Impact } from "./Impact.js";
 import { BlueprintList } from "./BlueprintList.js";
 import { Canvas } from "./Canvas.js";
@@ -60,6 +61,7 @@ export function App() {
   const [panel, setPanel] = useState<Panel>("none");
   const [assigning, setAssigning] = useState(false);
   const [updating, setUpdating] = useState(false);
+  const [comparing, setComparing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -343,7 +345,9 @@ export function App() {
           ) : null}
         </div>
 
-        {updating && projectId && blueprint ? (
+        {comparing && projectId && blueprint ? (
+          <Compliance project={projectId} blueprint={blueprint} onClose={() => setComparing(false)} />
+        ) : updating && projectId && blueprint ? (
           <Impact
             project={projectId}
             blueprint={blueprint}
@@ -411,6 +415,9 @@ export function App() {
                       onClick={() => setAssigning(true)}
                     >
                       Assign to rooms
+                    </button>
+                    <button type="button" title="Every room this blueprint is assigned to, and how closely it matches" onClick={() => setComparing(true)}>
+                      Compare rooms
                     </button>
                     <button
                       type="button"

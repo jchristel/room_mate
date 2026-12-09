@@ -173,6 +173,14 @@ get wrong:
   **"Move to this revision"** (right end of the release row, outside the strip that scrolls) re-pins every room of the blueprint
   that is on another revision and could be ticked above, and queues nothing; a held nudge, a poor fit, a gone room or an error
   stays put and is named (`approve.movePlan`). It reads the impact, so it needs `tag_type_code` too.
+- **Compliance: every assigned room against its blueprint, as a table and as a plan colour** (2026-12-09; **driven in headless Chromium on House A, not by a
+  person, and not run on a room a task furnished**). `service::blueprint_compliance` reduces each room's audit to a `score`: in place counts 1, `moved` and the
+  in-place-but-different kinds (`kit_differs`, `mirror_differs`, `parameters_differ`) count **half**, a missing, removed, moved-out, not-yet-seen or substituted item
+  0, over the items the blueprint has; extras do not lower it and `no_code`/`unsupported_host` are not in it. No score for a room the blueprint does not fit or one
+  that cannot be read; an empty room scores 0 and says `empty`. `GET /projects/{id}/blueprint-compliance[?blueprint=]`, MCP `blueprint_compliance`. **The FF&E is read once
+  for all the rooms** (`blueprint_audit::read_ffe`, handed to `audit_content`; the impact read does the same). The blueprints page's **Compare rooms** is the table
+  (`Compliance.tsx`); the viewer's colour picker has **Blueprint compliance** (`viewer/compliance.ts`, read every minute while a zone shows it). **Bands, colours and
+  column grouping are `ui/compliance.ts`, shared**, so the two cannot disagree; green is a score of exactly 1.
 - **A blueprint is never deleted, only marked not in use** (`Blueprint::in_use`, `PUT` with `in_use`; the page's "Mark not in use"). Not in
   use: `assignments::assign` refuses it, `suggest` leaves out the sheets bound to it, and the page stops nagging about it. What is bound to it
   and every assignment already made stay as they are, and it can be marked in use again. There is no delete route; `blueprint_missing` on an

@@ -7,7 +7,7 @@ use serde::Serialize;
 use super::super::blueprint_capture::{kit_of, loop_mm, properties_of, FT_TO_MM};
 use super::super::blueprint_geometry::{centroid, Pt};
 use super::super::blueprint_resolve::{resolve_in_room_changes, FitKind, Resolution};
-use super::super::items::{assemble_items, ItemScope};
+use super::super::items::{assemble_items, FfeResult, ItemScope};
 use super::super::rls_tags::type_code_of;
 use super::super::room_locator::RoomRef;
 use super::super::task_build::{blueprint_error, edge_map_of};
@@ -83,6 +83,7 @@ pub fn audit_assignment(
     let Some(revision) = blueprint.revision(assignment.revision) else {
         return refuse(format!("the blueprint has no revision {}", assignment.revision));
     };
+    let ffe = read_ffe(state, project)?;
     Ok(audit_content(
         state,
         project,
@@ -93,8 +94,16 @@ pub fn audit_assignment(
         &parameter,
         &policy,
         &crate::tasks::list_all(projects_dir, project).map_err(|e| ServiceError::Internal(e.into()))?,
+        ffe.as_ref(),
     )?
     .map(|(audit, _)| audit))
+}
+
+/// The project's FF&E as every audit reads it, components included whatever `[ffe] nested_components` says (a guard
+/// with a nested bracket is one guard, so that setting never changes a verdict). **Read once and handed to each audit**:
+/// it is the whole project, so a read that audits every room must not assemble it per room.
+pub fn read_ffe(state: &AppState, project: &str) -> Result<Option<FfeResult>, ServiceError> {
+    assemble_items(state, &ItemScope { project: Some(project), with_components: true, ..Default::default() })
 }
 
 /// Audit an assignment's room against ANY content of its blueprint, with the assignment's own mapping, overrides and
@@ -112,6 +121,7 @@ pub fn audit_content(
     parameter: &str,
     policy: &BlueprintAuditPolicy,
     tasks: &[crate::tasks::Task],
+    ffe: Option<&FfeResult>,
 ) -> Result<Option<(AssignmentAudit, Resolution)>, ServiceError> {
     let room = RoomRef {
         model_id: assignment.room.model_id.clone(),
@@ -195,7 +205,7 @@ pub fn audit_content(
         .into_iter()
         .filter(|row| row.blueprint_id == blueprint.id)
         .collect();
-    let (mut elements, elsewhere) = room_elements(state, project, &room, parameter, &ledger)?;
+    let (mut elements, elsewhere) = room_elements(ffe, &room, parameter, &ledger);
     for e in &mut elements {
         e.placed_item = ledger
             .iter()
@@ -246,16 +256,13 @@ fn mark_gone(
 ///
 /// Also says, per `rows` entry, whether the model holds that element in another room: the same read, so no second one.
 fn room_elements(
-    state: &AppState,
-    project: &str,
+    ffe: Option<&FfeResult>,
     room: &RoomRef,
     parameter: &str,
     rows: &[LedgerRow],
-) -> Result<(Vec<Element>, Vec<bool>), ServiceError> {
-    let Some(ffe) =
-        assemble_items(state, &ItemScope { project: Some(project), with_components: true, ..Default::default() })?
-    else {
-        return Ok((Vec::new(), vec![false; rows.len()]));
+) -> (Vec<Element>, Vec<bool>) {
+    let Some(ffe) = ffe else {
+        return (Vec::new(), vec![false; rows.len()]);
     };
     let elsewhere = rows
         .iter()
@@ -299,7 +306,7 @@ fn room_elements(
             placed_item: None,
         });
     }
-    Ok((out, elsewhere))
+    (out, elsewhere)
 }
 
 /// Where an element is, in millimetres: the middle of its footprint (the quantity a blueprint item's place was

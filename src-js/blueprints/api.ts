@@ -7,6 +7,7 @@ import { send, projectBase as base, type Sent } from "../ui/api.js";
 
 export type { Sent };
 import { apiGet } from "../ui/common.js";
+import type { RoomCompliance } from "../ui/compliance.js";
 import { DEFAULT_TAG_FIELDS, tagFieldsOf } from "./tagText.js";
 import type {
   Bundle,
@@ -129,6 +130,10 @@ export const impact = (project: string, id: string, target: { revision?: number;
   else if (target.revision !== undefined) q.set("revision", String(target.revision));
   return apiGet<BlueprintImpact>(`${base(project)}/blueprints/${encodeURIComponent(id)}/impact?${q.toString()}`);
 };
+
+/** How closely each room assigned this blueprint matches it, least compliant first. A read: nothing is stored. */
+export const compliance = (project: string, blueprintId: string) =>
+  apiGet<RoomCompliance[]>(`${base(project)}/blueprint-compliance?blueprint=${encodeURIComponent(blueprintId)}`);
 
 /** Queue an `update_room` task per assignment (the Tasks page's own request). */
 export const queueUpdates = (project: string, assignmentIds: string[], mode: UpdateMode, dryRun: boolean) =>

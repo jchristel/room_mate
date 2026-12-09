@@ -18,6 +18,7 @@ import type { ColourPlan } from "../colour.js";
 import type { ElementKind } from "../../renderer/seam.js";
 import type { FilterState } from "../properties.js";
 import type { AreasData } from "../areas.js";
+import type { ComplianceIndex } from "../compliance.js";
 import type { DocumentIndex } from "../roomDocuments.js";
 import type { TaskIndex } from "../taskStatus.js";
 import type { ValidationReport } from "../validation.js";
@@ -225,6 +226,7 @@ export interface ViewerState {
   roomTasks: TaskIndex | null;
   /** The sheets and blueprint of each room, while something shows them (`documentData.ts`). */
   roomDocuments: DocumentIndex | null;
+  roomCompliance: ComplianceIndex | null;
   /** The tier the BAND's figures are at. Separate from a zone's overlay tier
    *  on purpose: the overlay answers "what does this floor look like by
    *  department", the figures "what do the departments total across the job". */
@@ -338,6 +340,7 @@ const initial: ViewerState = {
   areas: null,
   roomTasks: null,
   roomDocuments: null,
+  roomCompliance: null,
   areasBandTier: 0,
   pickList: null,
   validation: null,
@@ -780,6 +783,10 @@ export function setAreas(data: AreasData | null): void {
 
 export function setRoomTasks(index: TaskIndex | null): void {
   setState({ roomTasks: index });
+}
+
+export function setRoomCompliance(index: ComplianceIndex | null): void {
+  setState({ roomCompliance: index });
 }
 
 export function setRoomDocuments(index: DocumentIndex | null): void {
