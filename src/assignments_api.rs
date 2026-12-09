@@ -19,7 +19,7 @@ use crate::assignments::{
 use crate::blueprints;
 use crate::blueprints_api::service_error;
 use crate::http_error::{projects_dir, to_http};
-use crate::service::blueprint_audit::{audit_assignment, AssignmentAudit};
+use crate::service::blueprint_audit::{audit_assignment, audit_view, AssignmentAudit, AuditView};
 use crate::service::blueprint_capture::{qualify_room, room_ring};
 use crate::service::blueprint_compliance::{compliance, RoomCompliance};
 use crate::service::blueprint_diff::RevisionDiff;
@@ -92,6 +92,21 @@ pub async fn http_delete_assignment(
 ) -> Result<StatusCode, (StatusCode, String)> {
     assignments::delete(&projects_dir(&state)?, &project_id, &id).map_err(to_http)?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// An assigned room as a drawing needs it: the audit, the room's outline, where the blueprint puts each item and every
+/// element with its footprint and properties (`service::blueprint_audit::audit_view`). A read: nothing is stored.
+pub async fn http_audit_view(
+    State(state): State<Shared>,
+    UrlPath((project_id, id)): UrlPath<(String, String)>,
+) -> Result<Json<AuditView>, (StatusCode, String)> {
+    match audit_view(&state, &projects_dir(&state)?, &project_id, &id).map_err(service_error)? {
+        Some(view) => Ok(Json(view)),
+        None => Err((
+            StatusCode::NOT_FOUND,
+            "no such assignment, or its room is not in the model any more".to_string(),
+        )),
+    }
 }
 
 #[derive(Debug, Deserialize)]

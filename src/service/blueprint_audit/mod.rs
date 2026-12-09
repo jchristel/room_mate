@@ -35,7 +35,9 @@ use super::blueprint_model::{Hosting, ItemClass, KitPart, Property};
 use roommate_shared::settings::BlueprintAuditPolicy;
 
 mod reads;
+mod view;
 pub use reads::{audit_assignment, audit_basis, audit_content, read_ffe, AssignmentAudit};
+pub use view::{audit_view, AuditView};
 
 /// The family placement types an item can have and still be judged by a point in plan: sitting on a level, or
 /// on a work plane that is a level. Anything else hangs on something the plan point cannot judge.
@@ -222,6 +224,11 @@ pub struct Element {
     pub properties: Option<Vec<Property>>,
     /// The item of THIS blueprint a task placed this element for (`tasks::ledger`); `None` when no task did.
     pub placed_item: Option<String>,
+    /// The outer outline of its footprint, same frame; `None` for an element with no footprint. Only drawn
+    /// (`view`): no verdict reads it.
+    pub ring: Option<Vec<Pt>>,
+    /// Its type's properties, as the property panel shows them next to the instance's. Only shown, never compared.
+    pub type_properties: Option<Vec<Property>>,
 }
 
 /// What a verdict says. Ordered so a summary reads from fine to needs-a-person.

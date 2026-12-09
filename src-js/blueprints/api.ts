@@ -7,6 +7,7 @@ import { send, projectBase as base, type Sent } from "../ui/api.js";
 
 export type { Sent };
 import { apiGet } from "../ui/common.js";
+import type { AuditView } from "./roomLooks.js";
 import type { RoomCompliance } from "../ui/compliance.js";
 import { DEFAULT_TAG_FIELDS, tagFieldsOf } from "./tagText.js";
 import type {
@@ -134,6 +135,10 @@ export const impact = (project: string, id: string, target: { revision?: number;
 /** How closely each room assigned this blueprint matches it, least compliant first. A read: nothing is stored. */
 export const compliance = (project: string, blueprintId: string) =>
   apiGet<RoomCompliance[]>(`${base(project)}/blueprint-compliance?blueprint=${encodeURIComponent(blueprintId)}`);
+
+/** One assigned room as a drawing needs it: the audit, the room's outline, the blueprint's places and every element. A read. */
+export const auditView = (project: string, assignmentId: string) =>
+  apiGet<AuditView>(`${base(project)}/assignments/${encodeURIComponent(assignmentId)}/audit-view`);
 
 /** Queue an `update_room` task per assignment (the Tasks page's own request). */
 export const queueUpdates = (project: string, assignmentIds: string[], mode: UpdateMode, dryRun: boolean) =>

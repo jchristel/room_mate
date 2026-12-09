@@ -1,14 +1,22 @@
-// Every room this blueprint is assigned to, side by side: how closely it matches, and where it differs.
+// Every room this blueprint is assigned to, side by side: how closely it matches, where it differs, and a drawing of the
+// selected room.
 //
 // **A read of the audit, one row per room** (`GET .../blueprint-compliance?blueprint=`, `service::blueprint_compliance`):
 // the score and the verdict counts are the server's, and the colour and the column grouping are `ui/compliance.ts`, shared
 // with the viewer's plan colouring so a room reads the same in both. Least compliant first, so what needs a look is on top.
 // A moved item counts half, so a room that is all a little off does not read as complying. Nothing here changes anything.
+//
+// The table shows ten rows and scrolls, and each column has a filter box that follows the one rule every filter here
+// follows (`ui/match.ts`: every word typed must be found). One row is selected at a time; its room is drawn below
+// (`RoomView`, from `.../audit-view`) with a panel for the properties of the item clicked.
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import * as api from "./api.js";
+import { ElementPanel, RoomLegend, RoomView, type Selected } from "./RoomView.js";
+import type { AuditView } from "./roomLooks.js";
 import { colourOf, columns, scoreText, type RoomCompliance } from "../ui/compliance.js";
+import { matchesAll } from "../ui/match.js";
 import type { Blueprint } from "./types.js";
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
@@ -21,14 +29,44 @@ const STATE_TEXT: Record<NonNullable<RoomCompliance["state"]>, string> = {
   cannot_judge: "blueprint does not fit",
 };
 
+interface Column {
+  key: string;
+  title: string;
+  hint?: string;
+  /** Text the filter reads, and the cell shows unless it draws more. */
+  text(r: RoomCompliance): string;
+  number?: boolean;
+}
+
+const count = (pick: (c: ReturnType<typeof columns>) => number) => (r: RoomCompliance) => (r.reading === "audited" ? String(pick(columns(r.counts))) : "");
+
+const COLUMNS: readonly Column[] = [
+  { key: "room", title: "Room", text: (r) => r.room_name },
+  { key: "revision", title: "Revision", text: (r) => `r${r.revision}${r.current_revision !== undefined && r.current_revision > r.revision ? " behind" : ""}` },
+  { key: "state", title: "State", text: (r) => (r.state ? STATE_TEXT[r.state] : (r.reason ?? "")) },
+  { key: "score", title: "Compliance", text: (r) => scoreText(r) },
+  { key: "inPlace", title: "In place", hint: "Right item, right place", text: count((c) => c.inPlace), number: true },
+  { key: "moved", title: "Moved", hint: "Right item, near its place", text: count((c) => c.moved), number: true },
+  { key: "missing", title: "Missing", hint: "A blueprint item nothing in the room is", text: count((c) => c.missing), number: true },
+  { key: "gone", title: "Gone", hint: "Placed by a RoomMate task and since deleted, moved to another room, or not yet seen in a push", text: count((c) => c.gone), number: true },
+  { key: "extra", title: "Extra", hint: "In the room, with no blueprint item to be: extra, surplus, or not the blueprint's", text: count((c) => c.extra), number: true },
+  { key: "other", title: "Other", hint: "There but different inside or mirrored, a ticked parameter that differs, or another type in its place", text: count((c) => c.other), number: true },
+];
+
 export function Compliance({ project, blueprint, onClose }: { project: string; blueprint: Blueprint; onClose(): void }) {
   const [rows, setRows] = useState<RoomCompliance[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [filters, setFilters] = useState<Record<string, string>>({});
+  const [picked, setPicked] = useState<string | null>(null);
+  const [view, setView] = useState<AuditView | null>(null);
+  const [viewError, setViewError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Selected>(null);
 
   useEffect(() => {
     let live = true;
     setRows(null);
     setError(null);
+    setPicked(null);
     api
       .compliance(project, blueprint.id)
       .then((r) => live && setRows(r))
@@ -38,11 +76,33 @@ export function Compliance({ project, blueprint, onClose }: { project: string; b
     };
   }, [project, blueprint.id]);
 
+  // The selected room's drawing is read when it is picked, and a read that finishes after another pick is dropped.
+  useEffect(() => {
+    setView(null);
+    setViewError(null);
+    setSelected(null);
+    if (!picked) return;
+    let live = true;
+    api
+      .auditView(project, picked)
+      .then((v) => live && setView(v))
+      .catch((e: unknown) => live && setViewError(message(e)));
+    return () => {
+      live = false;
+    };
+  }, [project, picked]);
+
+  const shown = useMemo(() => (rows ?? []).filter((r) => COLUMNS.every((c) => matchesAll(c.text(r), filters[c.key] ?? ""))), [rows, filters]);
+  const room = rows?.find((r) => r.assignment_id === picked);
+
   return (
     <main className="impact compliance">
       <div className="toolbar">
         <strong>{blueprint.name}</strong>
-        <span className="sub">how closely each assigned room matches the revision it is on{rows ? ` · ${rows.length} room${rows.length === 1 ? "" : "s"}` : ""}</span>
+        <span className="sub">
+          how closely each assigned room matches the revision it is on
+          {rows ? ` · ${shown.length === rows.length ? rows.length : `${shown.length} of ${rows.length}`} room${rows.length === 1 ? "" : "s"}` : ""}
+        </span>
         <button type="button" style={{ marginLeft: "auto" }} onClick={onClose}>
           Back to the blueprint
         </button>
@@ -52,53 +112,77 @@ export function Compliance({ project, blueprint, onClose }: { project: string; b
       {rows ? (
         <>
           <p className="hint">
-            The score is the share of the blueprint's items that are right: in place counts 1, moved or different inside counts a half, anything else 0. Extras do not lower it. Least compliant first.
+            The score is the share of the blueprint's items that are right: in place counts 1, moved or different inside counts a half, anything else 0. Extras do not lower it. Least compliant first. Click a row to draw its room.
           </p>
           {rows.length === 0 ? <p className="hint">This blueprint is not assigned to any room.</p> : null}
           {rows.length > 0 ? (
-            <table className="compliance-table">
-              <thead>
-                <tr>
-                  <th>Room</th>
-                  <th>Revision</th>
-                  <th>State</th>
-                  <th>Compliance</th>
-                  <th title="Right item, right place">In place</th>
-                  <th title="Right item, near its place">Moved</th>
-                  <th title="A blueprint item nothing in the room is">Missing</th>
-                  <th title="Placed by a RoomMate task and since deleted, moved to another room, or not yet seen in a push">Gone</th>
-                  <th title="In the room, with no blueprint item to be: extra, surplus, or not the blueprint's">Extra</th>
-                  <th title="There but different inside or mirrored, a ticked parameter that differs, or another type in its place">Other</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => {
-                  const c = columns(r.counts);
-                  const audited = r.reading === "audited";
-                  return (
-                    <tr key={r.assignment_id} className={r.reading}>
-                      <td>{r.room_name}</td>
-                      <td>
-                        r{r.revision}
-                        {r.current_revision !== undefined && r.current_revision > r.revision ? <span className="badge" title={`r${r.current_revision} is current`}> behind</span> : null}
-                      </td>
-                      <td>{r.state ? STATE_TEXT[r.state] : (r.reason ?? "")}</td>
-                      <td>
-                        <i className="swatch" style={{ background: colourOf(r) }} />
-                        {scoreText(r)}
-                        {r.score !== undefined && r.items > 0 ? <span className="sub"> of {r.items}</span> : null}
-                      </td>
-                      <td>{audited ? c.inPlace : ""}</td>
-                      <td>{audited ? c.moved : ""}</td>
-                      <td>{audited ? c.missing : ""}</td>
-                      <td>{audited ? c.gone : ""}</td>
-                      <td>{audited ? c.extra : ""}</td>
-                      <td>{audited ? c.other : ""}</td>
+            <div className="compliance-scroll">
+              <table className="compliance-table">
+                <thead>
+                  <tr>
+                    {COLUMNS.map((c) => (
+                      <th key={c.key} title={c.hint} className={c.number ? "figure" : ""}>
+                        {c.title}
+                      </th>
+                    ))}
+                  </tr>
+                  <tr className="filters">
+                    {COLUMNS.map((c) => (
+                      <th key={c.key} className={c.number ? "figure" : ""}>
+                        <input
+                          type="search"
+                          aria-label={`Filter ${c.title}`}
+                          placeholder="filter"
+                          value={filters[c.key] ?? ""}
+                          onChange={(e) => setFilters({ ...filters, [c.key]: e.target.value })}
+                        />
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((r) => (
+                    <tr
+                      key={r.assignment_id}
+                      className={`${r.reading}${r.assignment_id === picked ? " picked" : ""}`}
+                      aria-selected={r.assignment_id === picked}
+                      onClick={() => setPicked(r.assignment_id === picked ? null : r.assignment_id)}
+                    >
+                      {COLUMNS.map((c) => (
+                        <td key={c.key} className={c.number ? "figure" : ""}>
+                          {c.key === "score" ? <i className="swatch" style={{ background: colourOf(r) }} /> : null}
+                          {c.text(r)}
+                          {c.key === "score" && r.score !== undefined && r.items > 0 ? <span className="sub"> of {r.items}</span> : null}
+                        </td>
+                      ))}
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                  ))}
+                  {shown.length === 0 ? (
+                    <tr>
+                      <td colSpan={COLUMNS.length} className="hint">
+                        No room matches the filters.
+                      </td>
+                    </tr>
+                  ) : null}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
+          {picked ? (
+            <section className="room-view" aria-label="Selected room">
+              <h3>{room?.room_name}</h3>
+              {viewError ? <p className="banner error">{viewError}</p> : null}
+              {!view && !viewError ? <p className="hint">Reading the room…</p> : null}
+              {view ? (
+                <>
+                  <RoomLegend />
+                  <div className="room-view-body">
+                    <RoomView view={view} selected={selected} onSelect={setSelected} />
+                    <ElementPanel view={view} selected={selected} />
+                  </div>
+                </>
+              ) : null}
+            </section>
           ) : null}
         </>
       ) : null}

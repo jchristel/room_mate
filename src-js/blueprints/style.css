@@ -129,11 +129,38 @@ fieldset.item-changes { margin: 0.5rem 0; }
 main.impact { overflow: auto; padding: 0 16px 16px; }
 /* The table needs more than the middle column: it takes the right column's too. */
 .page > main.compliance { grid-column: 2 / -1; }
-.compliance-table { border-collapse: collapse; font-size: 0.78rem; margin: 0.5rem 0; }
-.compliance-table th, .compliance-table td { padding: 0.25rem 0.7rem; border-bottom: 1px solid var(--rule, #8884); text-align: right; white-space: nowrap; }
-.compliance-table th:nth-child(-n+4), .compliance-table td:nth-child(-n+4) { text-align: left; }
+/* Ten rows and the two header rows, then it scrolls; the headers stay put. */
+.compliance-scroll { --row: 1.9rem; max-height: calc(var(--row) * 12.4); overflow: auto; border: 1px solid var(--rule, #8884); margin: 0.5rem 0; }
+.compliance-table { border-collapse: separate; border-spacing: 0; font-size: 0.78rem; width: 100%; }
+.compliance-table th, .compliance-table td { padding: 0 0.7rem; height: var(--row); border-bottom: 1px solid var(--rule, #8884); text-align: left; white-space: nowrap; }
+.compliance-table .figure { text-align: right; }
+.compliance-table thead th { position: sticky; background: var(--paper, #f3eee6); z-index: 1; }
+.compliance-table thead tr:first-child th { top: 0; }
+.compliance-table thead tr.filters th { top: var(--row); padding: 0 0.4rem; }
+.compliance-table .filters input { width: 100%; min-width: 4rem; box-sizing: border-box; font: inherit; font-size: 0.72rem; }
+.compliance-table tbody tr { cursor: pointer; }
+.compliance-table tbody tr:hover { background: var(--fill, #8881); }
+.compliance-table tbody tr.picked { background: var(--fill, #8883); outline: 2px solid var(--ink, #222); outline-offset: -2px; }
 .compliance-table tr.room_gone, .compliance-table tr.error { opacity: 0.6; }
-.compliance-table .swatch { display: inline-block; width: 0.8rem; height: 0.8rem; margin-right: 0.4rem; vertical-align: -0.1rem; border: 1px solid var(--rule, #8884); }
+.swatch { display: inline-block; width: 0.8rem; height: 0.8rem; margin-right: 0.4rem; vertical-align: -0.1rem; border: 1px solid var(--rule, #8884); }
+.swatch.outline-only { background: transparent; border: 2px solid; }
+.swatch.dashed { background: transparent; border: 2px dashed #b9a000; }
+.room-view h3 { margin: 0.6rem 0 0.2rem; font-size: 0.9rem; }
+.room-view .legend { flex-wrap: wrap; gap: 0.9rem; margin: 0.2rem 0 0.4rem; }
+.room-view-body { display: flex; gap: 1rem; height: 26rem; min-height: 0; }
+.room-view-body .canvas { flex: 1; min-width: 0; height: 100%; border: 1px solid var(--rule, #8884); }
+.element-panel { flex: none; width: 20rem; overflow: auto; border: 1px solid var(--rule, #8884); padding: 0.5rem 0.7rem; font-size: 0.75rem; }
+.element-panel h4 { margin: 0 0 0.3rem; font-size: 0.85rem; }
+.element-panel .props { margin: 0.3rem 0; display: grid; gap: 0.15rem; }
+.element-panel .props div { display: grid; grid-template-columns: 9rem 1fr; gap: 0.5rem; }
+.element-panel dt { opacity: 0.7; overflow-wrap: anywhere; }
+.element-panel dd { margin: 0; overflow-wrap: anywhere; }
+.roomview .el polygon, .roomview .el circle { stroke: #222; stroke-width: 1; vector-effect: non-scaling-stroke; fill-opacity: 0.85; cursor: pointer; }
+.roomview .el.line line { stroke-width: 3; vector-effect: non-scaling-stroke; cursor: pointer; }
+.roomview .el.selected polygon, .roomview .el.selected circle { stroke-width: 3; }
+.roomview .place polygon { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; cursor: pointer; }
+.roomview .place.moved polygon { stroke: #b9a000; stroke-dasharray: 6 4; }
+.roomview .place.selected polygon { stroke-width: 4; }
 .impact-rooms { list-style: none; margin: 8px 0; padding: 0; }
 .impact-rooms .room { padding: 6px 0; border-bottom: 1px solid var(--rule, #8884); }
 .impact-rooms .room.needs_decision, .impact-rooms .room.error { border-left: 3px solid var(--warn, #c60); padding-left: 8px; }

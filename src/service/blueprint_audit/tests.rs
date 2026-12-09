@@ -46,6 +46,8 @@ fn element(id: &str, code: Option<&str>, at: Pt) -> Element {
         mirrored: None,
         properties: None,
         placed_item: None,
+        ring: None,
+        type_properties: None,
     }
 }
 

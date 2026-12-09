@@ -181,6 +181,13 @@ get wrong:
   for all the rooms** (`blueprint_audit::read_ffe`, handed to `audit_content`; the impact read does the same). The blueprints page's **Compare rooms** is the table
   (`Compliance.tsx`); the viewer's colour picker has **Blueprint compliance** (`viewer/compliance.ts`, read every minute while a zone shows it). **Bands, colours and
   column grouping are `ui/compliance.ts`, shared**, so the two cannot disagree; green is a score of exactly 1.
+  **The table shows ten rows and scrolls, each column has a filter box (`ui/match.ts`), and one row is selected at a time**: its room is drawn below
+  (`RoomView.tsx`, from `GET /projects/{id}/assignments/{assignment}/audit-view`, MCP `audit_assignment_view`, `blueprint_audit::audit_view`: the audit plus the room's
+  outline, the resolver's places and every element with its footprint and properties, read once for that room). Colours (`roomLooks.ts`): an element that matches is
+  green, a moved one yellow with a dashed outline where the blueprint has it, any mismatch (kit, mirror or parameter differs, substituted, extra, surplus, foreign) red, an
+  item with nothing in the room (missing, removed by hand, moved out, not yet seen) a red outline at its place, `no_code` and `unsupported_host` grey. Clicking an item on
+  the plan fills the panel on the right with its verdict and its instance and type properties. **Driven in headless Chromium on House A with 14 rooms assigned (2026-12-09), not by a
+  person. No viewer opens a room by link yet, so a row does not open the main viewer.** Do not name a module `roomView.ts` beside `RoomView.tsx`: macOS reads them as one file.
 - **A blueprint is never deleted, only marked not in use** (`Blueprint::in_use`, `PUT` with `in_use`; the page's "Mark not in use"). Not in
   use: `assignments::assign` refuses it, `suggest` leaves out the sheets bound to it, and the page stops nagging about it. What is bound to it
   and every assignment already made stay as they are, and it can be marked in use again. There is no delete route; `blueprint_missing` on an

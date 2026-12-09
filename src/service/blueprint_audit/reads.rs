@@ -37,6 +37,9 @@ pub struct AssignmentAudit {
     pub type_code_parameter: String,
     #[serde(flatten)]
     pub audit: Audit,
+    /// The room's elements as the audit read them, for the room view; never on the wire from here.
+    #[serde(skip)]
+    pub elements: Vec<Element>,
 }
 
 fn refuse<T>(reason: impl Into<String>) -> Result<T, ServiceError> {
@@ -67,6 +70,16 @@ pub fn audit_assignment(
     project: &str,
     assignment_id: &str,
 ) -> Result<Option<AssignmentAudit>, ServiceError> {
+    Ok(audit_with_resolution(state, projects_dir, project, assignment_id)?.map(|(audit, _)| audit))
+}
+
+/// `audit_assignment` with the resolver's answer beside it, which the room view draws.
+pub(super) fn audit_with_resolution(
+    state: &AppState,
+    projects_dir: &std::path::Path,
+    project: &str,
+    assignment_id: &str,
+) -> Result<Option<(AssignmentAudit, Resolution)>, ServiceError> {
     let assignment = match assignments::list_raw(projects_dir, project) {
         Ok(all) => all.into_iter().find(|a| a.id == assignment_id),
         Err(e) => return Err(blueprint_error(e)),
@@ -84,7 +97,7 @@ pub fn audit_assignment(
         return refuse(format!("the blueprint has no revision {}", assignment.revision));
     };
     let ffe = read_ffe(state, project)?;
-    Ok(audit_content(
+    audit_content(
         state,
         project,
         &assignment,
@@ -95,8 +108,7 @@ pub fn audit_assignment(
         &policy,
         &crate::tasks::list_all(projects_dir, project).map_err(|e| ServiceError::Internal(e.into()))?,
         ffe.as_ref(),
-    )?
-    .map(|(audit, _)| audit))
+    )
 }
 
 /// The project's FF&E as every audit reads it, components included whatever `[ffe] nested_components` says (a guard
@@ -223,6 +235,7 @@ pub fn audit_content(
         fit: resolution.fit.kind,
         type_code_parameter: parameter.to_string(),
         audit: audit(&layout, &elements, judge_location, policy),
+        elements,
     };
     Ok(Some((audit, resolution)))
 }
@@ -302,6 +315,8 @@ fn room_elements(
             hosting: super::super::blueprint_capture::hosting_of(&it.item),
             kit: kit_of(&it.item),
             mirrored: it.item.mirrored,
+            ring: it.item.loops.first().map(loop_mm).filter(|r| r.len() >= 3),
+            type_properties: (!type_tier.is_empty()).then_some(type_tier),
             properties: (!instance.is_empty()).then_some(instance),
             placed_item: None,
         });

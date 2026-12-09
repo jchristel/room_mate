@@ -145,6 +145,25 @@ impl RoommateMcp {
             )
     }
 
+    /// An assigned room as a drawing needs it -- see `service::blueprint_audit::audit_view`.
+    #[tool(
+        description = "The AUDIT of one assignment (as audit_assignment) PLUS what a drawing of the room needs: `outline` (the room's `coarse` and `fine` outline in the project's plan frame, millimetres), `placements` (where the blueprint puts each of its items in this room: `centre`, unit `facing`, `size_mm` along the facing then across, `item_id`; empty when the blueprint does not fit) and `room_elements` (every FF&E host in the room: `id`, `unique_id`, `code`, `type_name`, `family_name`, `footprint` (its outer outline, millimetres), `centre`, `facing`, `placed_item` (the item a task placed it for) and its instance and type `properties`). Join a verdict to its element by `element_id` and to its placement by `item_id`. Large for a furnished room: for the verdicts alone use audit_assignment. A read: nothing is stored."
+    )]
+    fn audit_assignment_view(&self, Parameters(p): Parameters<AssignmentParams>) -> Result<CallToolResult, McpError> {
+        let dir = self.projects_dir()?;
+        roommate::service::blueprint_audit::audit_view(&self.state, &dir, &p.project_id, &p.assignment_id)
+            .map_err(to_mcp_error)?
+            .map_or_else(
+                || {
+                    Err(McpError::invalid_params(
+                        "no such assignment, or its room is not in the model any more".to_string(),
+                        None,
+                    ))
+                },
+                |view| json_result(&view),
+            )
+    }
+
     /// How closely each assigned room matches its blueprint -- see `service::blueprint_compliance`.
     #[tool(
         description = "COMPLIANCE of every assigned room with its blueprint, one row per room, least compliant first: the audit (audit_assignment) reduced to a `score` from 0 to 1 and the verdict `counts`, for one blueprint (`blueprint_id`) or the whole project. `score` is the share of the blueprint's items that are right: an `in_place` item counts 1, one that is there but not as the blueprint has it (`moved`, `kit_differs`, `mirror_differs`, `parameters_differ`) counts 0.5, and a `missing`, `removed_by_hand`, `moved_out`, `not_yet_seen` or `substituted` item counts 0; extras (`extra`, `surplus`, `foreign`) do not lower it, and `no_code` and `unsupported_host` items are not in it. `items` is how many the share is of. No `score` for a room the blueprint does not fit (`state` `cannot_judge`), a room that has gone or could not be read (`reading` `room_gone` or `error`, with `reason`); an `empty` room scores 0. `state` is the audit's (`empty`, `untracked`, `tracked`, `mixed`, `cannot_judge`). A read: worked out every time, stored nowhere. Needs the project's `tag_type_code`; refused without it."
