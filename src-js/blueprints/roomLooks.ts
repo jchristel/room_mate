@@ -55,6 +55,8 @@ export interface AuditView {
   outline: { coarse: { x: number; y: number }[]; fine: { x: number; y: number }[] };
   placements: ViewPlacement[];
   room_elements: ViewElement[];
+  /** What this room does differently from the blueprint: its item overrides. */
+  changes?: { item_id: string; type_name: string; kind: "left_out" | "moved" }[];
 }
 
 /** How a part is drawn. `gone` and `missing` are items with no element in the room, drawn as an outline at their place. */

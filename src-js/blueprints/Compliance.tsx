@@ -108,13 +108,19 @@ export function Compliance({ project, blueprint, onClose }: { project: string; b
 
   const act = {
     busy,
-    settle: (action: "keep" | "leave_out", itemId: string) => {
+    settle: (action: "keep" | "leave_out" | "undo", itemId: string) => {
       setBusy(true);
       setNotice(null);
       api
         .settle(project, picked!, action, itemId)
         .then(() => {
-          setNotice(action === "keep" ? "Kept: this room's layout now has the item where it stands." : "Left out: this room no longer expects the item.");
+          setNotice(
+            action === "keep"
+              ? "Kept: this room's layout now has the item where it stands."
+              : action === "leave_out"
+                ? "Left out: this room no longer expects the item."
+                : "Taken back: this room follows the blueprint for that item again.",
+          );
           setVersion((n) => n + 1);
         })
         .catch((e: unknown) => setNotice(message(e)))
@@ -207,6 +213,18 @@ export function Compliance({ project, blueprint, onClose }: { project: string; b
                 <>
                   <RoomLegend />
                   {notice ? <p className="sub">{notice}</p> : null}
+                  {view.changes?.length ? (
+                    <ul className="room-changes" aria-label="Changes this room makes to the blueprint">
+                      {view.changes.map((c) => (
+                        <li key={c.item_id}>
+                          {c.kind === "left_out" ? "Left out" : "Moved or turned"}: {c.type_name || `item ${c.item_id}`}{" "}
+                          <button type="button" disabled={busy} onClick={() => act.settle("undo", c.item_id)}>
+                            Undo
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
                   <div className="room-view-body">
                     <RoomView view={view} selected={selected} onSelect={setSelected} />
                     <ElementPanel view={view} selected={selected} act={act} />

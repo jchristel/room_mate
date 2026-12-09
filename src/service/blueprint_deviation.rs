@@ -26,6 +26,8 @@ use crate::state::AppState;
 pub enum Action {
     Keep,
     LeaveOut,
+    /// Take back whatever this room did to the item: its override is removed and the blueprint's place applies again.
+    Undo,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -80,6 +82,7 @@ fn plan(
             invalid("the audit holds no verdict for it; the room may have changed since the page read it")
         })?;
     match action {
+        Action::Undo => Err(invalid("an undo has nothing to work out")),
         Action::LeaveOut => match verdict.kind {
             VerdictKind::Missing | VerdictKind::RemovedByHand | VerdictKind::MovedOut | VerdictKind::NotYetSeen => {
                 Ok(left_out(item_id))
@@ -129,18 +132,28 @@ pub fn settle(
     let Some(a) = a else {
         return Ok(None);
     };
-    let Some(view) = audit_view(state, projects_dir, project, assignment_id)? else {
-        return Ok(None);
+    let change = if request.action == Action::Undo {
+        if !a.overrides.iter().any(|o| o.item_id == request.item_id) {
+            return Err(ServiceError::Invalid(format!(
+                "item {}: this room has no change to take back",
+                request.item_id
+            )));
+        }
+        None
+    } else {
+        let Some(view) = audit_view(state, projects_dir, project, assignment_id)? else {
+            return Ok(None);
+        };
+        Some(plan(
+            &view,
+            a.overrides.iter().find(|o| o.item_id == request.item_id),
+            &request.item_id,
+            request.action,
+        )?)
     };
-    let change = plan(
-        &view,
-        a.overrides.iter().find(|o| o.item_id == request.item_id),
-        &request.item_id,
-        request.action,
-    )?;
     let mut overrides: Vec<ItemOverride> =
         a.overrides.iter().filter(|o| o.item_id != request.item_id).cloned().collect();
-    overrides.push(change);
+    overrides.extend(change);
     let saved = assignments::assign(
         projects_dir,
         project,
@@ -157,6 +170,35 @@ pub fn settle(
     )
     .map_err(blueprint_error)?;
     Ok(Some(saved))
+}
+
+/// One thing this room does differently from the blueprint, for the list that lets a person take it back.
+#[derive(Debug, Clone, Serialize)]
+pub struct Change {
+    pub item_id: String,
+    /// The blueprint item's type, or empty when the revision no longer has the item.
+    pub type_name: String,
+    /// `left_out`, or `moved` (a nudge or a turn).
+    pub kind: &'static str,
+}
+
+/// The room's item overrides in words a page can list. An item left out is not drawn, so this is the only way a person
+/// finds it again to take the change back.
+pub fn changes(projects_dir: &std::path::Path, project: &str, assignment: &Assignment) -> Vec<Change> {
+    let blueprint = crate::blueprints::load(projects_dir, project, &assignment.blueprint_id).ok();
+    let items = blueprint.as_ref().and_then(|b| b.revision(assignment.revision)).map(|r| &r.content.items);
+    assignment
+        .overrides
+        .iter()
+        .map(|o| Change {
+            item_id: o.item_id.clone(),
+            type_name: items
+                .and_then(|i| i.iter().find(|x| x.id == o.item_id))
+                .map(|x| x.type_name.clone())
+                .unwrap_or_default(),
+            kind: if o.exclude { "left_out" } else { "moved" },
+        })
+        .collect()
 }
 
 #[cfg(test)]

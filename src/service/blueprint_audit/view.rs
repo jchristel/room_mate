@@ -9,6 +9,7 @@ use serde::Serialize;
 
 use super::reads::{audit_with_resolution, AssignmentAudit};
 use super::Element;
+use crate::assignments;
 use crate::service::blueprint_geometry::Pt;
 use crate::service::blueprint_model::{Outline, Property};
 use crate::service::blueprint_resolve::Placed;
@@ -59,6 +60,8 @@ pub struct AuditView {
     pub placements: Vec<Placed>,
     /// Named apart from the audit's own `elements`, which is a count.
     pub room_elements: Vec<ElementView>,
+    /// What this room does differently from the blueprint (its item overrides), so each can be taken back.
+    pub changes: Vec<crate::service::blueprint_deviation::Change>,
 }
 
 fn properties(list: &Option<Vec<Property>>) -> Vec<PropertyView> {
@@ -100,6 +103,11 @@ pub fn audit_view(
                 outline: resolution.outline,
                 placements: resolution.placements,
                 room_elements,
+                changes: assignments::list_raw(projects_dir, project)
+                    .ok()
+                    .and_then(|all| all.into_iter().find(|a| a.id == assignment_id))
+                    .map(|a| crate::service::blueprint_deviation::changes(projects_dir, project, &a))
+                    .unwrap_or_default(),
             }
         }),
     )
