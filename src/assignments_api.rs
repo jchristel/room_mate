@@ -22,6 +22,7 @@ use crate::http_error::{projects_dir, to_http};
 use crate::service::blueprint_audit::{audit_assignment, audit_view, AssignmentAudit, AuditView};
 use crate::service::blueprint_capture::{qualify_room, room_ring};
 use crate::service::blueprint_compliance::{compliance, RoomCompliance};
+use crate::service::blueprint_deviation::{self, DeviationRequest};
 use crate::service::blueprint_diff::RevisionDiff;
 use crate::service::blueprint_impact::{self, BlueprintImpact, Target};
 use crate::service::blueprint_solve::{solve_rooms, RoomSolve};
@@ -102,6 +103,22 @@ pub async fn http_audit_view(
 ) -> Result<Json<AuditView>, (StatusCode, String)> {
     match audit_view(&state, &projects_dir(&state)?, &project_id, &id).map_err(service_error)? {
         Some(view) => Ok(Json(view)),
+        None => Err((
+            StatusCode::NOT_FOUND,
+            "no such assignment, or its room is not in the model any more".to_string(),
+        )),
+    }
+}
+
+/// Settle one deviation of an assigned room for that room only: keep a moved item where it stands, or leave out an item
+/// the room no longer holds (`service::blueprint_deviation`). Writes the room's item overrides; nothing goes to Revit.
+pub async fn http_deviation(
+    State(state): State<Shared>,
+    UrlPath((project_id, id)): UrlPath<(String, String)>,
+    Json(body): Json<DeviationRequest>,
+) -> Result<Json<Assignment>, (StatusCode, String)> {
+    match blueprint_deviation::settle(&state, &projects_dir(&state)?, &project_id, &id, &body).map_err(service_error)? {
+        Some(saved) => Ok(Json(saved)),
         None => Err((
             StatusCode::NOT_FOUND,
             "no such assignment, or its room is not in the model any more".to_string(),

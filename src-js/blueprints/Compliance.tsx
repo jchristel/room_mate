@@ -61,12 +61,18 @@ export function Compliance({ project, blueprint, onClose }: { project: string; b
   const [view, setView] = useState<AuditView | null>(null);
   const [viewError, setViewError] = useState<string | null>(null);
   const [selected, setSelected] = useState<Selected>(null);
+  // Bumped when a deviation is settled, so the table and the drawing are read again without losing the pick.
+  const [version, setVersion] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    setPicked(null);
+  }, [project, blueprint.id]);
 
   useEffect(() => {
     let live = true;
-    setRows(null);
     setError(null);
-    setPicked(null);
     api
       .compliance(project, blueprint.id)
       .then((r) => live && setRows(r))
@@ -74,14 +80,15 @@ export function Compliance({ project, blueprint, onClose }: { project: string; b
     return () => {
       live = false;
     };
-  }, [project, blueprint.id]);
+  }, [project, blueprint.id, version]);
 
   // The selected room's drawing is read when it is picked, and a read that finishes after another pick is dropped.
   useEffect(() => {
-    setView(null);
     setViewError(null);
-    setSelected(null);
-    if (!picked) return;
+    if (!picked) {
+      setView(null);
+      return;
+    }
     let live = true;
     api
       .auditView(project, picked)
@@ -90,7 +97,30 @@ export function Compliance({ project, blueprint, onClose }: { project: string; b
     return () => {
       live = false;
     };
-  }, [project, picked]);
+  }, [project, picked, version]);
+
+  // Another room starts from nothing selected; settling one in this room keeps what was clicked.
+  useEffect(() => {
+    setSelected(null);
+    setNotice(null);
+    setView(null);
+  }, [picked]);
+
+  const act = {
+    busy,
+    settle: (action: "keep" | "leave_out", itemId: string) => {
+      setBusy(true);
+      setNotice(null);
+      api
+        .settle(project, picked!, action, itemId)
+        .then(() => {
+          setNotice(action === "keep" ? "Kept: this room's layout now has the item where it stands." : "Left out: this room no longer expects the item.");
+          setVersion((n) => n + 1);
+        })
+        .catch((e: unknown) => setNotice(message(e)))
+        .finally(() => setBusy(false));
+    },
+  };
 
   const shown = useMemo(() => (rows ?? []).filter((r) => COLUMNS.every((c) => matchesAll(c.text(r), filters[c.key] ?? ""))), [rows, filters]);
   const room = rows?.find((r) => r.assignment_id === picked);
@@ -176,9 +206,10 @@ export function Compliance({ project, blueprint, onClose }: { project: string; b
               {view ? (
                 <>
                   <RoomLegend />
+                  {notice ? <p className="sub">{notice}</p> : null}
                   <div className="room-view-body">
                     <RoomView view={view} selected={selected} onSelect={setSelected} />
-                    <ElementPanel view={view} selected={selected} />
+                    <ElementPanel view={view} selected={selected} act={act} />
                   </div>
                 </>
               ) : null}

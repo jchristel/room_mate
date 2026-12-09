@@ -397,7 +397,7 @@ resolver cannot map the edges, the audit says so rather than inventing a mapping
 | 1b Kit on a blueprint item, `kit_differs` | Built. `component_edited` is not: a blueprint stores no nested instances |
 | 2 Overrides | Built (section 6 for what is left) |
 | 3 Revision diff and impact read | Built. They plan `add`, `move` and `report` only |
-| 4 Ledger | **Partly built** (section 3): recorded from task reports and used by the audit. Run in Revit. Run in Revit. Built since: `removed_by_hand`, `moved_out`, `not_yet_seen`. Left: adoption, `retyped_by_hand`, `retired`, removal and replace |
+| 4 Ledger | **Partly built** (section 3): recorded from task reports and used by the audit. Run in Revit. Built since: `removed_by_hand`, `moved_out`, `not_yet_seen`, and **settling a deviation** from the compare page (`service::blueprint_deviation`: *Keep this position* on a moved item and *Leave this item out* on one the room does not hold, both written as the room's own item overrides; driven in headless Chromium on a House A copy only). **Adoption was considered and dropped (2026-12-10)**: re-pushing the blueprint answers a changed template, and a deviation in one room is answered by an override, so a store of a person's confirmations added a concept nothing needed. Left: `retyped_by_hand`, `retired`, removal and replace |
 | 4b Pairing by element id in the blueprint's own source room (section 5.1) | Not built |
 | 5 `update_room` in the plug-in | Built; add and move run in Revit (2026-11-29, 2026-12-05). Moving or adding a line has not |
 | 6 The approve flow ("Update assigned rooms") | Built, driven in headless Chromium |

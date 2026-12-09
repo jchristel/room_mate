@@ -129,7 +129,38 @@ function Properties({ title, list }: { title: string; list: { name: string; valu
   );
 }
 
-export function ElementPanel({ view, selected }: { view: AuditView; selected: Selected }) {
+export interface SettleActions {
+  busy: boolean;
+  settle(action: "keep" | "leave_out", itemId: string): void;
+}
+
+const GONE = new Set(["missing", "removed_by_hand", "moved_out", "not_yet_seen"]);
+
+/** What a person can decide about one deviation, for THIS room only: keep a moved item where it stands, or stop expecting
+ *  an item the room no longer holds. The server works out the numbers from its own audit (`blueprint_deviation`). */
+function Settle({ verdict, act }: { verdict: ViewVerdict | undefined; act: SettleActions }) {
+  const id = verdict?.item_id;
+  if (!verdict || !id) return null;
+  if (verdict.kind === "moved")
+    return (
+      <p>
+        <button type="button" disabled={act.busy} onClick={() => act.settle("keep", id)} title="This room's layout takes the item's current place and turn, so it counts as matching and an update leaves it alone. The blueprint is not changed.">
+          Keep this position
+        </button>
+      </p>
+    );
+  if (GONE.has(verdict.kind))
+    return (
+      <p>
+        <button type="button" disabled={act.busy} onClick={() => act.settle("leave_out", id)} title="This room stops expecting the item, so it does not count against the score and an update does not add it. The blueprint is not changed.">
+          Leave this item out of this room
+        </button>
+      </p>
+    );
+  return null;
+}
+
+export function ElementPanel({ view, selected, act }: { view: AuditView; selected: Selected; act: SettleActions }) {
   const d = useMemo(() => drawn(view), [view]);
   if (!selected) return <aside className="element-panel hint">Click an item on the plan to see its properties.</aside>;
   if (selected.kind === "item") {
@@ -143,6 +174,7 @@ export function ElementPanel({ view, selected }: { view: AuditView; selected: Se
           {verdictText(hit.verdict)}
         </p>
         <p className="sub">A blueprint item: {hit.look === "missing" ? "nothing in the room is it" : "drawn here where the blueprint puts it"}. {hit.placement.rule}</p>
+        <Settle verdict={hit.verdict} act={act} />
       </aside>
     );
   }
@@ -161,6 +193,7 @@ export function ElementPanel({ view, selected }: { view: AuditView; selected: Se
         {e.code ? <div><dt>Type code</dt><dd>{e.code}</dd></div> : null}
         <div><dt>Element id</dt><dd>{e.id}</dd></div>
       </dl>
+      <Settle verdict={hit.verdict} act={act} />
       <Properties title="Instance" list={e.properties} />
       <Properties title="Type" list={e.type_properties} />
     </aside>

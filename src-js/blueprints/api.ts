@@ -140,6 +140,11 @@ export const compliance = (project: string, blueprintId: string) =>
 export const auditView = (project: string, assignmentId: string) =>
   apiGet<AuditView>(`${base(project)}/assignments/${encodeURIComponent(assignmentId)}/audit-view`);
 
+/** Settle one deviation of an assigned room for that room only: keep a moved item's position, or leave out an item the room
+ *  no longer holds. Writes the room's item overrides; the server works the numbers out. */
+export const settle = (project: string, assignmentId: string, action: "keep" | "leave_out", itemId: string) =>
+  send<unknown>("POST", `${base(project)}/assignments/${encodeURIComponent(assignmentId)}/deviation`, { action, item_id: itemId });
+
 /** Queue an `update_room` task per assignment (the Tasks page's own request). */
 export const queueUpdates = (project: string, assignmentIds: string[], mode: UpdateMode, dryRun: boolean) =>
   send<{ subject: string; room_name: string; refused?: string }[]>("POST", `${base(project)}/tasks`, {
