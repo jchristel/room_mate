@@ -300,7 +300,7 @@ export interface AssignOutcome {
 
 // --- What a revision would change in every assigned room (`service::blueprint_impact`): a dry run ---
 
-export type Action = "add" | "move" | "report";
+export type Action = "add" | "move" | "remove" | "report";
 
 export type RoomStatus = "error" | "room_gone" | "cannot_judge" | "needs_decision" | "changes" | "no_change";
 

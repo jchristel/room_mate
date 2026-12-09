@@ -18,8 +18,14 @@ only made after the live element is found and is still the element meant:
 middle the resolver placed into the origin with the family's offset (`TaskItem.origin_mm`). The move is the offset
 between two origins and the turn is about the new origin, so the footprint's middle ends on the item's middle.
 
+A **removal** is the one step that deletes, so it is checked harder than a move. The server asks for one only for an
+element its record says a task placed, for an item the blueprint no longer has (`TaskItem.action` `remove`, with the
+element's `element_id`, `unique_id` and `seen_x_mm`, `seen_y_mm`). The element is deleted only when it is in the room now,
+carries that `UniqueId` and is still where the server read it; a task that names no `seen` point removes nothing. Update
+mode `locations` never removes.
+
 A check that fails is a note, never a guess at another element, and the other items still go ahead. Nothing here
-removes, retypes or replaces an element: that is not built, so the server never asks.
+retypes or replaces an element: a type that changed is a removal of the old element and an add of the new one.
 """
 
 import math
@@ -29,6 +35,7 @@ from room_m import task_plan
 
 ADD = "add"
 MOVE = "move"
+REMOVE = "remove"
 
 # Within these an element already stands where the item goes, and a move is not made.
 IN_PLACE_MM = 1.0
@@ -101,12 +108,36 @@ def _plan_move(item, live):
     }, None
 
 
+def _plan_remove(item, live):
+    """`(step, note)`: one of them is None. The checks of a move, with no way past the `seen` point."""
+    element_id = item.get("element_id")
+    where = _label(item)
+    if not element_id:
+        return None, "{}: the task names no element to remove".format(where)
+    now = live.get(str(element_id))
+    if now is None:
+        return None, task_plan.info("{}: element {} is already gone from the room".format(where, element_id))
+    wanted = item.get("unique_id")
+    if wanted and now.get("unique_id") and wanted != now["unique_id"]:
+        return None, "{}: element {} is not the element the server read, so it was not removed".format(where, element_id)
+    seen_x, seen_y = item.get("seen_x_mm"), item.get("seen_y_mm")
+    if seen_x is None or seen_y is None:
+        return None, "{}: the task does not say where element {} stood, so it was not removed".format(where, element_id)
+    drift = math.hypot(now["x_mm"] - seen_x, now["y_mm"] - seen_y)
+    if drift > SEEN_TOLERANCE_MM:
+        return None, (
+            "{}: element {} is {:.0f} mm from where the server read it, so the room has changed since the last push "
+            "and it was not removed: push the FF&E again".format(where, element_id, drift)
+        )
+    return {"op": REMOVE, "item": item, "element_id": str(element_id)}, None
+
+
 def plan(task, live):
     """`(steps, notes)` for an update task against the room as it is now.
 
     `live` is `{element id (text): {"unique_id", "x_mm", "y_mm", "angle", "line"}}` for the FF&E in the room in the
     task's phase (`angle` in radians, or None; `line` is a line based instance's two ends, mm, and its `x_mm`, `y_mm`
-    the middle of them, else None). A step is `{"op": "add", "item"}` or `{"op": "move", ...}`; a note is
+    the middle of them, else None). A step is `{"op": "add", "item"}`, `{"op": "move", ...}` or `{"op": "remove", ...}`; a note is
     a plain string (a warning) or a `task_plan.Info`."""
     steps = []
     notes = []
@@ -118,6 +149,15 @@ def plan(task, live):
                 notes.append(task_plan.info("{}: not added (this update moves what is there and adds nothing)".format(_label(item))))
             else:
                 steps.append({"op": ADD, "item": item})
+        elif action == REMOVE:
+            if locations_only:
+                notes.append(task_plan.info("{}: not removed (this update moves what is there and removes nothing)".format(_label(item))))
+            else:
+                step, note = _plan_remove(item, live)
+                if step is not None:
+                    steps.append(step)
+                if note is not None:
+                    notes.append(note)
         elif action == MOVE:
             step, note = _plan_move(item, live)
             if step is not None:
@@ -132,6 +172,8 @@ def plan(task, live):
 def describe(step):
     """One line for a dry run: what would be done."""
     item = step["item"]
+    if step["op"] == REMOVE:
+        return "would remove element {} ({})".format(step["element_id"], _label(item))
     if step["op"] == ADD:
         mirrored = ", mirrored" if item.get("mirrored") else ""
         return "would add {} at ({:.0f}, {:.0f}) mm{}".format(_label(item), item["x_mm"], item["y_mm"], mirrored)

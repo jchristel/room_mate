@@ -63,7 +63,7 @@ export function columns(counts: Partial<Record<string, number>>): { inPlace: num
     moved: n("moved"),
     missing: n("missing"),
     gone: n("removed_by_hand", "moved_out", "not_yet_seen"),
-    extra: n("extra", "surplus", "foreign"),
+    extra: n("extra", "surplus", "foreign", "retired"),
     other: n("kit_differs", "mirror_differs", "parameters_differ", "substituted"),
   };
 }

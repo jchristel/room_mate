@@ -51,13 +51,15 @@ describe("the audit panel's rows", () => {
 
   it("says what the update does: only a missing item is added and only a moved one moved", () => {
     const acted = KIND_ORDER.filter((k) => COPY[k].action !== "reported only");
-    expect(acted).toEqual(["moved", "missing"]);
+    expect(acted).toEqual(["moved", "missing", "retired"]);
     expect(COPY.moved.action).toBe("moves it");
     expect(COPY.missing.action).toBe("adds it");
+    expect(COPY.retired.action).toBe("removes it (items update)");
   });
 
   it("words the update for the room", () => {
     expect(updateLine(audit([v("missing", "A"), v("missing", "A"), v("moved", "B")]))).toBe("An update would add 2 and move 1, and only report the rest.");
+    expect(updateLine(audit([v("retired", "A")]))).toBe("An update would remove 1, and only report the rest.");
     expect(updateLine(audit([v("extra", "A")]))).toContain("already looks like the blueprint");
     expect(updateLine(audit([v("missing", "A")], { state: "cannot_judge" }))).toContain("does not fit");
   });

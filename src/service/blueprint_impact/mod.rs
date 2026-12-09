@@ -6,8 +6,9 @@
 //! reduces the verdicts to what a person would approve (`Action`). Beside it rides the revision diff from the
 //! revision the assignment pins to the target (`blueprint_diff`), so a person reads WHY a room is on the list.
 //!
-//! **Only an add and a move are planned.** Acting on what a task is on record as having placed is not built, so an
-//! element is never planned for removal, retype or replacement here: `extra`, `surplus`,
+//! **An add, a move and a removal are planned.** A removal is only ever an element a task is on record as having
+//! placed for an item the layout no longer has (`retired`); nothing else is planned for removal, retype or replacement
+//! here: `extra`, `surplus`,
 //! `foreign`, `substituted`, `kit_differs`, `mirror_differs` and `parameters_differ` are `report`, which says "look at this" and does nothing. A `move` is
 //! a right element a little out of place; an `add` is a layout item nothing in the room is. A family reload is
 //! refused (plan 5.4), so a kit that differs is a report whatever the revisions did.
@@ -46,6 +47,8 @@ pub enum Action {
     Add,
     /// The right element, near its place: move it.
     Move,
+    /// An element a task placed for an item the layout no longer has: remove it.
+    Remove,
     /// Something to look at that nothing is done about.
     Report,
 }
@@ -287,7 +290,8 @@ fn action_of(kind: VerdictKind) -> Option<Action> {
     match kind {
         VerdictKind::Missing => Some(Action::Add),
         VerdictKind::Moved => Some(Action::Move),
-        // None of these is acted on: removal, retype and replacement are not built.
+        VerdictKind::Retired => Some(Action::Remove),
+        // None of these is acted on: retype and replacement are not built.
         VerdictKind::Extra
         | VerdictKind::Surplus
         | VerdictKind::Foreign

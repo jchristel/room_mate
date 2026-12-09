@@ -20,6 +20,7 @@ export type VerdictKind =
   | "surplus"
   | "foreign"
   | "substituted"
+  | "retired"
   | "no_code"
   | "unsupported_host";
 
@@ -71,7 +72,7 @@ export interface AssignmentAudit {
 }
 
 /** What the update task does about a verdict: nothing is removed, retyped or replaced. */
-export type Action = "adds it" | "moves it" | "reported only";
+export type Action = "adds it" | "moves it" | "removes it (items update)" | "reported only";
 
 interface Copy {
   title: string;
@@ -83,6 +84,7 @@ interface Copy {
 export const KIND_ORDER: readonly VerdictKind[] = [
   "moved",
   "missing",
+  "retired",
   "removed_by_hand",
   "moved_out",
   "not_yet_seen",
@@ -116,6 +118,11 @@ export const COPY: Record<VerdictKind, Copy> = {
     title: "Not seen yet",
     says: "A RoomMate task placed it after the last FF&E push, so the room as read cannot say whether it is there. Push the FF&E again; an update now would be wrong either way.",
     action: "reported only",
+  },
+  retired: {
+    title: "Retired",
+    says: "A RoomMate task placed it for an item the blueprint no longer has, or that this room now leaves out. Only elements a task placed are ever removed.",
+    action: "removes it (items update)",
   },
   extra: {
     title: "Extra",
@@ -210,7 +217,8 @@ export function updateLine(audit: AssignmentAudit): string {
   const moves = audit.counts.moved ?? 0;
   const adds = audit.counts.missing ?? 0;
   if (audit.state === "cannot_judge") return "An update would be refused: the blueprint does not fit this room.";
-  if (moves + adds === 0) return "An update would be refused: the room already looks like the blueprint.";
-  const said = [adds ? `add ${adds}` : "", moves ? `move ${moves}` : ""].filter(Boolean).join(" and ");
+  const removes = audit.counts.retired ?? 0;
+  if (moves + adds + removes === 0) return "An update would be refused: the room already looks like the blueprint.";
+  const said = [adds ? `add ${adds}` : "", moves ? `move ${moves}` : "", removes ? `remove ${removes}` : ""].filter(Boolean).join(" and ");
   return `An update would ${said}, and only report the rest.`;
 }

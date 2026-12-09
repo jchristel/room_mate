@@ -233,6 +233,15 @@ class TaskWriter(object):
             for step in steps:
                 task_log.step("update: " + apply_update.describe(step))
                 try:
+                    if step["op"] == apply_update.REMOVE:
+                        # Recorded first: the ids are unreadable once the element is deleted. It is not checked for its room
+                        # afterwards, because there is nothing left to check.
+                        instance = live[step["element_id"]]["instance"]
+                        self._record(step["item"], instance, step["op"])
+                        self.doc.Delete(instance.Id)
+                        done.append(step)
+                        task_log.info("update: done: " + apply_update.describe(step).replace("would ", "", 1))
+                        continue
                     if step["op"] == apply_update.ADD:
                         written.append(self._place_item(step["item"], room, level, phase, problems))
                     else:

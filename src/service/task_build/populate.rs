@@ -128,7 +128,11 @@ fn task_item(
 
 /// The finding for items placed by the middle of their footprint because no origin offset is recorded for them.
 fn origin_finding(items: &[TaskItem]) -> Option<Value> {
-    let unknown = items.iter().filter(|i| i.origin_mm.is_none()).count();
+    // A removal places nothing, so where an origin would have gone is no question for it.
+    let unknown = items
+        .iter()
+        .filter(|i| i.origin_mm.is_none() && i.action != Some(ItemAction::Remove))
+        .count();
     (unknown > 0).then(|| {
         finding(
             "origin_unknown",
@@ -191,7 +195,7 @@ fn ceiling_finding(
 fn mirror_finding(items: &[TaskItem]) -> Option<Value> {
     let unknown = items
         .iter()
-        .filter(|i| i.mirrored.is_none() && i.action != Some(ItemAction::Move))
+        .filter(|i| i.mirrored.is_none() && !matches!(i.action, Some(ItemAction::Move | ItemAction::Remove)))
         .count();
     (unknown > 0).then(|| {
         finding(
@@ -324,6 +328,68 @@ pub fn populate_from_assignment(
 ///
 /// Refused, naming why: a room the blueprint does not fit (nothing is placed to compare with), and a nudge held
 /// against a recipe the revision moved (a person decides it in the assign view first).
+enum Removal {
+    /// Not this kind of update's business.
+    Skip,
+    /// Wanted, but the server did not read where the element stood, so nothing is asked of the session.
+    Report,
+    Remove(Box<TaskItem>),
+}
+
+/// A retired element's removal. Items mode only, and only an element the record says a task placed, read where it stood at
+/// the last push: the session deletes it only if it is still there and still the same element.
+fn removal_of(
+    verdict: &crate::service::blueprint_audit::Verdict,
+    item_id: &str,
+    mode: UpdateMode,
+    to_model: &super::ToModel,
+) -> Removal {
+    if mode != UpdateMode::Items {
+        return Removal::Skip;
+    }
+    let (Some(element_id), Some(seen)) = (verdict.element_id.clone(), verdict.seen_mm) else {
+        return Removal::Report;
+    };
+    Removal::Remove(Box::new(removal_item(item_id, verdict, element_id, to_model.point(seen))))
+}
+
+/// What a removal carries: which element, where it stood when the server read it, and what it was called. **Nothing about
+/// a place to put it**: the item is no longer in the layout, so the task item is only a handle for the element.
+fn removal_item(
+    item_id: &str,
+    verdict: &crate::service::blueprint_audit::Verdict,
+    element_id: String,
+    seen: (f64, f64),
+) -> TaskItem {
+    TaskItem {
+        item_id: item_id.to_string(),
+        family_name: None,
+        type_name: verdict.type_name.clone(),
+        category: String::new(),
+        placement_type: crate::service::blueprint_model::ItemClass::Free,
+        host: None,
+        x_mm: seen.0,
+        y_mm: seen.1,
+        origin_mm: None,
+        host_face: None,
+        unplaced: None,
+        line: None,
+        mirrored: None,
+        parameters: Vec::new(),
+        facing_x: 1.0,
+        facing_y: 0.0,
+        size_mm: [0.0, 0.0],
+        properties: Vec::new(),
+        type_properties: Vec::new(),
+        action: Some(ItemAction::Remove),
+        element_id: Some(element_id),
+        unique_id: verdict.unique_id.clone(),
+        seen_x_mm: Some(seen.0),
+        seen_y_mm: Some(seen.1),
+        reach_mm: None,
+    }
+}
+
 pub fn update_from_assignment(
     state: &AppState,
     projects_dir: &std::path::Path,
@@ -359,8 +425,7 @@ pub fn update_from_assignment(
     }
 
     let to_model = project_to_model(state, project, &assignment.room.model_id)?;
-    let mut acted = 0usize;
-    let mut reported = 0usize;
+    let (mut acted, mut reported) = (0usize, 0usize);
     let mut items = Vec::new();
     for verdict in &audited.audit.verdicts {
         let Some(item_id) = verdict.item_id.as_deref() else {
@@ -369,6 +434,15 @@ pub fn update_from_assignment(
             }
             continue;
         };
+        if verdict.kind == VerdictKind::Retired {
+            let removal = removal_of(verdict, item_id, params.mode, &to_model);
+            reported += usize::from(matches!(removal, Removal::Report));
+            if let Removal::Remove(item) = removal {
+                items.push(*item);
+                acted += 1;
+            }
+            continue;
+        }
         let action = match verdict.kind {
             VerdictKind::Missing if params.mode == UpdateMode::Items => ItemAction::Add,
             VerdictKind::Moved => ItemAction::Move,
@@ -423,7 +497,7 @@ pub fn update_from_assignment(
         ));
     }
     if acted == 0 {
-        return refuse("the room already looks like the blueprint: there is nothing to add or move");
+        return refuse("the room already looks like the blueprint: there is nothing to add, move or remove");
     }
     new.kind = TaskKind::UpdateRoom;
     new.update_mode = Some(params.mode);

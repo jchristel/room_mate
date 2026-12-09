@@ -58,13 +58,13 @@ account of the same event could disagree with the first. The audit pairs by it b
 
 Left to build:
 
-- **Adoption** (below). It is a person's record, not a task, so it needs a store of its own.
-- **`retyped_by_hand`, `retired` and `model_changed`.** **Built (2026-12-09): `removed_by_hand`, `moved_out`, `not_yet_seen`** (`Gone`
+- **Adoption: DROPPED (2026-12-10).** Built and then removed. Re-pushing the blueprint answers a changed template, and a deviation in one room is answered by an override (*Keep this position*, *Leave this item out*, both built), so a store of a person's confirmations added a concept nothing needed. Every mention of adoption below is history, not a plan.
+- **`retyped_by_hand` and `model_changed`: NOT BUILT.** **`retired`: BUILT (2026-12-10, next bullet).** **Built (2026-12-09): `removed_by_hand`, `moved_out`, `not_yet_seen`** (`Gone`
   on a layout item, set in `blueprint_audit::reads`): an item a task placed an element for that no element of the room is. The model
   still holding it in another room is `moved_out`; absent, it is `removed_by_hand` only when the latest FF&E push was taken after the
   task placed it, else `not_yet_seen`. None is `missing`, so an update adds nothing for it; each is reported only, and the way to stop
   the blueprint asking for the item is to leave it out of the room (an exclude override, a person's choice). Not run in Revit.
-- **Removal and replace** in an update, with `replaced_from` on the new row.
+- **Removal: built (2026-12-10; server driven on a copy of the real House A store, the plug-in step tested with Revit replaced by a dict, NOT RUN IN REVIT).** An element the ledger says a task placed, for an item the layout no longer has (the revision dropped it, or the room leaves it out), reads `retired`; an Items-mode update asks the session to delete it (`ItemAction::Remove`, `PlacedOp::Remove`, which ends the ledger row). The session checks it harder than a move: in the room, the same `UniqueId`, still within 50 mm of where the server read it, and **no `seen` point means no removal**. Dry run is the default and lists each deletion. Locations mode never removes; a room the blueprint does not fit retires nothing. **Replace is not a separate action**: a type that changed is a removal of the old element and an add of the new, and both already exist. Left: pairing the two in one step if a person needs to see them as one, and `replaced_from`.
 - **A recaptured blueprint with new item ids**: a row names an item by id, so those pair by code and place.
 
 **The key is `(model_id, unique_id)`**, with `(model_id, element_id)` as the fallback for snapshots exported before the field
@@ -84,7 +84,7 @@ its *current* type code, position and owner room, and nothing is written into Re
 | Copied it | the copy is a new key | the copy is an unproven element (`foreign` or an adoption candidate); the original is unaffected |
 | Renamed the model (the model id is the document title) | every key under the old id is absent | `model_changed`: nothing is judged; the person confirms the new model and the rows are re-keyed |
 
-**Adoption.** A room furnished by hand (UNTRACKED) is audited by code and location (section 5). When a person confirms a
+**Adoption: DROPPED (2026-12-10), kept here as the record of what was considered.** A room furnished by hand (UNTRACKED) is audited by code and location (section 5). When a person confirms a
 match, the server writes a ledger row marked `adopted`. This is a record, not a Revit write, and it is the *only* way an
 unproven element becomes removable (section 5.2).
 
@@ -173,7 +173,7 @@ the right place".
 
 | Code | Location | Verdict | Meaning | Default action (update task) |
 |---|---|---|---|---|
-| matches an item | within `place_tolerance_mm` | `in_place` | Right thing, right place. | none; offer adoption if unledgered |
+| matches an item | within `place_tolerance_mm` | `in_place` | Right thing, right place. | none |
 | matches an item | within `near_tolerance_mm` | `moved` (unledgered) / `drifted` (ledgered) | Right thing, wrong place. | `Locations` mode moves it; ledgered drift: default leave, offer "keep as nudge" or "reset" |
 | matches an item | beyond | `extra` + `missing` | Same type elsewhere in the room, not this item. | report both |
 | matches, more elements than items | any | `surplus` | Two guards where the layout has one. | report; never delete an unledgered element |
@@ -231,6 +231,8 @@ A change found on a host is acted on with a *host* action (move, retype, set pro
 (reload) is not offered: see the end of this section.
 
 **Host actions, strongest first. The strongest on a host wins and absorbs the weaker ones.**
+
+**Built status (2026-12-10): of these, `move`, `add` and `remove` are built; `replace`, `retype` and `set_properties` are NOT BUILT as actions, and `replace` is decided to be a `remove` plus an `add`, never its own step.**
 
 | Action | When | What the new state is |
 |---|---|---|
@@ -345,10 +347,10 @@ exported, so it names a change without saying whether the plug-in could set it.
 | Item unchanged | TRACKED | no action; the ledger row's revision advances |
 | Item moved in the blueprint, no override | TRACKED | `move`; if it had `drifted` by hand first, listed and left unless the person resets |
 | Item moved, room has a nudge on it | TRACKED | `override_stale`: **held until the person confirms** (keep the nudge on the new recipe, or drop it) |
-| Item type changed | TRACKED | `retype` (same family) or `replace` (another family), section 5.4; `Locations` mode reports it |
+| Item type changed | TRACKED | **`retype`/`replace` NOT BUILT as actions**: the old element is `substituted`/`retired` and the item `missing`, so Items mode removes one and adds the other; `Locations` mode reports it |
 | Nested family changed, or kit changed, type code did not | TRACKED | host finding `kit_differs`, **report only**; a move or retype on the same host still runs |
 | Item added in the blueprint | any | `missing`; added; in an UNTRACKED room matched first, so an existing equivalent is adopted, not duplicated |
-| Item retired in the blueprint | TRACKED | ledgered element removed in `Items` mode; unledgered match reported only |
+| Item retired in the blueprint | TRACKED | **built (2026-12-10, not run in Revit):** ledgered element removed in `Items` mode; unledgered match reported only |
 | Item retired, room has an addition cloned from it | TRACKED | `clone_of` dangling: addition kept as a free-standing item and flagged; never deleted silently |
 | Item excluded in this room | any | not in the effective layout; a ledgered element for it is `retired`, an unledgered one `foreign` |
 | Room redrawn since assignment | any | re-resolved against today's outline; items that fall `outside` or `overlap` are findings, nothing blocks |
@@ -367,25 +369,25 @@ resolver cannot map the edges, the audit says so rather than inventing a mapping
 | # | Scenario | Happy path | Unhappy paths and their outcome | Needs |
 |---|---|---|---|---|
 | 1 | Assign to an empty room | resolve, populate task, ledger written from the report | phase missing, room gone: abort in the plug-in (existing checks); family missing: warning | ledger |
-| 2 | Assign to a room with matching furniture by hand | audit lists `in_place`/`moved`/`missing`; person adopts; ledger rows `adopted`, no duplicates | wrong code (`substituted`), extra of the same type (`surplus`), unrelated items (`foreign`): reported, nothing touched. No code (`no_code`) and wall- or face-hosted (`unsupported_host`): **flagged only**, the author fixes the model | audit read, adopt step |
+| 2 | Assign to a room with matching furniture by hand | audit lists `in_place`/`moved`/`missing`; the room is read as it stands; no duplicates; a kept position is an override | wrong code (`substituted`), extra of the same type (`surplus`), unrelated items (`foreign`): reported, nothing touched. No code (`no_code`) and wall- or face-hosted (`unsupported_host`): **flagged only**, the author fixes the model | audit read, adopt step |
 | 3 | Assign to a room whose shape is off | best fit, findings on the few items that fall `outside` | `edge_count_differs`: no positions, person maps edges or draws the box; mirror: other-hand blueprint | existing fit kinds |
 | 4 | Assign to a rotated room | cyclic shift maps edges, items turn with the room | two equally good shifts: doors break the tie; none: `doors_disagree` reported, the person pins a shift | existing |
 | 5 | Room needs one more guard (column) | addition cloned from CG-2 | anchor outside the fine outline: `outside` finding | `ItemAddition` |
 | 6 | Blueprint pushed again, accepted, room untouched | diff, re-resolve, plan shows the real changes, approve, update task | content drifted: report, not overwrite | diff, audit, plug-in update kind |
 | 7 | Update touches an item the room overrode | override applies if its base recipe is unchanged | recipe moved: `override_stale`, held for the person | `base` on overrides |
-| 8 | Update retires an item | ledgered element removed; override or addition on it flagged | unledgered lookalike: reported only | ledger |
-| 9 | A person deleted a placed item in Revit | audit shows `removed_by_hand` | re-adding silently would undo a decision; person chooses: make it an exclude, or add again | ledger, snapshot newer than `placed_at` |
-| 10 | A person moved a placed item by hand | audit shows `drifted` | update would pull it back: default leaves it, offer "keep as nudge" or "reset" | ledger + footprint read |
+| 8 | Update retires an item | **BUILT (2026-12-10, not run in Revit):** ledgered element removed in Items mode; override or addition on it flagged | unledgered lookalike: reported only | ledger |
+| 9 | A person deleted a placed item in Revit | audit shows `removed_by_hand` (built) | re-adding silently would undo a decision; person chooses: **Leave this item out (built)**, or add again | ledger, snapshot newer than `placed_at` |
+| 10 | A person moved a placed item by hand | audit shows `moved` (by ledger) | update would pull it back: default leaves it; **Keep this position (built, 2026-12-10)** writes it as a nudge; "reset" is the update itself | ledger + footprint read |
 | 11 | A person moved a placed item to another room | audit shows `moved_out` | never touched, never re-added in this room until the person decides | owner room per push |
 | 12 | Plug-in cannot run the update kind | update stays queued | built (step 5): the plug-in runs `add` and `move`; `move` and `add` run in Revit | plug-in `update_room` handler |
 | 13 | Revit session dies mid-task | task `in_progress` | resend (existing); a re-run finds placed elements by ledger and does not duplicate | ledger |
 | 14 | A nested family changed in the model, or a family was reloaded with other parts | host finding `kit_differs`, **report only**: family, host and differing parts named; the author reloads in Revit | the next audit reads the result; the plan never reloads | section 5.4 |
 | 15 | A nested part was edited by hand, update moves its host | the part moves with the host | `component_edited` is reported before approval; a `replace` of the host would lose it | section 5.4 |
-| 19 | Family differs from the layout's (not a kit change) | `replace`: new element, new `UniqueId`, `replaced_from` recorded | hand edits, tags and absorbed changes on the old element are lost: listed before approval | section 5.4, ledger |
+| 19 | Family differs from the layout's (not a kit change) | **`replace` is NOT a separate action (decided 2026-12-10): it is a removal of the old element (built) plus an add of the new (built).** `replaced_from` NOT BUILT | hand edits, tags and absorbed changes on the old element are lost: listed before approval | section 5.4, ledger |
 | 20 | An item or element has no type code | **flagged, nothing else** | the author gives the type a code in Revit and pushes again | none |
 | 21 | A switch or any wall- or face-hosted item is in the blueprint or the room | **flagged `unsupported_host`, left alone** | outside the first iteration | section 5.6 |
 | 16 | Room holds a nested part whose host is another room's or a link's | not this room's content | would read as `foreign` if components were candidates; hosts-only candidacy prevents it | host ownership |
-| 17 | The model was renamed | nothing is judged | `model_changed`; the person confirms the new model and the ledger is re-keyed | ledger |
+| 17 | The model was renamed | nothing is judged | `model_changed` **NOT BUILT**; the person confirms the new model and the ledger is re-keyed | ledger |
 | 18 | The snapshot is older than the placement | `not_yet_seen` | no `removed_by_hand` verdict until the next push | `placed_at` vs `taken_at` |
 
 ## 9. What gets built, in order (each step is useful alone)
@@ -397,9 +399,9 @@ resolver cannot map the edges, the audit says so rather than inventing a mapping
 | 1b Kit on a blueprint item, `kit_differs` | Built. `component_edited` is not: a blueprint stores no nested instances |
 | 2 Overrides | Built (section 6 for what is left) |
 | 3 Revision diff and impact read | Built. They plan `add`, `move` and `report` only |
-| 4 Ledger | **Partly built** (section 3): recorded from task reports and used by the audit. Run in Revit. Built since: `removed_by_hand`, `moved_out`, `not_yet_seen`, and **settling a deviation** from the compare page (`service::blueprint_deviation`: *Keep this position* on a moved item and *Leave this item out* on one the room does not hold, both written as the room's own item overrides; driven in headless Chromium on a House A copy only). **Adoption was considered and dropped (2026-12-10)**: re-pushing the blueprint answers a changed template, and a deviation in one room is answered by an override, so a store of a person's confirmations added a concept nothing needed. Left: `retyped_by_hand`, `retired`, removal and replace |
-| 4b Pairing by element id in the blueprint's own source room (section 5.1) | Not built |
-| 5 `update_room` in the plug-in | Built; add and move run in Revit (2026-11-29, 2026-12-05). Moving or adding a line has not |
+| 4 Ledger | **Partly built** (section 3): recorded from task reports and used by the audit. Run in Revit. Built since: `removed_by_hand`, `moved_out`, `not_yet_seen`, and **settling a deviation** from the compare page (`service::blueprint_deviation`: *Keep this position* on a moved item and *Leave this item out* on one the room does not hold, both written as the room's own item overrides; driven in headless Chromium on a House A copy only). **Adoption was considered and dropped (2026-12-10)**: re-pushing the blueprint answers a changed template, and a deviation in one room is answered by an override, so a store of a person's confirmations added a concept nothing needed. Removal built (section 3, bullet on removal); left: `retyped_by_hand` and replace as one step |
+| 4b Pairing by element id in the blueprint's own source room (section 5.1) | NOT BUILT |
+| 5 `update_room` in the plug-in | Built; add and move run in Revit (2026-11-29, 2026-12-05). Moving or adding a line has not. **Remove built 2026-12-10, NOT RUN IN REVIT** |
 | 6 The approve flow ("Update assigned rooms") | Built, driven in headless Chromium |
 
 Steps 1 to 3 are server and viewer only and testable on House A (`samples/house-a/`: assignments, the blueprint and a task

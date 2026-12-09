@@ -271,6 +271,10 @@ pub enum VerdictKind {
     Foreign,
     /// Something else stands where a layout item should.
     Substituted,
+    /// A task placed this element for an item the layout no longer has: the revision dropped it, or this room leaves it
+    /// out. The only element an update removes, and only because the record says RoomMate put it there. Not counted
+    /// against the score, like an extra.
+    Retired,
     /// No type code, so nothing can be matched. Flagged and nothing else.
     NoCode,
     /// Out of scope in this iteration. Flagged and nothing else.
@@ -627,6 +631,18 @@ pub fn audit(layout: &[Layout], elements: &[Element], judge_location: bool, poli
     }
     let mut found: Vec<&Element> = Vec::new();
     for e in elements {
+        // A task placed it for an item the layout does not have now. Only where positions are judged: a blueprint that
+        // does not fit the room has no layout at all, and every element of it would read as retired.
+        if judge_location
+            && let Some(item_id) = e.placed_item.as_deref()
+            && !layout.iter().any(|l| l.id == item_id)
+        {
+            let mut v = verdict_for_element(VerdictKind::Retired, e);
+            v.item_id = Some(item_id.to_string());
+            v.seen_mm = e.insertion;
+            verdicts.push(v);
+            continue;
+        }
         match supported(Some(&e.hosting)) {
             Support::No(why) => verdicts.push(flag(
                 VerdictKind::UnsupportedHost,

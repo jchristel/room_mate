@@ -34,6 +34,7 @@ export function planText(counts: RoomImpact["plan_counts"]): string {
   const parts: string[] = [];
   if (counts.add) parts.push(`${counts.add} to add`);
   if (counts.move) parts.push(`${counts.move} to move`);
+  if (counts.remove) parts.push(`${counts.remove} to remove`);
   if (counts.report) parts.push(`${counts.report} to look at`);
   return parts.length === 0 ? "nothing to do" : parts.join(", ");
 }

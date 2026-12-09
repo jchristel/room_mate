@@ -78,6 +78,7 @@ fn worth(kind: VerdictKind) -> Option<f64> {
         | VerdictKind::Substituted => Some(0.0),
         // Elements with no item, a room the blueprint does not fit, and what the audit does not judge.
         VerdictKind::Extra
+        | VerdictKind::Retired
         | VerdictKind::Surplus
         | VerdictKind::Foreign
         | VerdictKind::PresentByCode

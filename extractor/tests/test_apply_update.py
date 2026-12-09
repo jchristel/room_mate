@@ -164,5 +164,48 @@ class Adds(unittest.TestCase):
         self.assertIn("would add", au.describe(add))
 
 
+class Remove(unittest.TestCase):
+    """A removal is the one step that deletes, so it has no way past the checks."""
+
+    def removal(self, **extra):
+        base = {"item_id": "gone", "family_name": "Guard", "type_name": "Rail", "action": "remove",
+                "element_id": "77", "unique_id": "u-77", "x_mm": 1100.0, "y_mm": 2000.0,
+                "seen_x_mm": 1100.0, "seen_y_mm": 2000.0, "facing_x": 1.0, "facing_y": 0.0}
+        base.update(extra)
+        return base
+
+    def test_the_element_the_server_read_is_removed(self):
+        (s,), notes = au.plan(task(self.removal()), live())
+        self.assertEqual(("remove", "77"), (s["op"], s["element_id"]))
+        self.assertEqual([], warnings(notes))
+        self.assertEqual("would remove element 77 ('Guard' / 'Rail')", au.describe(s))
+
+    def test_another_element_under_that_id_is_not_removed(self):
+        steps, notes = au.plan(task(self.removal()), live(unique_id="someone-elses"))
+        self.assertEqual([], steps)
+        self.assertIn("not the element the server read", warnings(notes)[0])
+
+    def test_an_element_that_moved_since_the_read_is_not_removed(self):
+        steps, notes = au.plan(task(self.removal()), live(x=1400.0))
+        self.assertEqual([], steps)
+        self.assertIn("push the FF&E again", warnings(notes)[0])
+
+    def test_a_task_that_does_not_say_where_it_stood_removes_nothing(self):
+        wanted = self.removal()
+        del wanted["seen_x_mm"]
+        steps, notes = au.plan(task(wanted), live())
+        self.assertEqual([], steps)
+        self.assertEqual(1, len(warnings(notes)))
+
+    def test_an_element_already_gone_is_a_note_not_a_warning(self):
+        steps, notes = au.plan(task(self.removal()), {})
+        self.assertEqual(([], []), (steps, warnings(notes)))
+
+    def test_the_locations_mode_never_removes(self):
+        steps, notes = au.plan(task(self.removal(), update_mode="locations"), live())
+        self.assertEqual([], steps)
+        self.assertEqual([], warnings(notes))
+
+
 if __name__ == "__main__":
     unittest.main()

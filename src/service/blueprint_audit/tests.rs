@@ -785,3 +785,23 @@ fn an_absent_element_is_a_deletion_only_when_a_push_taken_after_the_placing_was_
     // Held by the model in another room: moved out, whatever the stamps say.
     assert_eq!(Gone::MovedOut, Gone::of(true, placed, None));
 }
+
+#[test]
+fn an_element_a_task_placed_for_an_item_the_layout_no_longer_has_is_retired_and_not_an_extra() {
+    let layout = [item("a", Some("GUARD"), (0.0, 0.0))];
+    let kept = placed_for(element("1", Some("GUARD"), (0.0, 0.0)), "a");
+    let dropped = placed_for(element("2", Some("GUARD"), (3000.0, 0.0)), "gone");
+    let by_hand = element("3", Some("GUARD"), (6000.0, 0.0));
+    let a = audit(&layout, &[kept, dropped, by_hand], true, &policy());
+    let of = |id: &str| a.verdicts.iter().find(|v| v.element_id.as_deref() == Some(id)).unwrap();
+    assert_eq!(VerdictKind::InPlace, of("1").kind);
+    assert_eq!((VerdictKind::Retired, Some("gone")), (of("2").kind, of("2").item_id.as_deref()));
+    assert_ne!(VerdictKind::Retired, of("3").kind, "an element no task placed is never retired");
+}
+
+#[test]
+fn nothing_is_retired_in_a_room_the_blueprint_does_not_fit() {
+    let dropped = placed_for(element("2", Some("GUARD"), (3000.0, 0.0)), "gone");
+    let a = audit(&[], &[dropped], false, &policy());
+    assert!(a.verdicts.iter().all(|v| v.kind != VerdictKind::Retired));
+}

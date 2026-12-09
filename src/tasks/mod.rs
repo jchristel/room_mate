@@ -79,6 +79,9 @@ pub enum ItemAction {
     Add,
     /// The right element is near its place: move it (and turn it) to the item's.
     Move,
+    /// An element a task placed for an item the layout no longer has: delete it. Only ever for an element the ledger
+    /// says a task placed, and only in `UpdateMode::Items`.
+    Remove,
 }
 
 /// What an update changes in a room that already holds the blueprint's items.
@@ -219,6 +222,8 @@ pub enum PlacedOp {
     Add,
     /// An instance that was already there, moved. A move proves nothing about who made it.
     Move,
+    /// An instance the task deleted: the ledger forgets it.
+    Remove,
 }
 
 /// An element a session wrote for a task item: what the ledger (`ledger`) is read from.

@@ -67,7 +67,7 @@ export interface TaskItem {
   facing_y: number;
   size_mm: [number, number];
   /** An update task only: place this item, or move the element the server found for it. */
-  action?: "add" | "move";
+  action?: "add" | "move" | "remove";
   element_id?: string;
 }
 

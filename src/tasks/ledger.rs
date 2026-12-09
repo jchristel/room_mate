@@ -57,7 +57,11 @@ pub fn ledger(tasks: &[Task], model_id: &str, room_id: &str) -> Vec<LedgerRow> {
         for p in &attempt.placed {
             let at = rows.iter().position(|r| r.is_element(&p.element_id, p.unique_id.as_deref()));
             let placed_at = match (p.op, at) {
-                (PlacedOp::Move, None) => continue,
+                (PlacedOp::Move | PlacedOp::Remove, None) => continue,
+                (PlacedOp::Remove, Some(i)) => {
+                    rows.remove(i);
+                    continue;
+                }
                 (PlacedOp::Move, Some(i)) => rows.remove(i).placed_at,
                 (PlacedOp::Add, at) => {
                     if let Some(i) = at {
@@ -129,7 +133,7 @@ mod tests {
         }
     }
 
-    use PlacedOp::{Add, Move};
+    use PlacedOp::{Add, Move, Remove};
     use TaskKind::{PopulateRoom, UpdateRoom};
     use TaskState::{Completed, Dismissed, Failed};
 
@@ -189,5 +193,15 @@ mod tests {
         assert!(rows[0].is_element("99", Some("u10")));
         assert!(!rows[0].is_element("10", Some("other")));
         assert!(rows[0].is_element("10", None));
+    }
+
+    #[test]
+    fn test_a_removal_ends_the_row_and_a_later_add_of_the_item_starts_another() {
+        let populate = task("t1", PopulateRoom, 1, "1", Completed, vec![placed("i1", "10", Some("u10"), Add)]);
+        let removed = task("t2", UpdateRoom, 2, "2", Completed, vec![placed("i1", "10", Some("u10"), Remove)]);
+        assert!(ledger(&[populate.clone(), removed.clone()], "m", "r").is_empty());
+        let again = task("t3", UpdateRoom, 3, "3", Completed, vec![placed("i1", "11", Some("u11"), Add)]);
+        let rows = ledger(&[populate, removed, again], "m", "r");
+        assert_eq!(vec!["11"], rows.iter().map(|r| r.element_id.as_str()).collect::<Vec<_>>());
     }
 }
