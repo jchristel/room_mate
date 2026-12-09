@@ -292,7 +292,10 @@ fn action_of(kind: VerdictKind) -> Option<Action> {
         | VerdictKind::Substituted
         | VerdictKind::KitDiffers
         | VerdictKind::MirrorDiffers
-        | VerdictKind::ParametersDiffer => Some(Action::Report),
+        | VerdictKind::ParametersDiffer
+        | VerdictKind::RemovedByHand
+        | VerdictKind::MovedOut
+        | VerdictKind::NotYetSeen => Some(Action::Report),
         // Right as it is, a room the target does not fit (the status says so) or a flag nothing is done about.
         VerdictKind::InPlace | VerdictKind::PresentByCode | VerdictKind::NoCode | VerdictKind::UnsupportedHost => None,
     }

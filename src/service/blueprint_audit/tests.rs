@@ -14,6 +14,7 @@ fn level_hosting() -> Hosting {
 
 fn item(id: &str, code: Option<&str>, at: Pt) -> Layout {
     Layout {
+        gone: None,
         id: id.to_string(),
         code: code.map(str::to_string),
         type_name: format!("type-{id}"),
@@ -734,4 +735,51 @@ fn test_a_line_is_compared_by_its_ends() {
     let shorter = audit(&[wanted], &[found], true, &policy());
     assert_eq!(1, count(&shorter, VerdictKind::Moved));
     assert_eq!(Some(60.0), shorter.verdicts[0].distance_mm);
+}
+
+fn gone_item(id: &str, code: &str, why: Gone) -> Layout {
+    let mut l = item(id, Some(code), (0.0, 0.0));
+    l.gone = Some(why);
+    l
+}
+
+#[test]
+fn an_item_a_task_placed_that_is_gone_is_not_missing_so_an_update_does_not_put_it_back() {
+    for (why, kind) in [
+        (Gone::RemovedByHand, VerdictKind::RemovedByHand),
+        (Gone::MovedOut, VerdictKind::MovedOut),
+        (Gone::NotYetSeen, VerdictKind::NotYetSeen),
+    ] {
+        let layout = [gone_item("a", "BED", why)];
+        // Both ways of matching: by place, and by code for a room the blueprint does not fit.
+        for judge_location in [true, false] {
+            let a = audit(&layout, &[], judge_location, &policy());
+            assert_eq!(vec![(kind, Some("a"), None)], kinds(&a), "{why:?}, location judged: {judge_location}");
+            assert_eq!(None, a.counts.get(&VerdictKind::Missing), "{why:?}");
+        }
+    }
+}
+
+#[test]
+fn a_gone_item_is_missing_again_once_some_element_is_the_item() {
+    // Another element of the code now stands in its place: the room has the item, so nothing is gone.
+    let layout = [gone_item("a", "BED", Gone::RemovedByHand)];
+    let found = [element("1", Some("BED"), (0.0, 0.0))];
+    assert_eq!(
+        vec![(VerdictKind::InPlace, Some("a"), Some("1"))],
+        kinds(&audit(&layout, &found, true, &policy()))
+    );
+}
+
+#[test]
+fn an_absent_element_is_a_deletion_only_when_a_push_taken_after_the_placing_was_read() {
+    let placed = "2026-12-09T07:46:24.903951Z";
+    assert_eq!(Gone::RemovedByHand, Gone::of(false, placed, Some("2026-12-09T09:00:00.100000Z")));
+    // Stamps with different numbers of decimals compare by time, not as text ('Z' sorts after a digit).
+    assert_eq!(Gone::NotYetSeen, Gone::of(false, placed, Some("2026-12-09T07:46:24.9Z")));
+    assert_eq!(Gone::NotYetSeen, Gone::of(false, placed, Some("2026-12-05T10:14:32.515000Z")));
+    assert_eq!(Gone::NotYetSeen, Gone::of(false, placed, None));
+    assert_eq!(Gone::NotYetSeen, Gone::of(false, "", Some("2026-12-09T09:00:00Z")));
+    // Held by the model in another room: moved out, whatever the stamps say.
+    assert_eq!(Gone::MovedOut, Gone::of(true, placed, None));
 }

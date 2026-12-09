@@ -13,6 +13,9 @@ export type VerdictKind =
   | "moved"
   | "present_by_code"
   | "missing"
+  | "removed_by_hand"
+  | "moved_out"
+  | "not_yet_seen"
   | "extra"
   | "surplus"
   | "foreign"
@@ -80,6 +83,9 @@ interface Copy {
 export const KIND_ORDER: readonly VerdictKind[] = [
   "moved",
   "missing",
+  "removed_by_hand",
+  "moved_out",
+  "not_yet_seen",
   "extra",
   "surplus",
   "foreign",
@@ -96,6 +102,21 @@ export const KIND_ORDER: readonly VerdictKind[] = [
 export const COPY: Record<VerdictKind, Copy> = {
   moved: { title: "Moved", says: "The right item, near its place but not in it (or facing another way).", action: "moves it" },
   missing: { title: "Missing", says: "A blueprint item that nothing in the room is.", action: "adds it" },
+  removed_by_hand: {
+    title: "Removed by hand",
+    says: "A RoomMate task placed it and it is no longer in the model. An update leaves it out. To stop the blueprint asking for it, leave the item out of this room in the assign view.",
+    action: "reported only",
+  },
+  moved_out: {
+    title: "Moved to another room",
+    says: "A RoomMate task placed it and it is now in another room. An update leaves it where it is and does not place another.",
+    action: "reported only",
+  },
+  not_yet_seen: {
+    title: "Not seen yet",
+    says: "A RoomMate task placed it after the last FF&E push, so the room as read cannot say whether it is there. Push the FF&E again; an update now would be wrong either way.",
+    action: "reported only",
+  },
   extra: {
     title: "Extra",
     says: "The right type, but too far from every blueprint item of that type to be one of them.",

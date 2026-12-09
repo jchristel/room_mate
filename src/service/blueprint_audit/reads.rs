@@ -12,11 +12,12 @@ use super::super::rls_tags::type_code_of;
 use super::super::room_locator::RoomRef;
 use super::super::task_build::{blueprint_error, edge_map_of};
 use super::super::ServiceError;
-use super::{audit, Audit, Element, Layout};
+use super::{audit, Audit, Element, Gone, Layout};
 use crate::assignments::{self, RoomKey};
 use crate::blueprints::{self, BlueprintError};
 use crate::service::blueprint_model::{BlueprintItem, Property, RevisionContent};
-use crate::state::AppState;
+use crate::state::{AppState, ModelKey};
+use crate::tasks::LedgerRow;
 use roommate_shared::settings::BlueprintAuditPolicy;
 
 /// One assignment's audit, with what it was measured against.
@@ -156,8 +157,9 @@ pub fn audit_content(
             source.family_name.as_deref(),
             &ticked,
         ),
+        gone: None,
     };
-    let layout: Vec<Layout> = if judge_location {
+    let mut layout: Vec<Layout> = if judge_location {
         resolution
             .placements
             .iter()
@@ -188,15 +190,19 @@ pub fn audit_content(
             .collect()
     };
 
-    let mut elements = room_elements(state, project, &room, parameter)?;
     // What a task of THIS blueprint put here: another blueprint's item ids mean nothing in this layout.
-    let ledger = crate::tasks::ledger(tasks, &room.model_id, &room.room_id);
+    let ledger: Vec<LedgerRow> = crate::tasks::ledger(tasks, &room.model_id, &room.room_id)
+        .into_iter()
+        .filter(|row| row.blueprint_id == blueprint.id)
+        .collect();
+    let (mut elements, elsewhere) = room_elements(state, project, &room, parameter, &ledger)?;
     for e in &mut elements {
         e.placed_item = ledger
             .iter()
-            .find(|row| row.blueprint_id == blueprint.id && row.is_element(&e.id, e.unique_id.as_deref()))
+            .find(|row| row.is_element(&e.id, e.unique_id.as_deref()))
             .map(|row| row.item_id.clone());
     }
+    mark_gone(state, project, &room, &ledger, &elsewhere, &elements, &mut layout);
     let audit = AssignmentAudit {
         assignment_id: assignment.id.clone(),
         blueprint_id: blueprint.id.clone(),
@@ -211,20 +217,57 @@ pub fn audit_content(
     Ok(Some((audit, resolution)))
 }
 
+/// Say, on each layout item a task placed an element for that no element of the room is, what became of it.
+fn mark_gone(
+    state: &AppState,
+    project: &str,
+    room: &RoomRef,
+    ledger: &[LedgerRow],
+    elsewhere: &[bool],
+    elements: &[Element],
+    layout: &mut [Layout],
+) {
+    let key = ModelKey { project_id: project.to_string(), model_id: room.model_id.clone() };
+    let latest_push = state
+        .list_opening_snapshot_ids(crate::storage::SnapshotKind::Ffe, &key)
+        .ok()
+        .and_then(|ids| ids.last().cloned());
+    for (row, elsewhere) in ledger.iter().zip(elsewhere) {
+        let in_room = elements.iter().any(|e| row.is_element(&e.id, e.unique_id.as_deref()));
+        if let (false, Some(l)) = (in_room, layout.iter_mut().find(|l| l.id == row.item_id)) {
+            l.gone = Some(Gone::of(*elsewhere, &row.placed_at, latest_push.as_deref()));
+        }
+    }
+}
+
 /// The room's FF&E as the audit reads it: hosts only. Read with components whatever the project's
 /// `[ffe] nested_components` says, and the components dropped here, so that setting never changes a verdict (a
 /// guard with a nested bracket is one guard).
+///
+/// Also says, per `rows` entry, whether the model holds that element in another room: the same read, so no second one.
 fn room_elements(
     state: &AppState,
     project: &str,
     room: &RoomRef,
     parameter: &str,
-) -> Result<Vec<Element>, ServiceError> {
+    rows: &[LedgerRow],
+) -> Result<(Vec<Element>, Vec<bool>), ServiceError> {
     let Some(ffe) =
         assemble_items(state, &ItemScope { project: Some(project), with_components: true, ..Default::default() })?
     else {
-        return Ok(Vec::new());
+        return Ok((Vec::new(), vec![false; rows.len()]));
     };
+    let elsewhere = rows
+        .iter()
+        .map(|row| {
+            ffe.ffe.iter().any(|it| {
+                !it.is_component
+                    && it.model_id == room.model_id
+                    && row.is_element(&it.item.id, it.item.unique_id.as_deref())
+                    && !it.owner_rooms_qualified.contains(room)
+            })
+        })
+        .collect();
     let no_tier = crate::contract::PropertyMap::new();
     let mut out = Vec::new();
     for it in ffe.ffe.iter().filter(|it| !it.is_component && it.owner_rooms_qualified.contains(room)) {
@@ -256,7 +299,7 @@ fn room_elements(
             placed_item: None,
         });
     }
-    Ok(out)
+    Ok((out, elsewhere))
 }
 
 /// Where an element is, in millimetres: the middle of its footprint (the quantity a blueprint item's place was

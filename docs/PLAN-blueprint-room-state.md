@@ -1,8 +1,7 @@
 # Plan: what a room already holds, and what a blueprint change does to it
 
 Status (2026-12-07): **partly built.** The audit, overrides, the revision diff and impact reads, the approve flow and
-`update_room` (add and move, run in Revit) are built, and so is the first part of the ledger (section 3, not yet run in
-Revit). Section 9 has the build order and where it stands. It answers three
+`update_room` (add and move, run in Revit) are built, and so is the first part of the ledger (section 3, run in Revit 2026-12-09). Section 9 has the build order and where it stands. It answers three
 questions the blueprint stack (`PLAN-blueprints.md`) leaves open: which FF&E in a room belongs to the blueprint assigned to
 it, what happens in every assigned room when the blueprint is pushed again, and where a room's own differences (overrides)
 fit in. Symbols are named, never lines.
@@ -54,13 +53,17 @@ no longer count as "ours".
 **The ledger: first part built (2026-12-07).** A completed attempt keeps the elements it wrote (`Attempt::placed`), and
 `tasks::ledger` reads a room's rows from the task records. **No separate file** (a change from the first design): a second
 account of the same event could disagree with the first. The audit pairs by it before matching by code and place
-(`PairedBy::Ledger`), and says `tracked` or `mixed`. The plug-in's half has **not been run in Revit**.
+(`PairedBy::Ledger`), and says `tracked` or `mixed`. **Run in Revit (2026-12-09, House A WC 01.11):** a populate reported its 15 adds, the next push read `tracked` with 14 `in_place` by
+`ledger`, and an item moved by hand read `moved`, still by `ledger`.
 
 Left to build:
 
 - **Adoption** (below). It is a person's record, not a task, so it needs a store of its own.
-- **What a missing or changed element means** (`removed_by_hand`, `moved_out`, `retyped_by_hand`, `retired`,
-  `not_yet_seen`, `model_changed`). Until then such an item reads `missing`, and an update adds it again.
+- **`retyped_by_hand`, `retired` and `model_changed`.** **Built (2026-12-09): `removed_by_hand`, `moved_out`, `not_yet_seen`** (`Gone`
+  on a layout item, set in `blueprint_audit::reads`): an item a task placed an element for that no element of the room is. The model
+  still holding it in another room is `moved_out`; absent, it is `removed_by_hand` only when the latest FF&E push was taken after the
+  task placed it, else `not_yet_seen`. None is `missing`, so an update adds nothing for it; each is reported only, and the way to stop
+  the blueprint asking for the item is to leave it out of the room (an exclude override, a person's choice). Not run in Revit.
 - **Removal and replace** in an update, with `replaced_from` on the new row.
 - **A recaptured blueprint with new item ids**: a row names an item by id, so those pair by code and place.
 
@@ -394,7 +397,7 @@ resolver cannot map the edges, the audit says so rather than inventing a mapping
 | 1b Kit on a blueprint item, `kit_differs` | Built. `component_edited` is not: a blueprint stores no nested instances |
 | 2 Overrides | Built (section 6 for what is left) |
 | 3 Revision diff and impact read | Built. They plan `add`, `move` and `report` only |
-| 4 Ledger | **Partly built** (section 3): recorded from task reports and used by the audit. Not run in Revit. Adoption, the ledger-only verdicts, removal and replace are left |
+| 4 Ledger | **Partly built** (section 3): recorded from task reports and used by the audit. Run in Revit. Run in Revit. Built since: `removed_by_hand`, `moved_out`, `not_yet_seen`. Left: adoption, `retyped_by_hand`, `retired`, removal and replace |
 | 4b Pairing by element id in the blueprint's own source room (section 5.1) | Not built |
 | 5 `update_room` in the plug-in | Built; add and move run in Revit (2026-11-29, 2026-12-05). Moving or adding a line has not |
 | 6 The approve flow ("Update assigned rooms") | Built, driven in headless Chromium |

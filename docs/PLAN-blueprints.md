@@ -17,12 +17,12 @@ stage stands.
 | Track B: sheet library, tag rules, creating room layout sheets | Built; creating one room's sheets runs in Revit |
 
 **Stage 8, run in Revit:** level based items; items on a ceiling, a floor or a level's plane; populating a line based item;
-update tasks adding and moving; copying ticked instance parameters; mirroring on populate.
+update tasks adding and moving; copying ticked instance parameters; mirroring on populate; reporting the elements a task wrote
+(the ledger, [room state plan](PLAN-blueprint-room-state.md) section 3; 2026-12-09).
 
 **Built and never run in Revit:** `overwrite_layout`; wall-hosted populate; an update moving or adding a line; a line placed
 on a floor or ceiling face off a level, or into another room; giving a face item its Schedule Level through a task; a set of
-rooms (`create_rls_set`); reporting the elements a task wrote (the ledger,
-[room state plan](PLAN-blueprint-room-state.md) section 3).
+rooms (`create_rls_set`).
 
 **Not built:** items on a wall face, another family's face, a roof or stairs (a task reports them as not placed); removing,
 retyping or replacing an item (waits for the rest of the ledger work); a mirrored copy (left out on purpose, decision 7);

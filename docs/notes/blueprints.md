@@ -125,9 +125,10 @@ get wrong:
   nearest), judged by `[blueprint_audit]` (5 mm in place, 600 mm same item, 5 degrees). **What a task placed is paired first**, to the
   item it was placed for, at any distance (`tasks::ledger`, read from `Attempt::placed`; `paired_by` = `ledger`; the room is then
   `tracked` or `mixed`). A recorded element whose code changed, or whose item id the layout no longer has, falls back to the match.
-  Only an add makes a row; a populate ends the room's earlier rows. Everything else is an inference, never a proof; the ledger-only
-  verdicts, a nested instance's own properties (`component_edited`) and height are not built. **The plug-in's report of what it
-  wrote has not been run in Revit.** What is expensive to get wrong:
+  Only an add makes a row; a populate ends the room's earlier rows. An item a task placed an element for that the room no longer holds is `removed_by_hand`, `moved_out` or `not_yet_seen`, never `missing`
+  (`Gone`; **not run in Revit**; an update adds nothing for it). Everything else is an inference, never a proof; `retyped_by_hand`, `retired`, a nested instance's own properties (`component_edited`) and height are not built. **Run in Revit on House A WC 01.11 (2026-12-09):**
+  a populate reported 15 added elements, the next FF&E push read `tracked` with 14 `in_place` by `ledger` (the 15th, a diffuser with no type code,
+  is `no_code`), and an item moved by hand read `moved`, still `ledger`. What is expensive to get wrong:
   - **The only item and the only element of a code pair at any distance** (`Verdict::paired_by` = `count`), so a bed moved across the room is `moved`, not `missing` plus `extra`; with several of a code the near tolerance stays. It is an inference and the panel says so. **An element id does not survive what a person does in Revit** (measured 2026-11-29: Rotate with *Disjoin* or *Copy* ticked makes a new element, new id and `UniqueId`, and deletes the old one's tags; with both off the id holds, and the plug-in's `MoveElement`/`RotateElement` keep it), so the type code plus place is the pairing and an id is only ever a hint. **Pairing by element id is NOT built**: when it is, it applies to the blueprint's own source room only (an item's id is the element id in the room it was captured from).
   - **"Level-based or work-plane on a level" needs BOTH facts, measured on a real model (822 instances): the family's `FamilyPlacementType`
     (`Item::placement_type`) AND the host (`Item::host`).** The placement type alone accepts about 90 face-hosted work-plane items; `host`

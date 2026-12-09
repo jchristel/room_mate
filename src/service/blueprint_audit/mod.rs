@@ -15,8 +15,12 @@
 //! for, and the room says so (`Tracked`, `Mixed`). A verdict about any other element is an inference from code
 //! and place, never a proof.
 //!
-//! **What this does NOT judge yet:** the ledger-only verdicts (`drifted`, `retired`, `removed_by_hand`,
-//! `moved_out`), `component_edited` (a nested instance's own properties differ: the blueprint stores no nested
+//! **An item a task placed an element for, with no such element in the room,** is not `missing`: it reads
+//! `removed_by_hand`, `moved_out` or `not_yet_seen` (`Gone`), so an update never puts back what a person took out
+//! or places a second one before the push that would show the first.
+//!
+//! **What this does NOT judge yet:** `drifted` (a placed element that moved reads `moved`), `retired`,
+//! `retyped_by_hand`, `component_edited` (a nested instance's own properties differ: the blueprint stores no nested
 //! instances) and the height check (`height_differs`).
 //!
 //! The pure part is [`audit`] over [`Layout`] and [`Element`], so it is tested without a server; `reads` makes
@@ -141,6 +145,45 @@ pub struct Layout {
     /// The instance parameters the project ticked for its family, with the values the blueprint has
     /// (`blueprint_parameters::ticked_values`). Empty when none is ticked: nothing is compared then.
     pub parameters: Vec<Property>,
+    /// What became of the element a task placed for this item when none in the room is it (`tasks::ledger`);
+    /// `None` when no task placed one, or one still is in the room.
+    pub gone: Option<Gone>,
+}
+
+/// Why a layout item with a ledger row has no element in the room.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Gone {
+    RemovedByHand,
+    MovedOut,
+    NotYetSeen,
+}
+
+impl Gone {
+    /// What the row of the ledger says about an element no push has put in the room.
+    ///
+    /// `elsewhere`: the model holds it, in another room. Otherwise it is absent, and that means a deletion only when a
+    /// push **taken after the task placed it** has been read: an older one cannot know it. Either stamp that cannot be
+    /// read gives `NotYetSeen`, the answer that does nothing.
+    pub fn of(elsewhere: bool, placed_at: &str, latest_push: Option<&str>) -> Self {
+        let at = |s: &str| chrono::DateTime::parse_from_rfc3339(s).ok();
+        if elsewhere {
+            Self::MovedOut
+        } else if let (Some(placed), Some(pushed)) = (at(placed_at), latest_push.and_then(at))
+            && pushed > placed
+        {
+            Self::RemovedByHand
+        } else {
+            Self::NotYetSeen
+        }
+    }
+
+    fn kind(self) -> VerdictKind {
+        match self {
+            Self::RemovedByHand => VerdictKind::RemovedByHand,
+            Self::MovedOut => VerdictKind::MovedOut,
+            Self::NotYetSeen => VerdictKind::NotYetSeen,
+        }
+    }
 }
 
 impl Layout {
@@ -204,6 +247,15 @@ pub enum VerdictKind {
     PresentByCode,
     /// A layout item with nothing in the room that is it.
     Missing,
+    /// A task placed an element for this item and the push that has been read since says it is not in the model: a
+    /// person deleted it. **Not `missing`**: an update must not put back what a person took out. Reported only.
+    RemovedByHand,
+    /// A task placed an element for this item and it is still in the model, but in another room. Not `missing` for the
+    /// same reason, and never touched. Reported only.
+    MovedOut,
+    /// A task placed an element for this item and the latest push is older than the placing, so the room as read
+    /// cannot say whether it is there. Not `missing`: an update now would place a second one. Reported only.
+    NotYetSeen,
     /// Right code, in the room, but too far from any item of that code to be one of them.
     Extra,
     /// More elements of a code the layout has than the layout has items.
@@ -517,6 +569,11 @@ fn verdict_for_item(kind: VerdictKind, l: &Layout) -> Verdict {
     }
 }
 
+/// A layout item no element is: `missing`, unless a task placed one and it is gone (`Layout::gone`).
+fn unmatched_item(l: &Layout) -> Verdict {
+    verdict_for_item(l.gone.map_or(VerdictKind::Missing, Gone::kind), l)
+}
+
 fn flag(kind: VerdictKind, side: Side, why: Option<Unsupported>, mut v: Verdict) -> Verdict {
     v.kind = kind;
     v.side = Some(side);
@@ -767,7 +824,7 @@ fn match_by_place(items: &[&Layout], found: &[&Element], policy: &BlueprintAudit
         } else {
             VerdictKind::Foreign
         };
-        out.extend(ul.iter().map(|l| verdict_for_item(VerdictKind::Missing, l)));
+        out.extend(ul.iter().map(|l| unmatched_item(l)));
         out.extend(ue.iter().map(|e| verdict_for_element(extra_kind, e)));
     }
 }
@@ -827,7 +884,7 @@ fn match_by_code(items: &[&Layout], found: &[&Element], out: &mut Vec<Verdict>) 
             v.item_id = Some(l.id.clone());
             out.push(v);
         }
-        out.extend(ls.iter().skip(both).map(|l| verdict_for_item(VerdictKind::Missing, l)));
+        out.extend(ls.iter().skip(both).map(|l| unmatched_item(l)));
         let more = if codes_in_layout.contains(code) {
             VerdictKind::Surplus
         } else {
