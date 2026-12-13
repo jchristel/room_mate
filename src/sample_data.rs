@@ -242,7 +242,7 @@ fn test_an_update_task_holds_only_what_the_audit_found_to_do() {
     use crate::tasks::{ItemAction, UpdateMode};
     let (state, projects) = booted("update-task");
     let before = assignments::list_raw(&projects, PROJECT).unwrap().remove(0);
-    let params = |mode| UpdateParams { phase: "New Construction".into(), mode, dry_run: true };
+    let params = |mode| UpdateParams { phase: "New Construction".into(), mode, dry_run: true, readd_removed: false };
 
     let task = update_from_assignment(&state, &projects, PROJECT, &before, &params(UpdateMode::Items)).unwrap();
     assert!(task.dry_run && task.items.len() > 1);
@@ -370,7 +370,7 @@ fn test_the_impact_of_a_pushed_revision_names_the_item_and_holds_a_stale_nudge()
     )
     .unwrap();
 
-    let got = impact(&state, &projects, PROJECT, &before.blueprint_id, Target::Pending(1)).unwrap();
+    let got = impact(&state, &projects, PROJECT, &before.blueprint_id, Target::Pending(1), false).unwrap();
     assert_eq!(got.target.pending_id, Some(1));
     assert_eq!(got.target.revision, before.revision + 1, "the number it would take if accepted");
     assert_eq!(got.rooms.len(), 1);
@@ -386,12 +386,13 @@ fn test_the_impact_of_a_pushed_revision_names_the_item_and_holds_a_stale_nudge()
     assert!(room.item_changes.iter().all(|c| !c.changes.is_empty()), "only what changed is listed");
 
     // Asked of the pinned revision itself there is nothing to move and nothing held.
-    let same = impact(&state, &projects, PROJECT, &before.blueprint_id, Target::Revision(before.revision)).unwrap();
+    let same =
+        impact(&state, &projects, PROJECT, &before.blueprint_id, Target::Revision(before.revision), false).unwrap();
     assert!(same.rooms[0].held.is_empty() && same.rooms[0].item_changes.is_empty());
     assert_ne!(same.rooms[0].status, RoomStatus::NeedsDecision);
 
-    assert!(impact(&state, &projects, PROJECT, &before.blueprint_id, Target::Pending(9)).is_err());
-    assert!(impact(&state, &projects, PROJECT, "no-such-blueprint", Target::Revision(1)).is_err());
+    assert!(impact(&state, &projects, PROJECT, &before.blueprint_id, Target::Pending(9), false).is_err());
+    assert!(impact(&state, &projects, PROJECT, "no-such-blueprint", Target::Revision(1), false).is_err());
     std::fs::remove_dir_all(projects.parent().unwrap()).ok();
 }
 

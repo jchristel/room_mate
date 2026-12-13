@@ -206,7 +206,7 @@ impl RoommateMcp {
     fn impact_blueprint(&self, Parameters(p): Parameters<BlueprintChangeParams>) -> Result<CallToolResult, McpError> {
         let dir = self.projects_dir()?;
         let target = self.change_target(&p)?;
-        roommate::service::blueprint_impact::impact(&self.state, &dir, &p.project_id, &p.blueprint_id, target)
+        roommate::service::blueprint_impact::impact(&self.state, &dir, &p.project_id, &p.blueprint_id, target, false)
             .map_err(to_mcp_error)
             .and_then(|d| json_result(&d))
     }

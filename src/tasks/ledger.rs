@@ -67,6 +67,9 @@ pub fn ledger(tasks: &[Task], model_id: &str, room_id: &str) -> Vec<LedgerRow> {
                     if let Some(i) = at {
                         rows.remove(i);
                     }
+                    // The item has one element: an earlier row for it names one that is gone (a person deleted it, or a
+                    // session that never saved), and left in place it would read as the item's element still.
+                    rows.retain(|r| r.item_id != p.item_id);
                     attempt.finished_at.clone().unwrap_or_default()
                 }
             };
@@ -203,5 +206,27 @@ mod tests {
         let again = task("t3", UpdateRoom, 3, "3", Completed, vec![placed("i1", "11", Some("u11"), Add)]);
         let rows = ledger(&[populate, removed, again], "m", "r");
         assert_eq!(vec!["11"], rows.iter().map(|r| r.element_id.as_str()).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn test_an_add_of_an_item_replaces_an_earlier_row_for_it_whose_element_is_gone() {
+        // A person deleted the element (or a session that never saved was reopened), so nothing removed its row; the
+        // add that puts the item back must not leave the old row beside the new one.
+        let populate = task(
+            "t1",
+            PopulateRoom,
+            1,
+            "1",
+            Completed,
+            vec![
+                placed("i1", "10", Some("u10"), Add),
+                placed("i2", "20", Some("u20"), Add),
+            ],
+        );
+        let again = task("t2", UpdateRoom, 2, "2", Completed, vec![placed("i1", "11", Some("u11"), Add)]);
+        let rows = ledger(&[populate, again], "m", "r");
+        let mut got: Vec<_> = rows.iter().map(|r| (r.item_id.as_str(), r.element_id.as_str())).collect();
+        got.sort();
+        assert_eq!(vec![("i1", "11"), ("i2", "20")], got);
     }
 }

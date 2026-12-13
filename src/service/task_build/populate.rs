@@ -20,6 +20,9 @@ pub struct UpdateParams {
     /// Report the difference and write nothing: the default, for the reason given in the plan
     /// (decision 13).
     pub dry_run: bool,
+    /// Put back what a person took out by hand: an item read as `removed_by_hand` is added again (Items mode only). Off by
+    /// default, because re-adding silently would undo what looks like a decision; the person ticks it for one update.
+    pub readd_removed: bool,
 }
 
 /// The blueprint's sheets: the library sheets bound to it (plan decision 27), as they are now.
@@ -390,6 +393,23 @@ fn removal_item(
     }
 }
 
+/// What an update does about one verdict: `Ok(action)`, or `Err(true)` when it is only reported, `Err(false)` when it is
+/// nothing to do. An item a person removed by hand is added again only when this update was asked to.
+fn update_action(
+    kind: crate::service::blueprint_audit::VerdictKind,
+    params: &UpdateParams,
+) -> Result<ItemAction, bool> {
+    let items = params.mode == UpdateMode::Items;
+    use crate::service::blueprint_audit::VerdictKind as K;
+    match kind {
+        K::Missing if items => Ok(ItemAction::Add),
+        K::RemovedByHand if items && params.readd_removed => Ok(ItemAction::Add),
+        K::Moved => Ok(ItemAction::Move),
+        K::Missing | K::InPlace | K::PresentByCode | K::NoCode | K::UnsupportedHost => Err(false),
+        _ => Err(true),
+    }
+}
+
 pub fn update_from_assignment(
     state: &AppState,
     projects_dir: &std::path::Path,
@@ -443,13 +463,10 @@ pub fn update_from_assignment(
             }
             continue;
         }
-        let action = match verdict.kind {
-            VerdictKind::Missing if params.mode == UpdateMode::Items => ItemAction::Add,
-            VerdictKind::Moved => ItemAction::Move,
-            VerdictKind::Missing | VerdictKind::InPlace | VerdictKind::PresentByCode => continue,
-            VerdictKind::NoCode | VerdictKind::UnsupportedHost => continue,
-            _ => {
-                reported += 1;
+        let action = match update_action(verdict.kind, params) {
+            Ok(action) => action,
+            Err(is_report) => {
+                reported += usize::from(is_report);
                 continue;
             }
         };

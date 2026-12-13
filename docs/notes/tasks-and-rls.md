@@ -189,7 +189,7 @@ leaves an empty list out of a task, so the page reads a task back with its lists
   direction, symbol)` gives `Elevation from Level` 2700 and `Level` LEVEL 01, same point and face. Not it: setting the elevation (read only),
   a nudge, a copy; the host element overloads put it at z 0, unhosted and upside down. `apply_write._set_schedule_level` does it for
   `WorkPlaneBased` and `CurveBased` with the room's level, through duHast's `set_schedule_level_without_transaction_wrapper` (PR #141,
-  `extractor/duhast.lock` at `83be0b93`). **Not yet run through a task**; floor, level and line cases not measured. The
+  `extractor/duhast.lock` at `83be0b93`). **Run through a task (2026-12-13, House A WC 01.11, a ceiling grille put back by an update):** the pushed element had `Schedule Level` LEVEL 01, `Elevation from Level` 2700.0 and its room straight away, before any save or reopen. Floor, level and line cases still not measured. The
   measured `height_mm` stays: copies made before this still read 0.
   The MCP server is its own process: one started before this change drops `host_face` when it reads a task, so `get_task` through it
   does not show the field the stored task has. Walls are not derived: a side cannot be read from the category, and capture would have to record the normal.

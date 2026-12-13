@@ -39,6 +39,8 @@ export function Impact({ project, blueprint, target, onAccept, onDone, onClose }
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [mode, setMode] = useState<UpdateMode>("items");
   const [dryRun, setDryRun] = useState(true);
+  // Put back what a person took out by hand. A choice for this update only, and it changes the plan, so it is read again.
+  const [readd, setReadd] = useState(false);
   const [busy, setBusy] = useState(false);
   const [lines, setLines] = useState<string[]>([]);
 
@@ -49,7 +51,7 @@ export function Impact({ project, blueprint, target, onAccept, onDone, onClose }
     setError(null);
     setPicked(new Set());
     // The rows carry each room's own mapping, nudges and additions, which approving sends again unchanged.
-    Promise.all([api.impact(project, blueprint.id, target), api.listAssignments(project)])
+    Promise.all([api.impact(project, blueprint.id, target, readd), api.listAssignments(project)])
       .then(([r, rows]) => {
         if (!live) return;
         setImpact(r);
@@ -61,7 +63,7 @@ export function Impact({ project, blueprint, target, onAccept, onDone, onClose }
     };
     // `target` is rebuilt by the caller on every render; `key` is what it says.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [project, blueprint.id, key]);
+  }, [project, blueprint.id, key, readd]);
 
   const byId = useMemo(() => new Map(assignments.map((a) => [a.id, a] as const)), [assignments]);
   const toggle = (id: string) =>
@@ -97,7 +99,7 @@ export function Impact({ project, blueprint, target, onAccept, onDone, onClose }
       else queued.push(r.assignment_id);
     }
     if (queued.length > 0) {
-      const made = await api.queueUpdates(project, queued, mode, dryRun);
+      const made = await api.queueUpdates(project, queued, mode, dryRun, readd);
       if (!made.ok) out.push(`The update tasks were not queued: ${made.error}`);
       else
         for (const m of made.value) out.push(m.refused ? `${m.room_name}: ${m.refused}` : `${m.room_name}: ${dryRun ? "dry-run " : ""}update task queued.`);
@@ -199,6 +201,9 @@ export function Impact({ project, blueprint, target, onAccept, onDone, onClose }
                 </option>
               ))}
             </select>
+          </label>
+          <label title="An item a task placed that a person has since taken out is normally only reported, because putting it back would undo what looks like a decision. Tick this to add it again in this update. Items mode only.">
+            <input type="checkbox" checked={readd} disabled={mode !== "items"} onChange={(e) => setReadd(e.target.checked)} /> Add back items removed by hand
           </label>
           <label>
             <input type="checkbox" checked={dryRun} onChange={(e) => setDryRun(e.target.checked)} /> Dry run: the task reports what it would change and writes nothing
