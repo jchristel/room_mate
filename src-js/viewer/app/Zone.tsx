@@ -136,9 +136,12 @@ export function Zone({ zone }: { zone: ZoneRow }) {
     () => (reachResult ? layerFor(reachResult, levelId, reachOpacity, zone.showReachTags) : null),
     [reachResult, levelId, reachOpacity, zone.showReachTags],
   );
+  // Not while there are no levels yet: until a payload lands every level resolves to null, and writing that back would
+  // erase the level a remembered view (`remember.ts`) just restored.
+  const haveLevels = levels.length > 0;
   useEffect(() => {
-    if (levelId !== zone.levelId) setZoneLevel(zone.id, levelId);
-  }, [levelId, zone.id, zone.levelId]);
+    if (haveLevels && levelId !== zone.levelId) setZoneLevel(zone.id, levelId);
+  }, [haveLevels, levelId, zone.id, zone.levelId]);
 
   // MEMOISED, and it is not a micro-optimisation: this array is the paint
   // effect's dependency, so recomputing it on every render would tear down and

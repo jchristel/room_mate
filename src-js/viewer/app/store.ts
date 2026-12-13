@@ -404,7 +404,7 @@ let zoneSeq = 1;
  *  The three overlay layers start off, for the reason they are not polled while
  *  off: each covers the rooms it sits on, so a reader switches one on to ask a
  *  specific question. */
-function newZone(id: string, from?: ZoneRow): ZoneRow {
+export function newZone(id: string, from?: ZoneRow): ZoneRow {
   return {
     id,
     levelId: from?.levelId ?? null,
@@ -453,6 +453,13 @@ export function removeZone(): void {
 
 export function setZoneLevel(id: string, levelId: string | null): void {
   setState({ zones: state.zones.map((z) => (z.id === id ? { ...z, levelId } : z)) });
+}
+
+/** Replace the zones wholesale: what a remembered view (`viewMemory.ts`) does on load. Ids are re-issued from the
+ *  count, so a later "+ zone" cannot collide with a restored one. */
+export function setZones(zones: readonly ZoneRow[]): void {
+  zoneSeq = zones.length + 1;
+  setState({ zones });
 }
 
 export function setLinkViews(on: boolean): void {

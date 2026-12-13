@@ -30,6 +30,7 @@ import {
 import { persistSelection, seedProjectId, urlParam } from "./common.js";
 import { getState, setRoomsLoading, setState } from "./store.js";
 import { loadAppearance } from "./appearance.js";
+import { adoptProject } from "./remember.js";
 import { abortStaleLayers, pollLayers } from "./layers.js";
 import { keepBuilding, keepMilestone, resolveProject, roomsUrl, type Scope } from "../scope.js";
 import { elementUrl, visibleStoreys } from "../elementUrls.js";
@@ -137,6 +138,9 @@ async function refreshScope(projects: readonly ProjectRow[]): Promise<void> {
   if (next.projectId !== appearanceFor) {
     appearanceFor = next.projectId;
     await loadAppearance(next.projectId);
+    // AFTER the appearance: that gives every zone the project's default colour plan, and the view the last visit left for
+    // this project (levels, colour, layers, what is selectable) has to win over it.
+    if (next.projectId) adoptProject(next.projectId);
   }
 }
 
