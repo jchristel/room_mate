@@ -20,9 +20,10 @@ pub struct UpdateParams {
     /// Report the difference and write nothing: the default, for the reason given in the plan
     /// (decision 13).
     pub dry_run: bool,
-    /// Put back what a person took out by hand: an item read as `removed_by_hand` is added again (Items mode only). Off by
-    /// default, because re-adding silently would undo what looks like a decision; the person ticks it for one update.
-    pub readd_removed: bool,
+    /// Act on these layout items only. Empty: on every item the update finds. **Naming an item is how a person puts one back
+    /// that was taken out by hand** (`removed_by_hand`, Items mode): never done for an item that is not named, because
+    /// re-adding it silently would undo what looks like a decision.
+    pub only_items: Vec<String>,
 }
 
 /// The blueprint's sheets: the library sheets bound to it (plan decision 27), as they are now.
@@ -397,13 +398,14 @@ fn removal_item(
 /// nothing to do. An item a person removed by hand is added again only when this update was asked to.
 fn update_action(
     kind: crate::service::blueprint_audit::VerdictKind,
+    item_id: &str,
     params: &UpdateParams,
 ) -> Result<ItemAction, bool> {
     let items = params.mode == UpdateMode::Items;
     use crate::service::blueprint_audit::VerdictKind as K;
     match kind {
         K::Missing if items => Ok(ItemAction::Add),
-        K::RemovedByHand if items && params.readd_removed => Ok(ItemAction::Add),
+        K::RemovedByHand if items && params.only_items.iter().any(|i| i == item_id) => Ok(ItemAction::Add),
         K::Moved => Ok(ItemAction::Move),
         K::Missing | K::InPlace | K::PresentByCode | K::NoCode | K::UnsupportedHost => Err(false),
         _ => Err(true),
@@ -454,6 +456,10 @@ pub fn update_from_assignment(
             }
             continue;
         };
+        // A one-item update (`only_items`) leaves everything else the audit found for a later one.
+        if !params.only_items.is_empty() && !params.only_items.iter().any(|i| i == item_id) {
+            continue;
+        }
         if verdict.kind == VerdictKind::Retired {
             let removal = removal_of(verdict, item_id, params.mode, &to_model);
             reported += usize::from(matches!(removal, Removal::Report));
@@ -463,7 +469,7 @@ pub fn update_from_assignment(
             }
             continue;
         }
-        let action = match update_action(verdict.kind, params) {
+        let action = match update_action(verdict.kind, item_id, params) {
             Ok(action) => action,
             Err(is_report) => {
                 reported += usize::from(is_report);
@@ -525,6 +531,26 @@ pub fn update_from_assignment(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn params(only: &[&str], mode: UpdateMode) -> UpdateParams {
+        UpdateParams {
+            phase: String::new(),
+            mode,
+            dry_run: false,
+            only_items: only.iter().map(|s| s.to_string()).collect(),
+        }
+    }
+
+    /// What a person took out by hand is put back only when the update names that item, and only in Items mode.
+    #[test]
+    fn an_item_removed_by_hand_is_added_only_when_named() {
+        use crate::service::blueprint_audit::VerdictKind::{Moved, RemovedByHand};
+        assert_eq!(Err(true), update_action(RemovedByHand, "a", &params(&[], UpdateMode::Items)));
+        assert_eq!(Err(true), update_action(RemovedByHand, "a", &params(&["b"], UpdateMode::Items)));
+        assert_eq!(Ok(ItemAction::Add), update_action(RemovedByHand, "a", &params(&["a"], UpdateMode::Items)));
+        assert_eq!(Err(true), update_action(RemovedByHand, "a", &params(&["a"], UpdateMode::Locations)));
+        assert_eq!(Ok(ItemAction::Move), update_action(Moved, "a", &params(&[], UpdateMode::Locations)));
+    }
 
     fn item_at(x: f64, y: f64, facing: (f64, f64), origin: Option<[f64; 2]>) -> TaskItem {
         TaskItem {

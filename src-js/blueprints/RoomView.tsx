@@ -139,6 +139,8 @@ function Properties({ title, list }: { title: string; list: { name: string; valu
 export interface SettleActions {
   busy: boolean;
   settle(action: "keep" | "leave_out", itemId: string): void;
+  /** Queue a one-item update task that puts back an item a person took out by hand. */
+  addBack(itemId: string): void;
 }
 
 const GONE = new Set(["missing", "removed_by_hand", "moved_out", "not_yet_seen"]);
@@ -159,6 +161,11 @@ function Settle({ verdict, act }: { verdict: ViewVerdict | undefined; act: Settl
   if (GONE.has(verdict.kind))
     return (
       <p className="insp-actions">
+        {verdict.kind === "removed_by_hand" ? (
+          <button type="button" disabled={act.busy} onClick={() => act.addBack(id)} title="Queues an update task, for the Tasks button in Revit, that adds this one item again. Nothing else in the room is touched, and nothing is stored: if the item is taken out again it reads as removed by hand again.">
+            Add it back
+          </button>
+        ) : null}{" "}
         <button type="button" disabled={act.busy} onClick={() => act.settle("leave_out", id)} title="This room stops expecting the item, so it does not count against the score and an update does not add it. The blueprint is not changed.">
           Leave this item out of this room
         </button>

@@ -125,9 +125,8 @@ export const assignMany = (project: string, blueprintId: string, revision: numbe
 
 /** What moving the blueprint's assignments to an accepted revision, or to a pushed one still pending, would change in
  *  each room. A dry run: nothing is stored or queued. */
-export const impact = (project: string, id: string, target: { revision?: number; pending?: number }, readdRemoved = false) => {
+export const impact = (project: string, id: string, target: { revision?: number; pending?: number }) => {
   const q = new URLSearchParams();
-  if (readdRemoved) q.set("readd_removed", "true");
   if (target.pending !== undefined) q.set("pending", String(target.pending));
   else if (target.revision !== undefined) q.set("revision", String(target.revision));
   return apiGet<BlueprintImpact>(`${base(project)}/blueprints/${encodeURIComponent(id)}/impact?${q.toString()}`);
@@ -146,12 +145,13 @@ export const auditView = (project: string, assignmentId: string) =>
 export const settle = (project: string, assignmentId: string, action: "keep" | "leave_out" | "undo", itemId: string) =>
   send<unknown>("POST", `${base(project)}/assignments/${encodeURIComponent(assignmentId)}/deviation`, { action, item_id: itemId });
 
-/** Queue an `update_room` task per assignment (the Tasks page's own request). */
-export const queueUpdates = (project: string, assignmentIds: string[], mode: UpdateMode, dryRun: boolean, readdRemoved = false) =>
+/** Queue an `update_room` task per assignment (the Tasks page's own request). `onlyItems` limits it to those layout items,
+ *  and names an item a person took out by hand to be added again. */
+export const queueUpdates = (project: string, assignmentIds: string[], mode: UpdateMode, dryRun: boolean, onlyItems: string[] = []) =>
   send<{ subject: string; room_name: string; refused?: string }[]>("POST", `${base(project)}/tasks`, {
     kind: "update_room",
     assignment_ids: assignmentIds,
     mode,
     dry_run: dryRun,
-    readd_removed: readdRemoved,
+    only_items: onlyItems,
   });

@@ -195,15 +195,13 @@ pub fn blueprint_diff(
     Ok(diff(&old.content, &content, near))
 }
 
-/// Every assignment of a blueprint, read against `target`. `readd_removed` is the person's choice to put back what a person
-/// took out by hand: an item read as `removed_by_hand` is then an `add` instead of something only looked at.
+/// Every assignment of a blueprint, read against `target`.
 pub fn impact(
     state: &AppState,
     projects_dir: &std::path::Path,
     project: &str,
     blueprint_id: &str,
     target: Target,
-    readd_removed: bool,
 ) -> Result<BlueprintImpact, ServiceError> {
     let (blueprint, content, info) = load_target(projects_dir, project, blueprint_id, target)?;
     let (parameter, policy) = audit_basis(state, project)?;
@@ -237,7 +235,7 @@ pub fn impact(
             ffe.as_ref(),
         );
         let room = match audited {
-            Ok(Some((audit, resolution))) => room_impact(assignment, from.as_ref(), audit, resolution, readd_removed),
+            Ok(Some((audit, resolution))) => room_impact(assignment, from.as_ref(), audit, resolution),
             Ok(None) => bare(assignment, RoomStatus::RoomGone, None),
             Err(ServiceError::Invalid(why)) => bare(assignment, RoomStatus::Error, Some(why)),
             Err(e) => return Err(e),
@@ -288,10 +286,8 @@ fn bare(a: &assignments::Assignment, status: RoomStatus, reason: Option<String>)
 }
 
 /// The action a verdict asks for, if it asks for one.
-fn action_of(kind: VerdictKind, readd_removed: bool) -> Option<Action> {
+fn action_of(kind: VerdictKind) -> Option<Action> {
     match kind {
-        // A decision, not a default: a person took it out, so it is only put back when this update says so.
-        VerdictKind::RemovedByHand if readd_removed => Some(Action::Add),
         VerdictKind::Missing => Some(Action::Add),
         VerdictKind::Moved => Some(Action::Move),
         VerdictKind::Retired => Some(Action::Remove),
@@ -316,7 +312,6 @@ fn room_impact(
     from: Option<&RevisionDiff>,
     audit: super::blueprint_audit::AssignmentAudit,
     resolution: super::blueprint_resolve::Resolution,
-    readd_removed: bool,
 ) -> RoomImpact {
     let mut held = Vec::new();
     let mut findings = Vec::new();
@@ -344,7 +339,7 @@ fn room_impact(
         .audit
         .verdicts
         .iter()
-        .filter_map(|v| action_of(v.kind, readd_removed).map(|action| PlannedAction { action, verdict: v.clone() }))
+        .filter_map(|v| action_of(v.kind).map(|action| PlannedAction { action, verdict: v.clone() }))
         .collect();
     let mut plan_counts: BTreeMap<Action, usize> = BTreeMap::new();
     for p in &plan {

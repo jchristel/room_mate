@@ -110,6 +110,18 @@ export function Compliance({ project, blueprint, onClose }: { project: string; b
 
   const act = {
     busy,
+    addBack: (itemId: string) => {
+      setBusy(true);
+      setNotice(null);
+      api
+        .queueUpdates(project, [picked!], "items", false, [itemId])
+        .then((made) => {
+          if (!made.ok) setNotice(`Not queued: ${made.error}`);
+          else setNotice(made.value[0]?.refused ? `Not queued: ${made.value[0].refused}` : "Queued: an update task adds this item again. Run it from the Tasks button in Revit, then push FF&E.");
+        })
+        .catch((e: unknown) => setNotice(message(e)))
+        .finally(() => setBusy(false));
+    },
     settle: (action: "keep" | "leave_out" | "undo", itemId: string) => {
       setBusy(true);
       setNotice(null);

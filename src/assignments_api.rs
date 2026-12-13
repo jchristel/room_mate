@@ -171,9 +171,6 @@ pub struct ChangeParams {
     pub revision: Option<u32>,
     #[serde(default)]
     pub pending: Option<u32>,
-    /// Plan putting back the items a person took out by hand (`removed_by_hand`) as adds. Off unless asked for.
-    #[serde(default)]
-    pub readd_removed: bool,
 }
 
 impl ChangeParams {
@@ -228,7 +225,7 @@ pub async fn http_blueprint_impact(
     Query(params): Query<ChangeParams>,
 ) -> Result<Json<BlueprintImpact>, (StatusCode, String)> {
     let target = params.target(current_revision(&state, &project_id, &id))?;
-    blueprint_impact::impact(&state, &projects_dir(&state)?, &project_id, &id, target, params.readd_removed)
+    blueprint_impact::impact(&state, &projects_dir(&state)?, &project_id, &id, target)
         .map(Json)
         .map_err(service_error)
 }

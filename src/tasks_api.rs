@@ -192,9 +192,10 @@ pub enum CreateBody {
         /// Defaults to true: report the difference and write nothing.
         #[serde(default = "yes")]
         dry_run: bool,
-        /// Add back the items a person took out by hand. Defaults to false.
+        /// Only these layout items, and an item a person took out by hand among them is added again. Empty: every item the
+        /// update finds, and what a person removed is left alone. Used by the compare page's one-item *add it back*.
         #[serde(default)]
-        readd_removed: bool,
+        only_items: Vec<String>,
     },
 }
 
@@ -299,7 +300,7 @@ pub async fn http_create_tasks(
                 }
             }
         }
-        CreateBody::UpdateRoom { assignment_ids, mode, dry_run, readd_removed, .. } => {
+        CreateBody::UpdateRoom { assignment_ids, mode, dry_run, only_items, .. } => {
             if assignment_ids.len() > MAX_ROOMS_PER_REQUEST {
                 return Err((StatusCode::BAD_REQUEST, format!("at most {MAX_ROOMS_PER_REQUEST} rooms at a time")));
             }
@@ -312,7 +313,7 @@ pub async fn http_create_tasks(
                         continue;
                     }
                 };
-                let params = UpdateParams { phase, mode, dry_run, readd_removed };
+                let params = UpdateParams { phase, mode, dry_run, only_items: only_items.clone() };
                 match update_from_assignment(&state, &projects, &project_id, assignment, &params) {
                     Ok(new) => out.push(queue(&projects, &project_id, &id, new)),
                     Err(ServiceError::Invalid(reason)) => out.push(refusal(&id, &assignment.room_name, reason)),
