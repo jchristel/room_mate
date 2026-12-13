@@ -20,7 +20,7 @@ export function Inspector() {
   if (!selection) return null;
 
   return (
-    <aside id="inspector" aria-label="Selected element">
+    <aside id="inspector" className="insp-panel" aria-label="Selected element">
       {selection.kind === "area" ? (
         <AreaInspector selection={selection} />
       ) : selection.kind === "room" ? (

@@ -195,6 +195,7 @@ mod tests {
             unique_id: None,
             code: None,
             type_name: String::new(),
+            family_name: None,
             distance_mm: None,
             turn_deg: None,
             side: None,

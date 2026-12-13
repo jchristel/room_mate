@@ -306,6 +306,9 @@ pub struct Verdict {
     pub code: Option<String>,
     /// The type of the element, or of the item when there is no element.
     pub type_name: String,
+    /// The family of the element, when the verdict is about one and the model said: what a removal is called in a task.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub family_name: Option<String>,
     /// Centre to centre, millimetres, for a pair.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub distance_mm: Option<f64>,
@@ -532,6 +535,7 @@ fn verdict_for_element(kind: VerdictKind, e: &Element) -> Verdict {
         unique_id: e.unique_id.clone(),
         code: e.code.clone(),
         type_name: e.type_name.clone(),
+        family_name: e.family_name.clone(),
         distance_mm: None,
         turn_deg: None,
         side: None,
@@ -566,6 +570,7 @@ fn verdict_for_item(kind: VerdictKind, l: &Layout) -> Verdict {
         unique_id: None,
         code: l.code.clone(),
         type_name: l.type_name.clone(),
+        family_name: None,
         distance_mm: None,
         turn_deg: None,
         side: None,

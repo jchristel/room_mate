@@ -10,9 +10,10 @@
 // follows (`ui/match.ts`: every word typed must be found). One row is selected at a time; its room is drawn below
 // (`RoomView`, from `.../audit-view`) with a panel for the properties of the item clicked.
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 
 import * as api from "./api.js";
+import { Resizer, usePanelWidth } from "../ui/Resizer.js";
 import { ElementPanel, RoomLegend, RoomView, type Selected } from "./RoomView.js";
 import type { AuditView } from "./roomLooks.js";
 import { colourOf, columns, scoreText, type RoomCompliance } from "../ui/compliance.js";
@@ -61,6 +62,7 @@ export function Compliance({ project, blueprint, onClose }: { project: string; b
   const [view, setView] = useState<AuditView | null>(null);
   const [viewError, setViewError] = useState<string | null>(null);
   const [selected, setSelected] = useState<Selected>(null);
+  const [panelW, setPanelW] = usePanelWidth("compare-item-panel", 320, 220, 720);
   // Bumped when a deviation is settled, so the table and the drawing are read again without losing the pick.
   const [version, setVersion] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -225,8 +227,9 @@ export function Compliance({ project, blueprint, onClose }: { project: string; b
                       ))}
                     </ul>
                   ) : null}
-                  <div className="room-view-body">
+                  <div className="room-view-body" style={{ "--panel-w": `${panelW}px` } as CSSProperties}>
                     <RoomView view={view} selected={selected} onSelect={setSelected} />
+                    <Resizer side="right" width={panelW} onChange={setPanelW} label="Resize the item panel" className="in-view" />
                     <ElementPanel view={view} selected={selected} act={act} />
                   </div>
                 </>

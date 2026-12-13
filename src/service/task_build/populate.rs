@@ -363,7 +363,7 @@ fn removal_item(
 ) -> TaskItem {
     TaskItem {
         item_id: item_id.to_string(),
-        family_name: None,
+        family_name: verdict.family_name.clone(),
         type_name: verdict.type_name.clone(),
         category: String::new(),
         placement_type: crate::service::blueprint_model::ItemClass::Free,

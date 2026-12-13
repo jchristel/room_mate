@@ -25,7 +25,7 @@ on a floor or ceiling face off a level, or into another room; giving a face item
 rooms (`create_rls_set`).
 
 **Not built:** items on a wall face, another family's face, a roof or stairs (a task reports them as not placed); retyping or replacing an item
-(replacing is decided to be a removal plus an add, not an action of its own); **removing a ledger-placed item is built (2026-12-10, not run in Revit)**; a mirrored copy (left out on purpose, decision 7);
+(replacing is decided to be a removal plus an add, not an action of its own); **removing a ledger-placed item is built (2026-12-10; run in Revit 2026-12-13, House A WC 01.11)**; a mirrored copy (left out on purpose, decision 7);
 view template in the sheet export; for a set of rooms, item tags, hidden walls and the title block's real drawable area.
 
 **To discuss:** a populate task is made on the tasks page and an update on the blueprints page, which reads as two places
@@ -338,7 +338,7 @@ channel, the `/tasks/` page, the viewer's colouring by last task state, and the 
 checks in the pure planner `room_m/task_plan.py`).
 
 **Stage 8 — Revit write, full content. Partly built** (the status table says what runs). Left: wall-face items and those on
-another family, a roof or stairs; doors (by host wall and offset); removals of previously placed items (**built 2026-12-10, not run in Revit**); mapping a missing
+another family, a roof or stairs; doors (by host wall and offset); removals of previously placed items (**built 2026-12-10; run in Revit 2026-12-13, House A WC 01.11**); mapping a missing
 type to another.
 
 **Stage 9 — Elevation and 3D preview in the browser (optional).** Boxes from item

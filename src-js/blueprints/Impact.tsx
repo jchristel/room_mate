@@ -129,7 +129,7 @@ export function Impact({ project, blueprint, target, onAccept, onDone, onClose }
       ) : null}
       {impact ? (
         <>
-          <p className="hint">A dry run: nothing is changed until you approve. Nothing is removed, retyped or replaced here; that is not built yet.</p>
+          <p className="hint">A dry run: nothing is changed until you approve. An update adds, moves and removes (only what a task placed for an item the blueprint no longer has); it never retypes or replaces.</p>
           <div className="actions">
             <button type="button" onClick={() => setPicked(tickable(rooms, byId, false))}>
               Tick all with changes

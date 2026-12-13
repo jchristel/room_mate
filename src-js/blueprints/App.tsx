@@ -15,7 +15,7 @@
 // Placing a blueprint in ANOTHER room is the server's resolver, behind the "Assign to rooms" button
 // (`Assign.tsx`); the rest of this page edits a blueprint in its own room.
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 
 import * as api from "./api.js";
 import { Assign } from "./Assign.js";
@@ -25,6 +25,7 @@ import { Impact } from "./Impact.js";
 import { BlueprintList } from "./BlueprintList.js";
 import { Canvas } from "./Canvas.js";
 import { persistSelection, seedProjectId } from "../ui/common.js";
+import { Resizer, usePanelWidth } from "../ui/Resizer.js";
 import { attentionReasons } from "./common.js";
 import { alignEdge, dominantAngle, rotatePoint } from "./boxEdit.js";
 import { sameItems } from "./draft.js";
@@ -54,6 +55,9 @@ export function App() {
   // What the tags say: the project's `[tags] ffe`, the setting the main viewer's FF&E tags use.
   const [tagFields, setTagFields] = useState<readonly string[]>(DEFAULT_TAG_FIELDS);
   const [showExcluded, setShowExcluded] = useState(true);
+  // The two side panels' widths: dragged by the handles, kept per browser, and the same on every view of this page.
+  const [leftW, setLeftW] = usePanelWidth("blueprints-left", 272, 160, 520);
+  const [rightW, setRightW] = usePanelWidth("blueprints-right", 336, 220, 720);
   // The box as edited: its outline and the doors written against it. Null is the revision's own.
   const [boxEdited, setBoxEdited] = useState<{ outline: Outline; doors: BlueprintDoor[] } | null>(null);
   const [boxColour, setBoxColour] = useState(api.DEFAULT_BOX_COLOUR);
@@ -327,7 +331,9 @@ export function App() {
         </div>
       </header>
 
-      <div className="page">
+      <div className="page" style={{ "--left-w": `${leftW}px`, "--right-w": `${rightW}px` } as CSSProperties}>
+        <Resizer side="left" width={leftW} onChange={setLeftW} label="Resize the blueprint list" className="at-left" />
+        <Resizer side="right" width={rightW} onChange={setRightW} label="Resize the side panel" className="at-right" />
         <div className="left">
           <BlueprintList
             rows={rows}

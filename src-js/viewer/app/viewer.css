@@ -111,6 +111,8 @@
      reflows the plans, NOT an absolutely-positioned overlay inside
      `.zone-canvas` — that was how `.validation-panel`/`.areas-panel` worked, and
      getting them out of there was the point of the bottom-region work. */
+  /* The look of a panel's head, headings and rows is `ui/inspector.css` (class `insp-panel`), shared with the
+     blueprints page's room view. What is here is the viewer's own: its width and what only it has. */
   #inspector {
     width: 22rem;
     max-width: 40vw;          /* never let the panel crowd out the plan */
@@ -121,13 +123,6 @@
     font-size: 0.7rem;
   }
   #inspector.hidden { display: none; }
-  #inspector .insp-head {
-    position: sticky; top: 0; background: var(--paper);
-    border-bottom: 1px solid var(--ink);
-    padding: 0.5rem 0.7rem;
-  }
-  #inspector .insp-title { font-weight: 600; letter-spacing: 0.06em; word-break: break-word; }
-  #inspector .insp-sub { color: var(--accent); font-size: 0.64rem; letter-spacing: 0.06em; margin-top: 0.15rem; }
   #inspector .insp-controls { display: flex; flex-wrap: wrap; gap: 0.35rem 0.6rem; align-items: center; margin-top: 0.45rem; }
   #inspector .insp-controls input[type="search"] {
     flex: 1 1 7rem; min-width: 0;
@@ -137,31 +132,16 @@
   }
   #inspector .insp-controls label { display: flex; align-items: center; gap: 0.25rem; font-size: 0.64rem; white-space: nowrap; }
   #inspector .insp-count { color: var(--accent); font-size: 0.62rem; letter-spacing: 0.06em; }
-  #inspector h4 {
-    margin: 0; padding: 0.4rem 0.7rem 0.2rem;
-    font-size: 0.62rem; letter-spacing: 0.14em; text-transform: uppercase;
-    color: var(--accent);
-  }
   /* Model vs reference-source data stay visually distinct: STRATEGY-SOURCES
      keeps every reference source a separate sub-object with its own
      lifecycle, and band 2 already tints its columns as a block. The
      inspector must not be the place that blurs it. `.src-reference` is
      shared by every joined source (dRofus, or any other), not just dRofus. */
-  #inspector .insp-rows.src-reference { background: var(--reference-tint, rgba(0, 0, 0, 0.03)); }
-  #inspector .insp-row {
-    display: grid; grid-template-columns: 45% 1fr; gap: 0.4rem;
-    padding: 0.18rem 0.7rem; align-items: start;
-  }
-  #inspector .insp-row:nth-child(odd) { background: rgba(0, 0, 0, 0.02); }
-  #inspector .insp-k { color: var(--accent); word-break: break-word; }
-  #inspector .insp-v { word-break: break-word; white-space: pre-wrap; }
   /* `insp-empty`, NOT a bare `empty`: the zone's no-data overlay owns `.empty`
      globally as `position: absolute; inset: 0`. A row carrying that class picked
      the positioning up, and with no positioned ancestor it resolved against the
      viewport — an invisible full-page shield over the plans that swallowed every
      click, drag and wheel. */
-  #inspector .insp-v.insp-empty { opacity: 0.45; font-style: italic; }
-  #inspector .insp-note { padding: 0.3rem 0.7rem 0.6rem; opacity: 0.6; font-style: italic; }
   /* A contents row that moves the selection to the element it names. ONLY the
      "in this room" rows carry it: every other row in this panel is a value, and
      making a value look clickable is a worse lie than making a link look plain.

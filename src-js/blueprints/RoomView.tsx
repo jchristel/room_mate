@@ -110,6 +110,16 @@ const verdictText = (v: ViewVerdict | undefined): string => {
   return parts.join(" · ");
 };
 
+/** One key/value row, as the viewer's inspector draws it (`ui/inspector.css`). */
+function Row({ k, v }: { k: string; v: string }) {
+  return (
+    <div className="insp-row">
+      <div className="insp-k">{k}</div>
+      <div className="insp-v">{v}</div>
+    </div>
+  );
+}
+
 function Properties({ title, list }: { title: string; list: { name: string; value: string }[] }) {
   if (list.length === 0) return null;
   return (
@@ -117,14 +127,11 @@ function Properties({ title, list }: { title: string; list: { name: string; valu
       <summary>
         {title} ({list.length})
       </summary>
-      <dl className="props">
+      <div className="insp-rows">
         {list.map((p) => (
-          <div key={p.name}>
-            <dt>{p.name}</dt>
-            <dd>{p.value}</dd>
-          </div>
+          <Row key={p.name} k={p.name} v={p.value} />
         ))}
-      </dl>
+      </div>
     </details>
   );
 }
@@ -143,7 +150,7 @@ function Settle({ verdict, act }: { verdict: ViewVerdict | undefined; act: Settl
   if (!verdict || !id) return null;
   if (verdict.kind === "moved")
     return (
-      <p>
+      <p className="insp-actions">
         <button type="button" disabled={act.busy} onClick={() => act.settle("keep", id)} title="This room's layout takes the item's current place and turn, so it counts as matching and an update leaves it alone. The blueprint is not changed.">
           Keep this position
         </button>
@@ -151,7 +158,7 @@ function Settle({ verdict, act }: { verdict: ViewVerdict | undefined; act: Settl
     );
   if (GONE.has(verdict.kind))
     return (
-      <p>
+      <p className="insp-actions">
         <button type="button" disabled={act.busy} onClick={() => act.settle("leave_out", id)} title="This room stops expecting the item, so it does not count against the score and an update does not add it. The blueprint is not changed.">
           Leave this item out of this room
         </button>
@@ -162,37 +169,42 @@ function Settle({ verdict, act }: { verdict: ViewVerdict | undefined; act: Settl
 
 export function ElementPanel({ view, selected, act }: { view: AuditView; selected: Selected; act: SettleActions }) {
   const d = useMemo(() => drawn(view), [view]);
-  if (!selected) return <aside className="element-panel hint">Click an item on the plan to see its properties.</aside>;
+  if (!selected) return <aside className="element-panel insp-panel"><div className="insp-note">Click an item on the plan to see its properties.</div></aside>;
   if (selected.kind === "item") {
     const hit = d.places.find((p) => p.placement.item_id === selected.id);
-    if (!hit) return <aside className="element-panel hint">That item is no longer drawn.</aside>;
+    if (!hit) return <aside className="element-panel insp-panel"><div className="insp-note">That item is no longer drawn.</div></aside>;
     return (
-      <aside className="element-panel">
-        <h4>{hit.placement.type_name}</h4>
-        <p className="sub">
-          <i className="swatch" style={{ background: LOOK_COLOUR[hit.look] }} />
-          {verdictText(hit.verdict)}
-        </p>
-        <p className="sub">A blueprint item: {hit.look === "missing" ? "nothing in the room is it" : "drawn here where the blueprint puts it"}. {hit.placement.rule}</p>
+      <aside className="element-panel insp-panel">
+        <div className="insp-head">
+          <div className="insp-title">{hit.placement.type_name}</div>
+          <div className="insp-sub">
+            <i className="swatch" style={{ background: LOOK_COLOUR[hit.look] }} />
+            {verdictText(hit.verdict)}
+          </div>
+        </div>
+        <div className="insp-note">A blueprint item: {hit.look === "missing" ? "nothing in the room is it" : "drawn here where the blueprint puts it"}. {hit.placement.rule}</div>
         <Settle verdict={hit.verdict} act={act} />
       </aside>
     );
   }
   const hit = d.elements.find((e) => e.element.id === selected.id);
-  if (!hit) return <aside className="element-panel hint">That element is no longer in the room.</aside>;
+  if (!hit) return <aside className="element-panel insp-panel"><div className="insp-note">That element is no longer in the room.</div></aside>;
   const e: ViewElement = hit.element;
   return (
-    <aside className="element-panel">
-      <h4>{e.type_name}</h4>
-      <p className="sub">
-        <i className="swatch" style={{ background: LOOK_COLOUR[hit.look] }} />
-        {verdictText(hit.verdict)}
-      </p>
-      <dl className="props">
-        {e.family_name ? <div><dt>Family</dt><dd>{e.family_name}</dd></div> : null}
-        {e.code ? <div><dt>Type code</dt><dd>{e.code}</dd></div> : null}
-        <div><dt>Element id</dt><dd>{e.id}</dd></div>
-      </dl>
+    <aside className="element-panel insp-panel">
+      <div className="insp-head">
+        <div className="insp-title">{e.type_name}</div>
+        <div className="insp-sub">
+          <i className="swatch" style={{ background: LOOK_COLOUR[hit.look] }} />
+          {verdictText(hit.verdict)}
+        </div>
+      </div>
+      <h4>Element</h4>
+      <div className="insp-rows">
+        {e.family_name ? <Row k="Family" v={e.family_name} /> : null}
+        {e.code ? <Row k="Type code" v={e.code} /> : null}
+        <Row k="Element id" v={e.id} />
+      </div>
       <Settle verdict={hit.verdict} act={act} />
       <Properties title="Instance" list={e.properties} />
       <Properties title="Type" list={e.type_properties} />
