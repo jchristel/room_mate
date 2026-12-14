@@ -409,7 +409,7 @@ already exist). 4 and 5 depend on Revit.
 
 ## 10. Decisions and what is still open
 
-- **Instance parameters are applied by choice, per family (agreed and built 2026-12-06; the write runs in Revit, a Yes/No not exercised).** A person ticks, in the project's
+- **Instance parameters are applied by choice, per family (agreed and built 2026-12-06; the write runs in Revit, a Yes/No too (2026-12-14)).** A person ticks, in the project's
   settings, which instance parameters blueprint tasks write, on **both populate and update**; nothing else is copied. Needed because
   a family's size can be an instance parameter (a wall finish's width). The list is expected to be **per family**, an exception for
   the families that need it, with nothing ticked by default.

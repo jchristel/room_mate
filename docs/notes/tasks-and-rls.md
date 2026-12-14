@@ -82,7 +82,7 @@ leaves an empty list out of a task, so the page reads a task back with its lists
   tolerance: its origin is where the task asked and its outline's centre sits 5 mm off the captured one; cause not looked into.
   Instance parameters ticked per family are copied onto each new instance (`apply_write._set_parameters`, through duHast
   `set_parameter_without_transaction_wrapper_by_name`, which reads a length in the project's display units as the export wrote it;
-  a Yes/No is set as 1 or 0): run in Revit 2026-12-06 (a width parameter; Yes/No not exercised), see `blueprints.md`.
+  a Yes/No is set as 1 or 0): run in Revit 2026-12-06 (a width parameter); **a Yes/No run in Revit 2026-12-14** (House A WC 01.11, the FIJO-129.13 cupboard: the blueprint stores the values as the text `0`/`1`, not `Yes`/`No`, so the write goes through duHast's integer setter, `int("1")`; a task asking Right Hinge 1 and Handle 0 gave a new instance with Right checked and Handle unchecked, both opposite to the family's defaults; a formula-driven parameter, Left Hinge, is read only and warns, so do not tick one; the first add-back left Right Hinge at its default with no warning, unexplained and not reproduced in two further runs), see `blueprints.md`.
   A run with warned tasks now ends "completed WITH WARNINGS" (`report.warned`), not "no problems"; that line is not run in Revit.
 - **An item task reports the elements it wrote** (2026-12-07; **run in Revit 2026-12-09**, a populate of House A WC 01.11 reported 15 adds): `apply_write._record` collects `{item_id,
   element_id, unique_id, op}` and `TaskWriter` puts them on the verdict only after the transaction group is assimilated, so a rolled
