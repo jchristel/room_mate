@@ -159,4 +159,4 @@ reported)". The viewer colours has / has not ("Room sheets", "Room blueprints", 
 rooms schedule and the room side of a by-room report have `$sheets`, `$sheets_from`, `$blueprints`, `$blueprints_from` (a `_from` cell is one value
 when all arrived alike, else one per name in order). `/rooms` rows carry `model_id` for this join. A sheets push naming no rooms keeps `covers`
 (an imported file, a bundle, an older plug-in), and a library export leaves it out. **Sheets pushed before `covers` count for no room until pushed
-again.** A set task colours every room of its set under "Room tasks". **The plug-in side is not run in Revit.**
+again.** A set task colours every room of its set under "Room tasks". **The plug-in side (`create_rls_set`) has run in Revit (2026-12-20).**
