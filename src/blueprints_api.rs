@@ -80,12 +80,25 @@ pub async fn http_create_blueprint(
         blueprint_bundle::refuse_conflicts(&projects, &project_id, None, bundle)?;
     }
     let created = blueprints::create(&projects, &project_id, request).map_err(to_http)?;
+    assign_source_room(&projects, &project_id, &created);
     if let Some(bundle) = bundle {
         // An imported blueprint: its sheets and rules go with it, bound to the new blueprint.
         let room = source_sheet_room(&created);
         blueprint_bundle::apply(&state, &project_id, &created.id, room.as_ref(), &bundle)?;
     }
     Ok((StatusCode::CREATED, Json(created)))
+}
+
+/// A blueprint made from a room is assigned to that room when it has no assignment (`assign_source_room_if_free`). Never
+/// a reason to refuse the blueprint: a failure is logged and the blueprint stands unassigned.
+fn assign_source_room(projects: &std::path::Path, project: &str, blueprint: &Blueprint) -> bool {
+    match crate::assignments::assign_source_room_if_free(projects, project, blueprint) {
+        Ok(made) => made.is_some(),
+        Err(e) => {
+            tracing::warn!("blueprint {} could not be assigned to its source room: {e:?}", blueprint.id);
+            false
+        }
+    }
 }
 
 fn parse_bundle(value: Option<serde_json::Value>) -> Result<Option<Bundle>, (StatusCode, String)> {
@@ -406,6 +419,8 @@ pub struct RevitPushOutcome {
     pub unlinked_tag_rules: usize,
     /// The sheets and tags are held with the pending revision until it is accepted.
     pub waiting: bool,
+    /// The new blueprint was assigned to the room it came from (a room with an assignment keeps it; a pending revision assigns nothing).
+    pub assigned_to_source_room: bool,
 }
 
 /// A blueprint from Revit: the room as the server holds it, plus the sheets the user chose.
@@ -453,6 +468,7 @@ pub async fn http_push_from_revit(
         take_over_sheets: true,
     };
     let mut applied = Applied::default();
+    let mut assigned = false;
     let (blueprint, outcome, pending_id) = match existing {
         Some(found) => {
             let pushed = blueprints::push(
@@ -479,6 +495,7 @@ pub async fn http_push_from_revit(
             )
             .map_err(to_http)?;
             applied = blueprint_bundle::apply(&state, &project_id, &created.id, Some(&sheet_room), &bundle)?;
+            assigned = assign_source_room(&projects, &project_id, &created);
             (created, "created", None)
         }
     };
@@ -497,6 +514,7 @@ pub async fn http_push_from_revit(
             tags: applied.tags,
             unlinked_tag_rules: applied.unlinked_tag_rules,
             waiting: pending_id.is_some(),
+            assigned_to_source_room: assigned,
         }),
     ))
 }

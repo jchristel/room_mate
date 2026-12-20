@@ -454,6 +454,38 @@ fn stamp_bases(
         .collect()
 }
 
+/// A new blueprint's own source room takes it as its assignment, **but only a room with no assignment**: a room holds one, and
+/// assigning another would silently replace the one it has. The current revision, the best-fit mapping, no overrides.
+/// `Ok(None)` when there was nothing to do (no source room, the room already has an assignment, the blueprint is not in use).
+pub fn assign_source_room_if_free(
+    projects_dir: &Path,
+    project: &str,
+    blueprint: &crate::blueprints::Blueprint,
+) -> Result<Option<Assignment>, BlueprintError> {
+    let Some(source) = blueprint.source.as_ref().filter(|_| blueprint.in_use) else {
+        return Ok(None);
+    };
+    let room = RoomKey { model_id: source.model_id.clone(), room_id: source.room_id.clone() };
+    if list_raw(projects_dir, project)?.iter().any(|a| a.room == room) {
+        return Ok(None);
+    }
+    assign(
+        projects_dir,
+        project,
+        AssignRequest {
+            blueprint_id: blueprint.id.clone(),
+            revision: None,
+            room,
+            room_name: source.room_name.clone(),
+            mapping: Mapping::default(),
+            overrides: None,
+            additions: None,
+            note: None,
+        },
+    )
+    .map(Some)
+}
+
 /// Assign a blueprint to a room, replacing the room's existing assignment if it has one.
 pub fn assign(projects_dir: &Path, project: &str, request: AssignRequest) -> Result<Assignment, BlueprintError> {
     if request.room.room_id.trim().is_empty() || request.room.model_id.trim().is_empty() {
@@ -855,5 +887,45 @@ mod tests {
         let mut wild = request(&a, "r3");
         wild.mapping = Mapping { frame: Some(Frame { sx: 9.0, ..boxed }), ..Mapping::default() };
         assert!(matches!(assign(&tmp, "p", wild), Err(BlueprintError::Invalid(_))));
+    }
+
+    #[test]
+    fn test_a_new_blueprints_source_room_is_assigned_only_when_it_has_no_assignment() {
+        use crate::blueprints::SourceRoom;
+        let dir = temp_dir("source-assign");
+        let make = |name: &str, room: &str| {
+            blueprints::create(
+                &dir,
+                "p",
+                CreateRequest {
+                    name: name.to_string(),
+                    note: None,
+                    source: Some(SourceRoom { model_id: "m".into(), room_id: room.into(), room_name: "Bath".into() }),
+                    bundle: None,
+                    content: content(),
+                },
+            )
+            .unwrap()
+        };
+        let first = make("one", "r1");
+        let made = assign_source_room_if_free(&dir, "p", &first).unwrap().expect("a free room is assigned");
+        assert_eq!(
+            (made.blueprint_id.as_str(), made.revision, made.room.room_id.as_str()),
+            (first.id.as_str(), 1, "r1")
+        );
+        // another blueprint from the same room does not take the room from the first
+        let second = make("two", "r1");
+        assert!(assign_source_room_if_free(&dir, "p", &second).unwrap().is_none());
+        let rows = list_raw(&dir, "p").unwrap();
+        assert_eq!((rows.len(), rows[0].blueprint_id.as_str()), (1, first.id.as_str()));
+        // a blueprint with no source room has nothing to assign
+        let loose = blueprints::create(
+            &dir,
+            "p",
+            CreateRequest { name: "loose".into(), note: None, source: None, bundle: None, content: content() },
+        )
+        .unwrap();
+        assert!(assign_source_room_if_free(&dir, "p", &loose).unwrap().is_none());
+        std::fs::remove_dir_all(&dir).ok();
     }
 }
