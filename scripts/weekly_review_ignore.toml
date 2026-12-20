@@ -23,6 +23,13 @@
 "HttpClient" = "IronPython/.NET, used by the extractor's transport discussion"
 "StringContent" = ".NET, same discussion"
 
+"DataTag" = "duHast data class (Data/Objects/Collectors), cited in PLAN-blueprints' tag-data decision"
+"DataTagType" = "same duHast data-class list"
+"DataTaggedElement" = "same duHast data-class list"
+"GetBoxOutline" = "Revit API Viewport member, in PLAN-blueprints' account of what the sheet export reads"
+"GetBoxCenter" = "Revit API Viewport member, same account"
+"DrofusDataSource" = "class of the duHast PushIt client, which PLAN-connectors describes as the model for the connector; not ours"
+
 # --- Prose that happens to match an identifier shape. ---
 "Comments" = "prose — the English word, in STRATEGY-ENTITIES' authored-data list"
 "DELETE" = "prose — the HTTP verb, in STRATEGY-SECURITY's method table"

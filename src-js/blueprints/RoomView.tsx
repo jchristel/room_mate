@@ -59,7 +59,7 @@ export function RoomView({ view, selected, onSelect }: { view: AuditView; select
               onSelect({ kind: "item", id: placement.item_id });
             }}
           >
-            <title>{`${placement.type_name}: ${LOOK_LABEL[look === "moved" ? "moved" : "missing"]} (blueprint place)`}</title>
+            <title>{`${placement.type_name}: ${LOOK_LABEL[look]} (blueprint place)`}</title>
             <polygon points={placeBox(placement).map(s).join(" ")} stroke={LOOK_COLOUR[look]} />
           </g>
         );
@@ -191,7 +191,7 @@ export function ElementPanel({ view, selected, act }: { view: AuditView; selecte
             {verdictText(hit.verdict)}
           </div>
         </div>
-        <div className="insp-note">A blueprint item: {hit.look === "missing" ? "nothing in the room is it" : "drawn here where the blueprint puts it"}. {hit.placement.rule}</div>
+        <div className="insp-note">A blueprint item: {hit.look === "missing" ? "nothing in the room is it" : hit.look === "unjudged" ? "the audit does not judge it, so it is only drawn where the blueprint puts it" : "drawn here where the blueprint puts it"}. {hit.placement.rule}</div>
         <Settle verdict={hit.verdict} act={act} />
       </aside>
     );
