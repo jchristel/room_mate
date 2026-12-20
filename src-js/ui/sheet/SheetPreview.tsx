@@ -3,7 +3,7 @@
 // `previewOf`; the drawing, selection, moving, aligning and zoom are `SheetsCanvas`, which the viewer's set composer
 // uses too. This only turns a sheet record into what the canvas draws, and a move on the canvas into a viewport's centre.
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import type { CanvasBoxView, CanvasSheet } from "./SheetsCanvas.js";
 import { SheetsCanvas } from "./SheetsCanvas.js";
@@ -41,9 +41,11 @@ export interface SheetsPreviewProps {
   single?: boolean;
   /** A thumbnail: only the drawing, no tools or caption. */
   compact?: boolean;
+  /** More controls in the tools column (the tasks page's "Remove sheet"). */
+  toolsExtra?: ReactNode;
 }
 
-export function SheetsPreview({ sheets, onAim, onMove, crossSheet, single, compact }: SheetsPreviewProps) {
+export function SheetsPreview({ sheets, onAim, onMove, crossSheet, single, compact, toolsExtra }: SheetsPreviewProps) {
   const [aim, setAim] = useState<{ sheet: number; index: number; end: "tail" | "tip"; x: number; y: number } | null>(null);
   const drawings = sheets.map((s) => ({ ...s, preview: previewOf(s.record) }));
   if (drawings.every((d) => !d.preview)) return <p className="hint">Nothing to draw: the export has no viewport outlines and the paper size was not measured.</p>;
@@ -163,6 +165,7 @@ export function SheetsPreview({ sheets, onAim, onMove, crossSheet, single, compa
       className={`preview${single ? " single" : ""}${compact ? " compact" : ""}`}
       {...(compact && { bare: true })}
       sheets={canvasSheets}
+      {...(toolsExtra && { toolsExtra })}
       {...(onMove && {
         editable: true,
         ...(crossSheet && { crossSheet: "nearest" as const }),

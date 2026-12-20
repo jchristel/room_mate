@@ -41,8 +41,8 @@ export function aimsBody(task: Task, aims: Aims): CameraAimsBody | null {
  * it), a set's changed views. Null when there is nothing to save. `[]` for a create-RLS task is the way to put every
  * viewport back, so that is `clearMoves`, not this.
  */
-export function movesBody(task: Task, draft: Centres, to: Relocated = new Map()): ViewportMovesBody | null {
-  if (draft.size === 0) return null;
+export function movesBody(task: Task, draft: Centres, to: Relocated = new Map(), remove: readonly number[] = []): ViewportMovesBody | null {
+  if (draft.size === 0 && remove.length === 0) return null;
   if (task.rls_set) {
     const set_moves = [...draft].flatMap(([key, centre_mm]) => {
       const m = /^set:(\d+):(\d+)$/.exec(key);
@@ -50,7 +50,7 @@ export function movesBody(task: Task, draft: Centres, to: Relocated = new Map())
       const to_sheet = to.get(key);
       return m ? [{ sheet, view, centre_mm, ...(to_sheet !== undefined && to_sheet !== sheet && { to_sheet }) }] : [];
     });
-    return set_moves.length > 0 ? { set_moves } : null;
+    return set_moves.length > 0 || remove.length > 0 ? { set_moves, ...(remove.length > 0 && { remove_sheets: [...remove] }) } : null;
   }
   const merged = new Map([...savedCentres(task), ...draft]);
   const moves = [...merged].flatMap(([key, centre_mm]) => {

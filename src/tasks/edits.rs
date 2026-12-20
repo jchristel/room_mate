@@ -14,6 +14,10 @@ pub struct ViewportMoves {
     /// are written into it.
     #[serde(default)]
     pub set_moves: Vec<SetMove>,
+    /// `create_rls_set`: sheets (by their place now, from 0) to take off the task. Each must be empty once `set_moves`
+    /// are done: a person removes a sheet by moving its views off it first, and a view is never lost by this.
+    #[serde(default)]
+    pub remove_sheets: Vec<usize>,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize)]
@@ -107,8 +111,26 @@ pub fn move_viewports(projects_dir: &Path, project: &str, id: &str, request: Vie
             for (to, view) in arriving {
                 set.sheets[to].views.push(view);
             }
+            let mut gone = request.remove_sheets.clone();
+            gone.sort_unstable();
+            gone.dedup();
+            for &i in &gone {
+                match set.sheets.get(i) {
+                    None => return bad(format!("the set has no sheet {i} to remove")),
+                    Some(s) if !s.views.is_empty() => {
+                        return bad(format!("sheet {} still has views: move them off first", i + 1))
+                    }
+                    Some(_) => {}
+                }
+            }
+            if gone.len() >= set.sheets.len() {
+                return bad("a set needs at least one sheet".to_string());
+            }
+            for &i in gone.iter().rev() {
+                set.sheets.remove(i);
+            }
             if set.sheets.iter().any(|s| s.views.is_empty()) {
-                return bad("a sheet cannot be left empty: take the sheet off the task instead".to_string());
+                return bad("a sheet cannot be left empty: remove it or move a view onto it".to_string());
             }
         }
         _ => return bad("this kind of task has no sheet to move viewports on".to_string()),

@@ -26,7 +26,10 @@ export function TaskSheets({ task, busy, onMoveViewports, onAimCameras }: Sheets
   const [aims, setAims] = useState<Aims>(new Map());
   // set viewports dragged onto another sheet and not saved: the sheet each is now on, by key
   const [onto, setOnto] = useState<Relocated>(new Map());
+  // sheets a person chose to remove, by place; taken off when saved, and only while still empty
+  const [gone, setGone] = useState<ReadonlySet<number>>(new Set());
   useEffect(() => {
+    setGone(new Set());
     setDraft(new Map());
     setOnto(new Map());
     setAims(new Map());
@@ -37,10 +40,14 @@ export function TaskSheets({ task, busy, onMoveViewports, onAimCameras }: Sheets
   const editable = t.state === "queued" && (t.kind === "create_rls" || t.kind === "create_rls_set");
   // views saved past their sheet's edge are drawn on the sheet they are nearest to, so saving puts them there for Revit
   const stranded = editable && t.kind === "create_rls_set" ? strandedViews(t) : null;
+  // a sheet may be removed once its views are all moved off it
+  const empty = previews.map((p) => p.keys.length === 0);
+  const removing = [...gone].filter((i) => empty[i]).sort((a, b) => a - b);
   const body = movesBody(
     t,
     new Map([...(stranded?.centres ?? []), ...draft]),
     new Map([...(stranded?.to ?? []), ...onto]),
+    removing,
   );
   const moved = (t.rls?.viewport_moves?.length ?? 0) > 0;
   // the 3D views can be aimed on a task that kept its room's outline, which the server turns them over again against
@@ -68,7 +75,22 @@ export function TaskSheets({ task, busy, onMoveViewports, onAimCameras }: Sheets
       ) : null}
       <div className="sheet-previews">
         <SheetsPreview
-          sheets={previews.map((p) => ({ record: p.record, title: p.title, ...(p.room && { room: p.room }) }))}
+          sheets={previews.map((p, i) => ({
+            record: p.record,
+            title: removing.includes(i) ? `${p.title}: removed when saved` : p.title,
+            ...(p.room && { room: p.room }),
+          }))}
+          {...(editable && t.kind === "create_rls_set" && previews.length > 1 && {
+            toolsExtra: previews.flatMap((_, i) =>
+              empty[i]
+                ? [
+                    <button key={`rm${i}`} type="button" className="chip" title="Take this empty sheet off the task when saved" onClick={() => setGone((cur) => (cur.has(i) ? new Set([...cur].filter((x) => x !== i)) : new Set(cur).add(i)))}>
+                      {gone.has(i) ? `Keep sheet ${i + 1}` : `Remove sheet ${i + 1}`}
+                    </button>,
+                  ]
+                : [],
+            ),
+          })}
           {...(aimable && {
             onAim: (_sheet: number, index: number, heading: [number, number]) => setAims((cur) => new Map(cur).set(index, heading)),
           })}
@@ -88,7 +110,7 @@ export function TaskSheets({ task, busy, onMoveViewports, onAimCameras }: Sheets
         <div className="toolbar">
           <span className="hint">Click a viewport to select it (shift adds; draw a box round several) and drag to move it, onto another sheet too (it goes to the sheet its centre is nearest; the warning above says when it is not whole on one); its size stays. The tools at the right align the selection and snap to a grid.</span>
           <span className="spacer" />
-          <button type="button" disabled={busy || draft.size === 0} onClick={() => (setDraft(new Map()), setOnto(new Map()))}>
+          <button type="button" disabled={busy || (draft.size === 0 && gone.size === 0)} onClick={() => (setDraft(new Map()), setOnto(new Map()), setGone(new Set()))}>
             Discard moves
           </button>
           {t.kind === "create_rls" && moved ? (

@@ -724,6 +724,7 @@ mod tests {
             ViewportMoves {
                 moves: Some(vec![ViewportMove { view_id: 7, centre_mm: [100.0, 50.0] }]),
                 set_moves: vec![],
+                ..Default::default()
             },
         )
         .unwrap();
@@ -736,8 +737,13 @@ mod tests {
         // a request that leaves `moves` out keeps them, and an empty list puts every viewport back
         let kept = move_viewports(&dir, "p", &made.id, ViewportMoves::default()).unwrap();
         assert_eq!(kept.rls.unwrap().viewport_moves.len(), 1);
-        let cleared =
-            move_viewports(&dir, "p", &made.id, ViewportMoves { moves: Some(vec![]), set_moves: vec![] }).unwrap();
+        let cleared = move_viewports(
+            &dir,
+            "p",
+            &made.id,
+            ViewportMoves { moves: Some(vec![]), set_moves: vec![], ..Default::default() },
+        )
+        .unwrap();
         assert!(cleared.rls.unwrap().viewport_moves.is_empty());
         // not a place on a sheet, and the same viewport twice
         for bad_moves in [
@@ -748,13 +754,64 @@ mod tests {
                 ViewportMove { view_id: 7, centre_mm: [2.0, 2.0] },
             ],
         ] {
-            let r = move_viewports(&dir, "p", &made.id, ViewportMoves { moves: Some(bad_moves), set_moves: vec![] });
+            let r = move_viewports(
+                &dir,
+                "p",
+                &made.id,
+                ViewportMoves { moves: Some(bad_moves), set_moves: vec![], ..Default::default() },
+            );
             assert!(matches!(r, Err(TaskError::Invalid(_))));
         }
         // a task a session holds is not edited under it
         claim(&dir, "p", "m1", &[]).unwrap();
-        let r = move_viewports(&dir, "p", &made.id, ViewportMoves { moves: Some(vec![]), set_moves: vec![] });
+        let r = move_viewports(
+            &dir,
+            "p",
+            &made.id,
+            ViewportMoves { moves: Some(vec![]), set_moves: vec![], ..Default::default() },
+        );
         assert!(matches!(r, Err(TaskError::Conflict(_))));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn test_a_set_sheet_emptied_by_moves_can_be_removed_and_only_then() {
+        use crate::service::rls_set_task::{SetSheet, SetSheetView, SetViewKind};
+        let view = |i: i64| SetSheetView {
+            kind: SetViewKind::Elevation,
+            room_id: None,
+            marker_index: Some(i),
+            centre_mm: [1.0, 1.0],
+            size_mm: [10.0, 10.0],
+        };
+        let dir = temp_dir("remove-set-sheet");
+        let mut t = set_task("m1", &["a"]);
+        t.rls_set.as_mut().unwrap().sheets = vec![
+            SetSheet { views: vec![view(0)] },
+            SetSheet { views: vec![view(1)] },
+            SetSheet { views: vec![view(2)] },
+        ];
+        let made = create(&dir, "p", t).unwrap();
+        let mv = SetMove { sheet: 1, view: 0, centre_mm: [5.0, 5.0], to_sheet: Some(0) };
+        // a sheet with views is not removed, nor one that does not exist, nor the last
+        for remove in [vec![2], vec![9], vec![0, 1, 2]] {
+            let r = move_viewports(&dir, "p", &made.id, ViewportMoves { remove_sheets: remove, ..Default::default() });
+            assert!(matches!(r, Err(TaskError::Invalid(_))));
+        }
+        // emptied by the move, left in the set: refused; named: gone, and the sheet after it is now sheet 2
+        let r = move_viewports(&dir, "p", &made.id, ViewportMoves { set_moves: vec![mv], ..Default::default() });
+        assert!(matches!(r, Err(TaskError::Invalid(_))));
+        let done = move_viewports(
+            &dir,
+            "p",
+            &made.id,
+            ViewportMoves { set_moves: vec![mv], remove_sheets: vec![1], ..Default::default() },
+        )
+        .unwrap();
+        let sheets = done.rls_set.unwrap().sheets;
+        assert_eq!(sheets.len(), 2);
+        assert_eq!(sheets[0].views.len(), 2);
+        assert_eq!(sheets[1].views[0].marker_index, Some(2));
         std::fs::remove_dir_all(&dir).ok();
     }
 
@@ -784,6 +841,7 @@ mod tests {
             ViewportMoves {
                 moves: None,
                 set_moves: vec![mv(0, 2, Some(1), 50.0), mv(0, 0, Some(1), 60.0), mv(1, 0, None, 70.0)],
+                ..Default::default()
             },
         )
         .unwrap();
@@ -802,14 +860,14 @@ mod tests {
             &dir,
             "p",
             &made.id,
-            ViewportMoves { moves: None, set_moves: vec![mv(0, 0, Some(1), 5.0)] },
+            ViewportMoves { moves: None, set_moves: vec![mv(0, 0, Some(1), 5.0)], ..Default::default() },
         );
         assert!(matches!(r, Err(TaskError::Invalid(_))));
         let r = move_viewports(
             &dir,
             "p",
             &made.id,
-            ViewportMoves { moves: None, set_moves: vec![mv(1, 0, Some(5), 5.0)] },
+            ViewportMoves { moves: None, set_moves: vec![mv(1, 0, Some(5), 5.0)], ..Default::default() },
         );
         assert!(matches!(r, Err(TaskError::Invalid(_))));
         std::fs::remove_dir_all(&dir).ok();
@@ -819,7 +877,12 @@ mod tests {
     fn test_a_kind_with_no_sheet_refuses_viewport_moves() {
         let dir = temp_dir("move-kind");
         let made = create(&dir, "p", new_task("m1", "r1")).unwrap();
-        let r = move_viewports(&dir, "p", &made.id, ViewportMoves { moves: Some(vec![]), set_moves: vec![] });
+        let r = move_viewports(
+            &dir,
+            "p",
+            &made.id,
+            ViewportMoves { moves: Some(vec![]), set_moves: vec![], ..Default::default() },
+        );
         assert!(matches!(r, Err(TaskError::Invalid(_))));
         std::fs::remove_dir_all(&dir).ok();
     }

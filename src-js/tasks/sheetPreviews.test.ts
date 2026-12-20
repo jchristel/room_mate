@@ -361,6 +361,8 @@ describe("moving viewports", () => {
     const { centres, to } = strandedViews(set);
     expect([...centres]).toEqual([["set:0:1", [-10, 100]]]);
     expect([...to]).toEqual([["set:0:1", 1]]);
+    // a sheet may be taken off with the moves, and alone
+    expect(movesBody(set, new Map(), new Map(), [1])).toEqual({ set_moves: [], remove_sheets: [1] });
     expect(movesBody(set, centres, to)).toEqual({ set_moves: [{ sheet: 0, view: 1, centre_mm: [-10, 100], to_sheet: 1 }] });
   });
 });

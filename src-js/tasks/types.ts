@@ -120,6 +120,8 @@ export interface ViewportMovesBody {
   moves?: { view_id: number; centre_mm: [number, number] }[];
   /** `create_rls_set`: the centre of a sheet's view. */
   set_moves?: { sheet: number; view: number; centre_mm: [number, number]; to_sheet?: number }[];
+  /** `create_rls_set`: sheets to take off, each empty once the moves are done. */
+  remove_sheets?: number[];
 }
 
 export interface TaskSheet {
