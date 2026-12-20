@@ -4,8 +4,8 @@
 
 import { useEffect, useState } from "react";
 
-import { SheetPreview } from "../ui/sheet/SheetPreview.js";
-import { aimsBody, movesBody, type Aims, type Centres } from "./saveBodies.js";
+import { SheetsPreview } from "../ui/sheet/SheetPreview.js";
+import { aimsBody, movesBody, type Aims, type Centres, type Relocated } from "./saveBodies.js";
 import { sheetStatus, taskSheetPreviews } from "./sheetPreviews.js";
 import type { CameraAimsBody, Task, ViewportMovesBody } from "./types.js";
 
@@ -24,15 +24,18 @@ export function TaskSheets({ task, busy, onMoveViewports, onAimCameras }: Sheets
   const [draft, setDraft] = useState<Centres>(new Map());
   // headings a person has set for the 3D views and not saved, by view index
   const [aims, setAims] = useState<Aims>(new Map());
+  // set viewports dragged onto another sheet and not saved: the sheet each is now on, by key
+  const [onto, setOnto] = useState<Relocated>(new Map());
   useEffect(() => {
     setDraft(new Map());
+    setOnto(new Map());
     setAims(new Map());
   }, [t.id, t.updated_at]);
-  const previews = taskSheetPreviews(t, draft, aims);
-  const fit = sheetStatus(t, draft, aims);
+  const previews = taskSheetPreviews(t, draft, aims, onto);
+  const fit = sheetStatus(t, draft, aims, onto);
   // only a task still waiting in the queue: a session holds the others and a finished one is history
   const editable = t.state === "queued" && (t.kind === "create_rls" || t.kind === "create_rls_set");
-  const body = movesBody(t, draft);
+  const body = movesBody(t, draft, onto);
   const moved = (t.rls?.viewport_moves?.length ?? 0) > 0;
   // the 3D views can be aimed on a task that kept its room's outline, which the server turns them over again against
   const aimable = editable && t.kind === "create_rls" && (t.rls?.room_outline?.length ?? 0) >= 3 && (t.rls?.three_ds?.length ?? 0) > 0;
@@ -53,30 +56,28 @@ export function TaskSheets({ task, busy, onMoveViewports, onAimCameras }: Sheets
         </p>
       ) : null}
       <div className="sheet-previews">
-        {previews.map((p, i) => (
-          <section key={i}>
-            <div className="sub">{p.title}</div>
-            <SheetPreview
-              record={p.record}
-              {...(p.room && { room: p.room })}
-              {...(aimable && {
-                onAim: (index: number, heading: [number, number]) => setAims((cur) => new Map(cur).set(index, heading)),
-              })}
-              {...(editable && {
-                onMove: (port: number, centre: [number, number]) => {
-                  const key = p.keys[port];
-                  if (key) setDraft((cur) => new Map(cur).set(key, centre));
-                },
-              })}
-            />
-          </section>
-        ))}
+        <SheetsPreview
+          sheets={previews.map((p) => ({ record: p.record, title: p.title, ...(p.room && { room: p.room }) }))}
+          {...(aimable && {
+            onAim: (_sheet: number, index: number, heading: [number, number]) => setAims((cur) => new Map(cur).set(index, heading)),
+          })}
+          {...(editable && {
+            // a set's viewports may go to another sheet (the one their centre is nearest); a template's stay on theirs
+            ...(t.kind === "create_rls_set" && { crossSheet: true }),
+            onMove: (sheet: number, port: number, centre: [number, number], to: number) => {
+              const key = previews[sheet]?.keys[port];
+              if (!key) return;
+              setDraft((cur) => new Map(cur).set(key, centre));
+              if (t.kind === "create_rls_set") setOnto((cur) => new Map(cur).set(key, to));
+            },
+          })}
+        />
       </div>
       {editable ? (
         <div className="toolbar">
-          <span className="hint">Drag a viewport to move it on the sheet; its size stays.</span>
+          <span className="hint">Click a viewport to select it (shift adds; draw a box round several) and drag to move it, onto another sheet too (it goes to the sheet its centre is nearest; the warning above says when it is not whole on one); its size stays. The tools at the right align the selection and snap to a grid.</span>
           <span className="spacer" />
-          <button type="button" disabled={busy || draft.size === 0} onClick={() => setDraft(new Map())}>
+          <button type="button" disabled={busy || draft.size === 0} onClick={() => (setDraft(new Map()), setOnto(new Map()))}>
             Discard moves
           </button>
           {t.kind === "create_rls" && moved ? (

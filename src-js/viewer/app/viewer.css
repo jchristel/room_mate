@@ -715,7 +715,7 @@
      never takes a click, which belongs to the room pick. */
   .bp-room { fill: none; stroke: var(--accent); stroke-width: 3; vector-effect: non-scaling-stroke; pointer-events: none; }
   .bp-box { fill: #2563eb; fill-opacity: 0.06; stroke: #2563eb; stroke-width: 2; vector-effect: non-scaling-stroke; pointer-events: none; }
-  /* The RLS tool: the rooms picked, ringed; and the sheet preview (the library page's drawing). */
+  /* The RLS tool: the rooms picked, ringed; and the sheet preview, a thumbnail (the tasks page has the full drawing). */
   .rls-room { fill: var(--accent); fill-opacity: 0.18; stroke: var(--accent); stroke-width: 3; vector-effect: non-scaling-stroke; pointer-events: none; }
   .rls-green, .rls-yellow, .rls-red, .rls-override, .rls-unsolved, .rls-faded { stroke-width: 1.5; vector-effect: non-scaling-stroke; pointer-events: none; }
   .rls-green { fill: #1a9850; fill-opacity: 0.4; stroke: #1a9850; }
@@ -727,27 +727,14 @@
   .rls-focus { stroke: var(--ink); stroke-width: 3; }
   .rlsBar .rlsRooms { display: inline-flex; flex-wrap: wrap; gap: 0.25rem; align-items: baseline; }
   .rlsPreview { padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--rule); background: var(--paper); }
-  .preview { margin: 0; max-width: 26rem; }
-  .preview svg { width: 100%; height: auto; display: block; background: var(--paper); }
-  .preview .paper { fill: none; stroke: var(--ink); stroke-width: 0.8; }
-  .preview .port rect { stroke-width: 0.6; stroke: var(--ink); fill-opacity: 0.35; }
-  .preview .port text { fill: var(--ink); font-family: var(--mono); pointer-events: none; }
-  .preview .port.plan rect, .preview .key.plan::before { fill: var(--accent); background: var(--accent); }
-  .preview .port.elevation rect, .preview .key.elevation::before { fill: var(--ink); background: var(--ink); }
-  .preview .port.three_d rect, .preview .key.three_d::before { fill: var(--ok); background: var(--ok); }
-  .preview .port.schedule rect, .preview .key.schedule::before { fill: var(--rule); background: var(--rule); }
-  .preview .port.other rect, .preview .key.other::before { fill: var(--fill-hover); background: var(--fill-hover); }
-  .preview .elevation-line line { stroke: var(--danger); stroke-width: 1.2; }
-  .preview .elevation-line text { fill: var(--danger); font-family: var(--mono); pointer-events: none; }
-  .preview .key { margin-right: 0.8rem; }
-  .preview .key::before { content: ""; display: inline-block; width: 0.7em; height: 0.7em; margin-right: 0.3em; opacity: 0.6; }
+  .rlsPreview .preview { max-width: 15rem; }
   /* The set composer: the views waiting on the left, the sheets side by side on the right, scrolling sideways. */
   .rlsFindings { margin: 0; padding: 0.2rem 0.5rem 0.2rem 1.5rem; border-bottom: 1px solid var(--rule); background: var(--paper); font-size: 0.85em; }
   .rlsFindings .refused { color: var(--danger); }
   .rlsOffsets { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--rule); background: var(--paper); font-size: 0.85em; }
   .rlsOffsets ul { flex-basis: 100%; margin: 0; padding: 0; list-style: none; max-height: 8rem; overflow-y: auto; }
   .rlsOffsets li { display: flex; gap: 0.5rem; justify-content: space-between; max-width: 34rem; padding: 0.1rem 0; }
-  .rlsComposer { display: flex; gap: 0.5rem; padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--rule); background: var(--paper); max-height: 32vh; }
+  .rlsComposer { display: flex; gap: 0.5rem; padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--rule); background: var(--paper); height: 32vh; }
   .rlsPorts { display: flex; flex-direction: column; gap: 0.2rem; width: 15rem; flex: none; overflow-y: auto; font-size: 0.85em; }
   .rlsPort { display: flex; justify-content: space-between; align-items: center; gap: 0.3rem; padding: 0.1rem 0.3rem;
              border: 1px solid var(--rule); border-left-width: 4px; cursor: grab; }
@@ -756,24 +743,15 @@
   .rlsPort.three_d { border-left-color: var(--ok); }
   .rlsPort.out { opacity: 0.55; cursor: default; }
   .rlsPort.again { border-style: dashed; }
-  .rlsSheets { display: flex; gap: 0.5rem; overflow-x: auto; flex: 1; align-items: flex-start; }
-  .rlsSheet { flex: none; width: 24rem; max-width: none; }
-  .rlsSheet figcaption { display: flex; gap: 0.5rem; align-items: center; }
-  .rlsSheet .margin { fill: none; stroke: var(--rule); stroke-width: 0.5; stroke-dasharray: 4 3; }
-  .rlsSheet .port { cursor: move; touch-action: none; }
-  .rlsSheet .port.estimate rect { stroke-dasharray: 3 2; }
-  .rlsSheet .port.dragging rect { fill-opacity: 0.6; }
-  .rlsSheet .port.tooBig rect { stroke: var(--danger); stroke-width: 2.5; }
+  /* The sheets are ONE drawing (ui/sheet/SheetsCanvas, with its own canvas.css); this is the box it fills. */
+  .rlsCanvasPane { display: flex; flex: 1; min-width: 0; min-height: 0; }
   .rlsPort.tooBig { border-color: var(--danger); color: var(--danger); }
   /* The plan folded away (RLS set, "Plan"): the zone is the bar, the findings and the composer, which takes what is
      left. Each sheet is as TALL as the composer and as wide as its paper makes it (the SVG's viewBox gives the
      width), side by side, scrolling sideways. The canvas stays mounted, so the plan comes back as it was. */
   .zone.plan-collapsed { display: flex; flex-direction: column; }
   .zone.plan-collapsed .zone-canvas { display: none; }
-  .zone.plan-collapsed .rlsComposer { flex: 1; min-height: 0; max-height: none; }
-  .zone.plan-collapsed .rlsSheets { align-items: stretch; min-height: 0; }
-  .zone.plan-collapsed .rlsSheet { width: auto; height: 100%; display: flex; flex-direction: column; margin: 0; }
-  .zone.plan-collapsed .rlsSheet svg { flex: 1; min-height: 0; height: 100%; width: auto; align-self: flex-start; }
+  .zone.plan-collapsed .rlsComposer { flex: 1; min-height: 0; height: auto; }
   /* A handle is a short line with a wide, round, non-scaling stroke: a dot that stays one size on screen. */
   .bp-handle { stroke: var(--accent); stroke-width: 13px; stroke-linecap: round; vector-effect: non-scaling-stroke;
                pointer-events: stroke; cursor: grab; touch-action: none; }

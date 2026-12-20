@@ -183,6 +183,17 @@ export function place(l: Layout, port: string, sheet: number, x: number, y: numb
   return { sheets, leftOut: l.leftOut.filter((p) => p !== port) };
 }
 
+/** Where a dropped view's top left corner goes so the view lies inside the border, when it fits at all. A drag is
+ *  released wherever the pointer is, often just inside the sheet's edge with the view's own grab offset taken off, so
+ *  the raw point would put most views past the edge (the `off_sheet` finding) for no reason a person chose. A view too
+ *  big for the border is left where it was dropped: that is the `too_big` finding's to say. */
+export function insideBorder(size: PaperSize, x: number, y: number, w: number, h: number): { x: number; y: number } {
+  const [W, H] = PAPER_MM[size];
+  const fit = (at: number, extent: number, paper: number) =>
+    extent > paper - 2 * MARGIN_MM ? at : Math.min(Math.max(at, MARGIN_MM), paper - MARGIN_MM - extent);
+  return { x: fit(x, w, W), y: fit(y, h, H) };
+}
+
 /** Take a view off its sheet, or off `sheet` alone (one copy of a schedule); a view on no sheet waits in the list. */
 export const unplace = (l: Layout, port: string, sheet?: number): Layout => ({
   ...l,

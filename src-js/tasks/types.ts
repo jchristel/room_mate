@@ -119,7 +119,7 @@ export interface ViewportMovesBody {
   /** `create_rls`: replaces the task's moved viewports; `[]` puts them all back. */
   moves?: { view_id: number; centre_mm: [number, number] }[];
   /** `create_rls_set`: the centre of a sheet's view. */
-  set_moves?: { sheet: number; view: number; centre_mm: [number, number] }[];
+  set_moves?: { sheet: number; view: number; centre_mm: [number, number]; to_sheet?: number }[];
 }
 
 export interface TaskSheet {

@@ -9,6 +9,9 @@ export type { Aims };
 /** Viewport centres a person set, by key (`taskSheetPreviews`), paper mm from the bottom left, y up. */
 export type Centres = ReadonlyMap<string, [number, number]>;
 
+/** The sheet a set's viewport a person dragged onto another one is now on, by key (`setKey`, which names where it WAS). */
+export type Relocated = ReadonlyMap<string, number>;
+
 /** A create-RLS viewport's key: the TEMPLATE viewport's id, which is what a move is saved against. */
 export const templateKey = (viewId: unknown): string | undefined => (typeof viewId === "number" ? `vp:${viewId}` : undefined);
 /** A set's viewport key: its sheet and its place on it. */
@@ -38,12 +41,14 @@ export function aimsBody(task: Task, aims: Aims): CameraAimsBody | null {
  * it), a set's changed views. Null when there is nothing to save. `[]` for a create-RLS task is the way to put every
  * viewport back, so that is `clearMoves`, not this.
  */
-export function movesBody(task: Task, draft: Centres): ViewportMovesBody | null {
+export function movesBody(task: Task, draft: Centres, to: Relocated = new Map()): ViewportMovesBody | null {
   if (draft.size === 0) return null;
   if (task.rls_set) {
     const set_moves = [...draft].flatMap(([key, centre_mm]) => {
       const m = /^set:(\d+):(\d+)$/.exec(key);
-      return m ? [{ sheet: Number(m[1]), view: Number(m[2]), centre_mm }] : [];
+      const [sheet, view] = [Number(m?.[1]), Number(m?.[2])];
+      const to_sheet = to.get(key);
+      return m ? [{ sheet, view, centre_mm, ...(to_sheet !== undefined && to_sheet !== sheet && { to_sheet }) }] : [];
     });
     return set_moves.length > 0 ? { set_moves } : null;
   }

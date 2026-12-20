@@ -759,6 +759,63 @@ mod tests {
     }
 
     #[test]
+    fn test_a_set_view_dragged_onto_another_sheet_moves_there() {
+        use crate::service::rls_set_task::{SetSheet, SetSheetView, SetViewKind};
+        let view = |i: f64| SetSheetView {
+            kind: SetViewKind::Elevation,
+            room_id: None,
+            marker_index: Some(i as i64),
+            centre_mm: [i, i],
+            size_mm: [10.0, 10.0],
+        };
+        let dir = temp_dir("move-set-sheet");
+        let mut t = set_task("m1", &["a"]);
+        t.rls_set.as_mut().unwrap().sheets = vec![
+            SetSheet { views: vec![view(0.0), view(1.0), view(2.0)] },
+            SetSheet { views: vec![view(3.0)] },
+        ];
+        let made = create(&dir, "p", t).unwrap();
+        let mv = |sheet, view, to_sheet, c: f64| SetMove { sheet, view, centre_mm: [c, c], to_sheet };
+        // views 0 and 2 of sheet 0 go to sheet 1 (indices are as stored, whatever order they are sent in)
+        let moved = move_viewports(
+            &dir,
+            "p",
+            &made.id,
+            ViewportMoves {
+                moves: None,
+                set_moves: vec![mv(0, 2, Some(1), 50.0), mv(0, 0, Some(1), 60.0), mv(1, 0, None, 70.0)],
+            },
+        )
+        .unwrap();
+        let sheets = &moved.rls_set.unwrap().sheets;
+        let marks = |i: usize| {
+            sheets[i]
+                .views
+                .iter()
+                .map(|v| (v.marker_index.unwrap(), v.centre_mm[0]))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(marks(0), vec![(1, 1.0)]);
+        assert_eq!(marks(1), vec![(3, 70.0), (0, 60.0), (2, 50.0)]);
+        // a sheet may not be emptied, and there is no sheet 5
+        let r = move_viewports(
+            &dir,
+            "p",
+            &made.id,
+            ViewportMoves { moves: None, set_moves: vec![mv(0, 0, Some(1), 5.0)] },
+        );
+        assert!(matches!(r, Err(TaskError::Invalid(_))));
+        let r = move_viewports(
+            &dir,
+            "p",
+            &made.id,
+            ViewportMoves { moves: None, set_moves: vec![mv(1, 0, Some(5), 5.0)] },
+        );
+        assert!(matches!(r, Err(TaskError::Invalid(_))));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
     fn test_a_kind_with_no_sheet_refuses_viewport_moves() {
         let dir = temp_dir("move-kind");
         let made = create(&dir, "p", new_task("m1", "r1")).unwrap();

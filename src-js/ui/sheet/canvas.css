@@ -1,0 +1,53 @@
+/* The sheets as one drawing (`SheetsCanvas`): the sheets' outlines, a box per viewport coloured by kind, the selection,
+   and the tools column to the right of the sheets, which does not scroll with them. Imported by the component, so a page
+   that draws it has these rules. The legend, the elevation lines, the cameras and the room are `preview.css`. */
+
+.sheetsFigure { margin: 0; min-width: 0; }
+.sheetsFigure.fill { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.sheetsRow { display: flex; gap: 0.5rem; min-width: 0; }
+.sheetsFigure.fill .sheetsRow { flex: 1; min-height: 0; }
+.sheetsScroll { flex: 1; min-width: 0; min-height: 0; overflow: auto; }
+.sheetsCanvas { display: block; background: var(--paper); user-select: none; -webkit-user-select: none; }
+.sheetsCanvas.editable { touch-action: none; }
+
+/* the tools: one column for every sheet */
+.sheetsTools { flex: none; width: 8.5rem; display: flex; flex-direction: column; gap: 0.3rem; align-items: stretch; font-size: 0.85em; overflow-y: auto; }
+.sheetsTools label { display: flex; gap: 0.3rem; align-items: center; }
+.sheetsZoom { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: baseline; }
+.sheetsZoom .chip { min-width: 2rem; }
+
+/* the sheet outlines are not boxes: nothing on them takes the pointer */
+.sheetsCanvas .sheetOutline { pointer-events: none; }
+.sheetsCanvas .sheetName { fill: var(--ink); font-family: var(--mono); }
+.sheetsCanvas .paper { fill: none; stroke: var(--ink); stroke-width: 0.8; }
+.sheetsCanvas .margin { fill: none; stroke: var(--rule); stroke-width: 0.5; stroke-dasharray: 4 3; }
+.sheetsCanvas .grid { fill: none; stroke: var(--rule); stroke-width: 0.3; opacity: 0.6; }
+.sheetsCanvas .sheetOverlay { pointer-events: none; }
+.sheetsCanvas .sheetOverlay .grip { pointer-events: all; }
+
+.sheetsCanvas .port rect { stroke-width: 0.6; stroke: var(--ink); fill-opacity: 0.35; }
+.sheetsCanvas .port text { fill: var(--ink); font-family: var(--mono); pointer-events: none; }
+.sheetsCanvas.editable .port { cursor: grab; }
+.sheetsCanvas .port.dragging { cursor: grabbing; }
+.sheetsCanvas .port.dragging rect { fill-opacity: 0.6; }
+.sheetsCanvas .port.plan rect { fill: var(--accent); }
+.sheetsCanvas .port.elevation rect { fill: var(--ink); }
+.sheetsCanvas .port.three_d rect { fill: var(--ok); }
+.sheetsCanvas .port.schedule rect { fill: var(--rule); }
+.sheetsCanvas .port.other rect { fill: var(--fill-hover); }
+.sheetsCanvas .port.estimate rect { stroke-dasharray: 3 2; }
+.sheetsCanvas .port rect.view-crop { fill: none; stroke-dasharray: 1.5 1.5; stroke-width: 0.5; }
+.sheetsCanvas .port rect.annotation-crop { fill: none; stroke-dasharray: 5 2; stroke-width: 0.5; }
+.sheetsCanvas .port.clipped rect.box { stroke: var(--danger); stroke-width: 1.4; }
+.sheetsCanvas .port.tooBig rect { stroke: var(--danger); stroke-width: 2.5; }
+.sheetsCanvas .port.selected rect.box { stroke: var(--accent); stroke-width: 2.4; stroke-dasharray: none; }
+.sheetsCanvas .marquee { fill: var(--accent); fill-opacity: 0.12; stroke: var(--accent); stroke-width: 0.8; stroke-dasharray: 3 2; pointer-events: none; }
+
+/* the box being moved, drawn over the page when the pointer has left the drawing; it never takes the pointer */
+.sheetsGhost { position: fixed; z-index: 50; pointer-events: none; box-sizing: border-box; border: 1px solid var(--ink); opacity: 0.7;
+  font: 0.6rem var(--mono); color: var(--ink); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.sheetsGhost.plan { background: var(--accent); }
+.sheetsGhost.elevation { background: var(--ink); color: var(--bg, #fff); }
+.sheetsGhost.three_d { background: var(--ok); }
+.sheetsGhost.schedule { background: var(--rule); }
+.sheetsGhost.other { background: var(--fill-hover); }
