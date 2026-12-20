@@ -211,7 +211,7 @@ export function previewOf(record: SheetDrawing): Preview | null {
   const boxes = ports.map(({ p, port }) => {
     const b = p.bounding_box!;
     const kind = kindOf(p.vp_type);
-    return { port, minX: b.min_x, maxX: b.max_x, minY: b.min_y, maxY: b.max_y, kind, label: labelOf(p, kind), ...(kind === "schedule" && p.view?.room_number && { sub: p.view.room_number }), crops: cropRectangles(p) };
+    return { port, minX: b.min_x, maxX: b.max_x, minY: b.min_y, maxY: b.max_y, kind, label: labelOf(p, kind), ...((kind === "schedule" || kind === "elevation") && p.view?.room_number && { sub: p.view.room_number }), crops: cropRectangles(p) };
   });
   let width = record.size_mm?.width_mm ?? 0;
   let height = record.size_mm?.height_mm ?? 0;

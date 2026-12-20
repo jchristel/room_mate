@@ -357,6 +357,9 @@ describe("moving viewports", () => {
     // a schedule box carries its room's number to the drawing, for a second line under its label
     const sched = taskSheetPreviews(base({ kind: "create_rls_set", rls_set: { sheet_size: "a3", lead_room: "1", rooms: [{ room_id: "7", number: "00.07", name: "HALL" }], sheets: [{ views: [{ kind: "schedule", room_id: "7", centre_mm: [100, 100], size_mm: [50, 50] }] }] } }))[0]!;
     expect(previewOf(sched.record)!.boxes[0]!.sub).toBe("00.07");
+    // an elevation box carries it the same way
+    const elev = taskSheetPreviews(base({ kind: "create_rls_set", rls_set: { sheet_size: "a3", lead_room: "1", rooms: [{ room_id: "7", number: "00.07", name: "HALL" }], sheets: [{ views: [{ kind: "elevation", room_id: "7", marker_index: 0, centre_mm: [100, 100], size_mm: [50, 50] }] }] } }))[0]!;
+    expect(previewOf(elev.record)!.boxes[0]!.sub).toBe("00.07");
     // Revit reads what is stored, so the view drawn on sheet 2 is offered for saving there, at the centre drawn
     const { centres, to } = strandedViews(set);
     expect([...centres]).toEqual([["set:0:1", [-10, 100]]]);

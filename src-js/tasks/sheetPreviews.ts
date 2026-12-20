@@ -68,7 +68,7 @@ function setViewport(view: SetSheetView, plan: RlsSetPlan): ViewportInfo {
     vp_type: VP_TYPE[view.kind],
     bounding_box: { min_x: cx - w / 2, min_y: cy - h / 2, max_x: cx + w / 2, max_y: cy + h / 2 },
     centre_point: { x: cx, y: cy },
-    view: { view_scale: scale, marker_index: view.marker_index, ...(view.kind === "schedule" && { room_number: plan.rooms.find((r) => r.room_id === view.room_id)?.number }) },
+    view: { view_scale: scale, marker_index: view.marker_index, ...((view.kind === "schedule" || view.kind === "elevation") && { room_number: plan.rooms.find((r) => r.room_id === view.room_id)?.number }) },
   } as ViewportInfo;
 }
 

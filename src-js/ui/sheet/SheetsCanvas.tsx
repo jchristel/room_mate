@@ -70,6 +70,9 @@ export interface SheetsCanvasProps {
   /** A box may be moved onto another sheet: on the sheet its middle ends up on (true; off every sheet, nothing moves), or on the one
    * its middle is nearest to ("nearest"). Off: it stays on its own. */
   crossSheet?: boolean | "nearest";
+  /** The align buttons and the snap grid in the tools column. Off where the sheets are a preview and the layout is not worked at here
+   * (the viewer's set composer): a box still moves by drag, and zoom stays. */
+  alignTools?: boolean;
   /** The drawing is fitted to the height of its box too (the box must have a height of its own), not only its width. */
   fill?: boolean;
   /** Where the boxes ended up after a move or an align. Nothing is moved here: the caller changes its data and draws again. */
@@ -90,7 +93,7 @@ type Gesture =
   | { kind: "move"; anchor: string; x: number; y: number; dx: number; dy: number; moved: boolean; alone: boolean; cx: number; cy: number }
   | { kind: "marquee"; x0: number; y0: number; x1: number; y1: number; add: boolean };
 
-export function SheetsCanvas({ sheets, editable = false, crossSheet = false, fill = false, onMoves, onOutside, onExternalDrop, toolsExtra, caption, bare = false, className }: SheetsCanvasProps) {
+export function SheetsCanvas({ sheets, editable = false, crossSheet = false, fill = false, alignTools = true, onMoves, onOutside, onExternalDrop, toolsExtra, caption, bare = false, className }: SheetsCanvasProps) {
   const svg = useRef<SVGSVGElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const geoms: SheetGeom[] = sheets.map(({ width, height, inset }) => ({ width, height, ...(inset !== undefined && { inset }) }));
@@ -352,7 +355,7 @@ export function SheetsCanvas({ sheets, editable = false, crossSheet = false, fil
           {editable ? (
             <>
               <span className="meta">{chosen.size === 0 ? "Click a box to select it (shift adds; draw a box round several), drag to move." : `${chosen.size} selected`}</span>
-              {ALIGN_MODES.map((a) => (
+              {alignTools ? ALIGN_MODES.map((a) => (
                 <button
                   key={a.mode}
                   type="button"
@@ -363,8 +366,8 @@ export function SheetsCanvas({ sheets, editable = false, crossSheet = false, fil
                 >
                   {a.label}
                 </button>
-              ))}
-              <label title="Snap a dropped box to this grid, from the sheet's corner">
+              )) : null}
+              {alignTools ? <label title="Snap a dropped box to this grid, from the sheet's corner">
                 Grid{" "}
                 <select className="picker" value={grid} onChange={(e) => setGrid(Number(e.target.value))} aria-label="Snap grid">
                   {GRID_STEPS.map((g) => (
@@ -373,7 +376,7 @@ export function SheetsCanvas({ sheets, editable = false, crossSheet = false, fil
                     </option>
                   ))}
                 </select>
-              </label>
+              </label> : null}
             </>
           ) : null}
           <div className="sheetsZoom" role="group" aria-label="Zoom">

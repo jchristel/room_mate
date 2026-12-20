@@ -4,7 +4,7 @@
 //
 // Gestures (`SheetsCanvas`): drag a view from the list onto a sheet; click a view to select it (shift adds, a box drawn
 // round some selects them), drag the selection to move it, onto another sheet to move it there, or onto the list to
-// take it off. The tools at the right of the sheets align the selection and sets a grid to snap to. The list says what is waiting
+// take it off. The sheets are a preview here: the align and grid tools are not offered (the Tasks page lays a task out). The list says what is waiting
 // and what is left out.
 
 import { useEffect, useState } from "react";
@@ -275,6 +275,7 @@ export function RlsSetPanel({
             <SheetsCanvas
               sheets={canvasSheets(layout, byId, size, bigIds)}
               editable
+              alignTools={false}
               crossSheet
               fill
               onMoves={(moves) => setLayout(applyMoves(layout, moves))}
