@@ -1,4 +1,9 @@
+use roommate_shared::settings::BlueprintAuditPolicy;
+
+use super::support::face_of;
 use super::*;
+use crate::service::blueprint_geometry::Pt;
+use crate::service::blueprint_model::{Hosting, ItemClass, KitPart, Property};
 
 fn policy() -> BlueprintAuditPolicy {
     BlueprintAuditPolicy::default()
