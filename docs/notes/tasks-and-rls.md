@@ -128,16 +128,15 @@ leaves an empty list out of a task, so the page reads a task back with its lists
   **The audit judges them** (`blueprint_audit::supported`): a work plane family on a ceiling's underside, a floor's top or a level's
   plane is judged by plan point like a level based one (a level's plane reads face hosted, which is how a floor item placed on one is
   matched with its original on a floor). On House A's WC the drain went from `unsupported_host` to `in_place`; the diffuser reads
-  `no_code` because its TYPE has no `ItemCode`, a modelling matter. Any other face (roof, stairs, wall, another family) is still
-  `unsupported_host`. Height is not judged.
+  `no_code` because its TYPE has no `ItemCode`, a modelling matter. Any other face (roof, stairs, another family) is still
+  `unsupported_host`; a wall's is judged since 2026-12-20. Height is not judged.
   **A work plane family on a WALL's face** (a shower head; decided with the owner 2026-12-20: face based families are supported, whatever the
-  face belongs to, but not another family's face, and wall based or ceiling based host methods are a different thing). Built, **not run
-  in Revit**: `FaceKind::Wall` (host `Walls`, face hosted, a height as for any face), and the plug-in's `wall_face.find_wall_face_into_room`
+  face belongs to, but not another family's face, and wall based or ceiling based host methods are a different thing). **Run in Revit 2026-12-20**: a populate task added the shower mixer `HYTP_120` (blueprint ENS, item 4855672) to ENS 01.04 on a wall face, and the user confirmed the placement exact; the next push read it `in_place`, 0 mm and 0 degrees, paired by ledger.
+  Built as `FaceKind::Wall` (host `Walls`, face hosted, a height as for any face), and the plug-in's `wall_face.find_wall_face_into_room`
   takes, of the wall side faces within 100 mm of the item's point, the nearest vertical one that looks into the room
   (`Room.IsPointInRoom` 150 mm in front of it), because the SIDE is not captured; the family's X axis is turned to run along that face
-  (`direction_in_plane`). The earlier probe (2026-12-06) had reproduced a wall face exactly with the original's own face. House A's blueprints
-  hold no such item (the shower mixers are on a Generic Models face, another family's), so the test needs a wall face based family placed in a
-  room, a blueprint captured from it, and a populate into a room with the same wall. The audit still reads such an item `unsupported_host`.
+  (`direction_in_plane`). The earlier probe (2026-12-06) had reproduced a wall face exactly with the original's own face. The audit judges
+  such an item since 2026-12-20 (`blueprint_audit::supported`, wall added). Still not run in Revit: a populate into ANOTHER room's wall, and the refusal of a host based family.
   **A work plane family on a Level** (a tap, a floor box) is derived as `level` and placed on that level's plane at its height; no
   floor is searched for. Not run in Revit. **What a task does not place**, with the reason, is worked out in one place
   (`hosted_face::unplaced`) and rides on `TaskItem.unplaced` (the plug-in reports the words and places nothing) and on the resolver's
