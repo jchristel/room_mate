@@ -54,6 +54,10 @@ export interface BlueprintItem {
   /** Footprint in plan, mm: along the facing direction, then across it. */
   size_mm: [number, number];
   follows?: Follow | null;
+  /** How the family was hosted when captured (absent on a blueprint captured before it was recorded). */
+  hosting?: { placement_type?: string | null; host_kind?: string | null; face_hosted?: boolean } | null;
+  /** Height above the room's level, mm, where the capture measured one. */
+  height_mm?: number | null;
   properties: Property[];
   type_properties: Property[];
 }

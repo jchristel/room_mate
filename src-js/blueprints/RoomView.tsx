@@ -100,9 +100,11 @@ export function RoomView({ view, selected, onSelect }: { view: AuditView; select
   );
 }
 
-const verdictText = (v: ViewVerdict | undefined): string => {
+export const verdictText = (v: ViewVerdict | undefined): string => {
   if (!v) return "not judged";
-  const parts = [v.kind.replace(/_/g, " ")];
+  // "face hosted: wall" says what the flag is about; a bare "unsupported host" does not
+  const why = v.kind === "unsupported_host" && v.unsupported ? v.unsupported.replace(/_/g, " ") : "";
+  const parts = [why ? (v.host_kind ? `${why}: ${v.host_kind.replace(/s$/i, "").toLowerCase()}` : why) : v.kind.replace(/_/g, " ")];
   if (v.distance_mm !== undefined) parts.push(`${Math.round(v.distance_mm)} mm from its place`);
   if (v.turn_deg !== undefined && v.turn_deg > 0.5) parts.push(`turned ${Math.round(v.turn_deg)} degrees`);
   if (v.paired_by === "ledger") parts.push("placed by a RoomMate task");

@@ -36,6 +36,13 @@ import type {
 export const getTagFields = (project: string): Promise<readonly string[]> =>
   apiGet<unknown>(`/api/settings/resolve/${encodeURIComponent(project)}`).then(tagFieldsOf, () => DEFAULT_TAG_FIELDS);
 
+/** The property that holds an item's tag type code, `tag_type_code` in the project's settings; null when the project names none. */
+export const getTypeCodeProperty = (project: string): Promise<string | null> =>
+  apiGet<{ settings?: { tag_type_code?: unknown } }>(`/api/settings/resolve/${encodeURIComponent(project)}`).then(
+    (r) => (typeof r.settings?.tag_type_code === "string" && r.settings.tag_type_code.trim() ? r.settings.tag_type_code.trim() : null),
+    () => null,
+  );
+
 /** The colour the blueprint box is drawn in: `[appearance] blueprint_box`, else a blue. */
 export const DEFAULT_BOX_COLOUR = "#2563eb";
 export const getBoxColour = (project: string): Promise<string> =>

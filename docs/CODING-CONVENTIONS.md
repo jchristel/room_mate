@@ -132,7 +132,8 @@ helper is duplicated per module is unchanged.)
 - **A page keeps only what is its own**: its layout, its types, its rules (`model.ts`), its endpoints. Anything a second
   page needs goes to `src-js/ui/`, imported by relative path, and the page's copy is deleted, not left beside it.
 - **`ui/` holds** `common.ts` (the typed face of `static/common.js`), `api.ts` (`Sent`, `send`, `message`), `match.ts` (the one
-  filter rule: every word typed must be found), `Selection.tsx` (single or multiple choice), `ListPane.tsx` (the left pane
+  filter rule: every word typed must be found), `data-table.css` and `sortFilter.ts` (a table with sortable headings, a column filter row and
+  a selected row: the viewer's rooms grid and the blueprints page's item table, 2026-12-20), `Selection.tsx` (single or multiple choice), `ListPane.tsx` (the left pane
   of a list page: actions, filter box, preset chips, rows) and `sheet/` (the sheet drawing: `previewOf`, `SheetPreview` and
   its zoom).
 - **CSS has three layers**, loaded in this order by a page's `main.tsx`: `ui/base.css` (shell, buttons, chips, tags,

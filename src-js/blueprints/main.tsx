@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App.js";
 import "../ui/base.css";
 import "../ui/inspector.css";
+import "../ui/data-table.css";
 import "./style.css";
 
 const root = document.getElementById("root");

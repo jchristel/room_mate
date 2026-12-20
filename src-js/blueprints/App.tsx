@@ -24,6 +24,7 @@ import { Compliance } from "./Compliance.js";
 import { Impact } from "./Impact.js";
 import { BlueprintList } from "./BlueprintList.js";
 import { Canvas } from "./Canvas.js";
+import { ItemTable } from "./ItemTable.js";
 import { persistSelection, seedProjectId } from "../ui/common.js";
 import { Resizer, usePanelWidth } from "../ui/Resizer.js";
 import { attentionReasons } from "./common.js";
@@ -54,6 +55,8 @@ export function App() {
   const [showTags, setShowTags] = useState(false);
   // What the tags say: the project's `[tags] ffe`, the setting the main viewer's FF&E tags use.
   const [tagFields, setTagFields] = useState<readonly string[]>(DEFAULT_TAG_FIELDS);
+  // the property whose value is an item's tag type code (the project's `tag_type_code`), for the item table
+  const [typeCodeProperty, setTypeCodeProperty] = useState<string | null>(null);
   const [showExcluded, setShowExcluded] = useState(true);
   // The two side panels' widths: dragged by the handles, kept per browser, and the same on every view of this page.
   const [leftW, setLeftW] = usePanelWidth("blueprints-left", 272, 160, 520);
@@ -124,6 +127,7 @@ export function App() {
     if (projectId) {
       void api.getTagFields(projectId).then(setTagFields);
       void api.getBoxColour(projectId).then(setBoxColour);
+      void api.getTypeCodeProperty(projectId).then(setTypeCodeProperty);
     }
   }, [projectId]);
 
@@ -493,6 +497,7 @@ export function App() {
                           },
                         })}
                   />
+                  <ItemTable items={items} selected={selected} onSelect={select} typeCodeProperty={typeCodeProperty} />
                 </>
               ) : (
                 <p className="hint empty">{rows?.length ? "Choose a blueprint on the left." : "Make a blueprint from a room, or import one."}</p>

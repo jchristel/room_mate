@@ -16,6 +16,9 @@ export interface ViewVerdict {
   turn_deg?: number;
   paired_by?: "count" | "ledger";
   side?: "layout" | "room";
+  /** For an unsupported host: why, and for a face hosted one what the face belongs to (`Walls`). */
+  unsupported?: string;
+  host_kind?: string;
 }
 
 export interface ViewProperty {
@@ -101,8 +104,8 @@ export function lookOf(kind: string): Look {
 export interface Drawn {
   /** Each element with its look and its verdict. An element no verdict names is not judged. */
   elements: { element: ViewElement; look: Look; verdict: ViewVerdict | undefined }[];
-  /** Each blueprint item that is missing or moved, drawn at the place the blueprint gives it. */
-  places: { placement: ViewPlacement; look: "missing" | "moved"; verdict: ViewVerdict }[];
+  /** Each blueprint item that is missing or moved, drawn at the place the blueprint gives it, and each the audit does not judge (a wall face item, no code): nothing in the room stands for it, so it would otherwise be nowhere. */
+  places: { placement: ViewPlacement; look: "missing" | "moved" | "unjudged"; verdict: ViewVerdict }[];
 }
 
 export function drawn(view: AuditView): Drawn {
@@ -117,7 +120,7 @@ export function drawn(view: AuditView): Drawn {
   for (const p of view.placements) {
     const v = byItem.get(p.item_id);
     const look = v ? lookOf(v.kind) : undefined;
-    if (v && (look === "missing" || look === "moved")) places.push({ placement: p, look, verdict: v });
+    if (v && (look === "missing" || look === "moved" || look === "unjudged")) places.push({ placement: p, look, verdict: v });
   }
   return {
     elements: view.room_elements.map((element) => {

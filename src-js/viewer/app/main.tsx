@@ -12,6 +12,7 @@ import { allHandles } from "./zoneRegistry.js";
 import { elementsOnStorey, layerPayload } from "./layers.js";
 import { getState } from "./store.js";
 import "../../ui/inspector.css";
+import "../../ui/data-table.css";
 import "./viewer.css";
 
 // A console handle, and a deliberate one.

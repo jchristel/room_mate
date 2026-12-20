@@ -799,17 +799,6 @@
      the grid purely "whatever is left over". */
   #gridBand { flex: 1 1 0; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
   #gridBand.hidden { display: none; }
-  #gridBar {
-    flex: 0 0 auto; display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem;
-    padding: 0.3rem 1.25rem; font-size: 0.7rem; letter-spacing: 0.06em;
-    border-bottom: 1px solid var(--rule);
-  }
-  #gridBar label { cursor: pointer; }
-  #gridBar .count { margin-left: auto; color: var(--accent); font-size: 0.66rem; }
-  #gridBar button {
-    font-family: var(--mono); font-size: 0.66rem; background: var(--paper);
-    color: var(--ink); border: 1px solid var(--ink); padding: 0.15rem 0.4rem; cursor: pointer;
-  }
   /* The collapse toggle reads as the bar's label, not a button — matching the
      band-1 blocks' ▾/▸ heads rather than the Clear/Download controls beside it. */
   #gridBar button.grid-collapse {
@@ -821,27 +810,8 @@
      and the band stops flex-filling, so band 1 (or, via the region shrinking
      to its strips, the plans) reclaims the space. */
   #gridBand.collapsed { flex: 0 0 auto; }
-  #gridBand.collapsed #gridScroll,
+  #gridBand.collapsed .dataScroll,
   #gridBand.collapsed #gridEmpty { display: none; }
-  /* The scroll container for BOTH axes: rows scroll vertically (windowed —
-     only the visible slice is in the DOM), columns horizontally when model +
-     dRofus are shown together. */
-  #gridScroll { flex: 1 1 auto; overflow: auto; min-height: 0; min-width: 0; }
-  /* table-layout:fixed is load-bearing for windowing: content-derived widths
-     would jitter as rows swap in and out, since only the visible slice is
-     ever measured. */
-  #gridTable { border-collapse: collapse; table-layout: fixed; font-size: 0.68rem; }
-  #gridTable th, #gridTable td {
-    width: 8rem; max-width: 8rem; padding: 0.15rem 0.4rem; text-align: left;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    border-right: 1px solid var(--rule);
-  }
-  #gridTable td { border-bottom: 1px solid var(--rule); }
-  #gridTable thead th {
-    position: sticky; background: var(--paper); z-index: 2;
-    font-weight: 600; text-transform: uppercase; font-size: 0.6rem;
-    letter-spacing: 0.06em; cursor: pointer; user-select: none;
-  }
   /* Two header rows: the source group spans its columns, names sit beneath.
      The group label is pinned to the left of the *scroll viewport* rather
      than centred in its span — a span 48 columns wide centres its label
@@ -855,32 +825,11 @@
   /* Reference-source columns (dRofus, or any other configured source)
      tinted as a block, so the "separate sub-object, never merged" boundary
      is visible rather than implied. */
-  #gridTable .src-reference { background: color-mix(in srgb, var(--accent) 7%, var(--paper)); }
+  .dataTable .src-reference { background: color-mix(in srgb, var(--accent) 7%, var(--paper)); }
   /* A reference-source column with no Revit counterpart in row 2 of the CSV
      (only known for dRofus -- see detectReferenceSources): shown, visibly
      distinguished, never hidden (see field coverage). */
   #gridTable thead th.unmapped { font-style: italic; opacity: 0.75; }
-  #gridTable thead th.sorted::after { content: " ▾"; color: var(--accent); }
-  #gridTable thead th.sorted.asc::after { content: " ▴"; }
-  #gridTable tbody tr { cursor: pointer; }
-  #gridTable tbody tr:hover td { background: var(--fill); }
-  /* The selected room's row, however it was selected -- a row click or a click
-     on the plan. A tint AND a rule, because the tint alone is lost under the
-     hover state and the rule alone is lost among 40 columns of hairlines. The
-     error cell keeps its own background: a flagged cell in a selected row is
-     still the thing worth looking at. */
-  #gridTable tbody tr.selected td { background: color-mix(in srgb, var(--accent) 16%, var(--paper)); }
-  #gridTable tbody tr.selected td.err { background: color-mix(in srgb, var(--error) 45%, transparent); }
-  #gridTable tbody tr.selected td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
-  /* A cell the QA report disagrees on, marked in place — the (room, field)
-     address compute_validation already produces IS a (row, column) here. */
-  #gridTable td.err { color: var(--accent); font-weight: 600; background: color-mix(in srgb, var(--error) 45%, transparent); }
-  #gridTable tr.spacer td { padding: 0; border: none; }
-  #gridFilters input {
-    font-family: var(--mono); font-size: 0.62rem; width: 100%;
-    background: var(--paper); color: var(--ink);
-    border: 1px solid var(--rule); padding: 0.1rem 0.2rem;
-  }
   #gridEmpty { padding: 0.6rem 1.25rem; font-size: 0.7rem; opacity: 0.6; }
 
   /* React mounts into `#root`, so the PAGE GRID has to live there: <body> now

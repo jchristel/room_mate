@@ -8,13 +8,14 @@
 //
 // The table shows ten rows and scrolls, and each column has a filter box that follows the one rule every filter here
 // follows (`ui/match.ts`: every word typed must be found). One row is selected at a time; its room is drawn below
-// (`RoomView`, from `.../audit-view`) with a panel for the properties of the item clicked.
+// (`RoomView`, from `.../audit-view`) with a panel for the properties of the item clicked and, under it, the room's FF&E as a table (`RoomTable`) that shares the selection.
 
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 
 import * as api from "./api.js";
 import { Resizer, usePanelWidth } from "../ui/Resizer.js";
 import { ElementPanel, RoomLegend, RoomView, type Selected } from "./RoomView.js";
+import { RoomTable } from "./RoomTable.js";
 import type { AuditView } from "./roomLooks.js";
 import { colourOf, columns, scoreText, type RoomCompliance } from "../ui/compliance.js";
 import { matchesAll } from "../ui/match.js";
@@ -244,6 +245,7 @@ export function Compliance({ project, blueprint, onClose }: { project: string; b
                     <Resizer side="right" width={panelW} onChange={setPanelW} label="Resize the item panel" className="in-view" />
                     <ElementPanel view={view} selected={selected} act={act} />
                   </div>
+                  <RoomTable view={view} selected={selected} onSelect={setSelected} />
                 </>
               ) : null}
             </section>
