@@ -254,6 +254,7 @@ export function previewOf(record: SheetDrawing): Preview | null {
       h: b.maxY - b.minY,
       kind: b.kind,
       label: b.label,
+      ...(b.sub && { sub: b.sub }),
       ...(measured && clips(b, width, height) && { clipped: true }),
       ...(b.crops && { crop: rect(b.crops.view), annotation: rect(b.crops.annotation) }),
     })),

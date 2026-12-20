@@ -354,6 +354,9 @@ describe("moving viewports", () => {
     // 470 on sheet 1 is 470 - (420 + 60) = -10 on sheet 2, which is not whole on it; 10 mm past its left edge
     expect(second!.record.sheet.view_ports![1]!.centre_point).toEqual({ x: -10, y: 100 });
     expect(sheetStatus(set).clipped).toBe(1);
+    // a schedule box carries its room's number to the drawing, for a second line under its label
+    const sched = taskSheetPreviews(base({ kind: "create_rls_set", rls_set: { sheet_size: "a3", lead_room: "1", rooms: [{ room_id: "7", number: "00.07", name: "HALL" }], sheets: [{ views: [{ kind: "schedule", room_id: "7", centre_mm: [100, 100], size_mm: [50, 50] }] }] } }))[0]!;
+    expect(previewOf(sched.record)!.boxes[0]!.sub).toBe("00.07");
     // Revit reads what is stored, so the view drawn on sheet 2 is offered for saving there, at the centre drawn
     const { centres, to } = strandedViews(set);
     expect([...centres]).toEqual([["set:0:1", [-10, 100]]]);
