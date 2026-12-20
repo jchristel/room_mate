@@ -41,6 +41,8 @@ export interface CanvasBoxView {
   /** What colours it: plan, elevation, three_d, schedule or other. */
   kind: string;
   label: string;
+  /** A second line, centred under the label. */
+  sub?: string;
   tip?: string;
   /** More classes: estimate, tooBig, clipped. */
   className?: string;
@@ -310,9 +312,14 @@ export function SheetsCanvas({ sheets, editable = false, crossSheet = false, fil
                   <title>{v.tip ?? v.label}</title>
                   <rect className="box" x={x} y={y} width={v.w} height={v.h} />
                   {v.extra ? <g transform={`translate(${(origins[b.sheet] ?? 0) + (drag ? moving.dx : 0)} ${drag ? moving.dy : 0})`}>{v.extra}</g> : null}
-                  <text x={x + v.w / 2} y={y + v.h / 2} fontSize={fontSize(v)} textAnchor="middle" dominantBaseline="central">
+                  <text x={x + v.w / 2} y={y + v.h / 2 - (v.sub ? fontSize(v) * 0.6 : 0)} fontSize={fontSize(v)} textAnchor="middle" dominantBaseline="central">
                     {v.label}
                   </text>
+                  {v.sub ? (
+                    <text x={x + v.w / 2} y={y + v.h / 2 + fontSize(v) * 0.6} fontSize={fontSize(v)} textAnchor="middle" dominantBaseline="central">
+                      {v.sub}
+                    </text>
+                  ) : null}
                 </g>
               );
             })}

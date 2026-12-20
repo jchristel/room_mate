@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 
 import { SheetsPreview } from "../ui/sheet/SheetPreview.js";
 import { aimsBody, movesBody, type Aims, type Centres, type Relocated } from "./saveBodies.js";
-import { sheetStatus, taskSheetPreviews } from "./sheetPreviews.js";
+import { sheetStatus, strandedViews, taskSheetPreviews } from "./sheetPreviews.js";
 import type { CameraAimsBody, Task, ViewportMovesBody } from "./types.js";
 
 export interface SheetsProps {
@@ -35,7 +35,13 @@ export function TaskSheets({ task, busy, onMoveViewports, onAimCameras }: Sheets
   const fit = sheetStatus(t, draft, aims, onto);
   // only a task still waiting in the queue: a session holds the others and a finished one is history
   const editable = t.state === "queued" && (t.kind === "create_rls" || t.kind === "create_rls_set");
-  const body = movesBody(t, draft, onto);
+  // views saved past their sheet's edge are drawn on the sheet they are nearest to, so saving puts them there for Revit
+  const stranded = editable && t.kind === "create_rls_set" ? strandedViews(t) : null;
+  const body = movesBody(
+    t,
+    new Map([...(stranded?.centres ?? []), ...draft]),
+    new Map([...(stranded?.to ?? []), ...onto]),
+  );
   const moved = (t.rls?.viewport_moves?.length ?? 0) > 0;
   // the 3D views can be aimed on a task that kept its room's outline, which the server turns them over again against
   const aimable = editable && t.kind === "create_rls" && (t.rls?.room_outline?.length ?? 0) >= 3 && (t.rls?.three_ds?.length ?? 0) > 0;
@@ -50,6 +56,11 @@ export function TaskSheets({ task, busy, onMoveViewports, onAimCameras }: Sheets
           ? "The sheets as the set lays them out. Schedule and 3D sizes are estimates: Revit decides them."
           : "The template's viewports on the paper the task asks for, where the template puts them. The plan, the elevations and the 3D views are sized for this room; schedules keep the template's size, which Revit decides."}
       </p>
+      {stranded && stranded.to.size > 0 ? (
+        <p className="banner error">
+          ⚠ {stranded.to.size} viewport{stranded.to.size === 1 ? " was" : "s were"} saved past the edge of {stranded.to.size === 1 ? "its" : "their"} sheet and {stranded.to.size === 1 ? "is" : "are"} drawn on the sheet nearest. Revit places what is saved, so press Save positions to put {stranded.to.size === 1 ? "it" : "them"} there.
+        </p>
+      ) : null}
       {fit.state === "clipping" ? (
         <p className="banner error">
           ⚠ {fit.clipped} viewport{fit.clipped === 1 ? "" : "s"} past the sheet's edge (outlined in red). Revit will place {fit.clipped === 1 ? "it" : "them"} there.

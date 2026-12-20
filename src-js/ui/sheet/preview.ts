@@ -37,6 +37,8 @@ export interface PreviewBox {
   h: number;
   kind: PortKind;
   label: string;
+  /** A second line under the label (a schedule's room number). */
+  sub?: string;
   /** The box reaches past the paper's edge (only judged when the paper size is measured). */
   clipped?: boolean;
   /** The view crop and the annotation crop round it, drawn dashed, when the view has one on (see `cropRectangles`). */
@@ -209,7 +211,7 @@ export function previewOf(record: SheetDrawing): Preview | null {
   const boxes = ports.map(({ p, port }) => {
     const b = p.bounding_box!;
     const kind = kindOf(p.vp_type);
-    return { port, minX: b.min_x, maxX: b.max_x, minY: b.min_y, maxY: b.max_y, kind, label: labelOf(p, kind), crops: cropRectangles(p) };
+    return { port, minX: b.min_x, maxX: b.max_x, minY: b.min_y, maxY: b.max_y, kind, label: labelOf(p, kind), ...(kind === "schedule" && p.view?.room_number && { sub: p.view.room_number }), crops: cropRectangles(p) };
   });
   let width = record.size_mm?.width_mm ?? 0;
   let height = record.size_mm?.height_mm ?? 0;

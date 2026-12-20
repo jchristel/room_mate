@@ -68,7 +68,7 @@ function setViewport(view: SetSheetView, plan: RlsSetPlan): ViewportInfo {
     vp_type: VP_TYPE[view.kind],
     bounding_box: { min_x: cx - w / 2, min_y: cy - h / 2, max_x: cx + w / 2, max_y: cy + h / 2 },
     centre_point: { x: cx, y: cy },
-    view: { view_scale: scale, marker_index: view.marker_index },
+    view: { view_scale: scale, marker_index: view.marker_index, ...(view.kind === "schedule" && { room_number: plan.rooms.find((r) => r.room_id === view.room_id)?.number }) },
   } as ViewportInfo;
 }
 
@@ -171,6 +171,30 @@ export function fitToRoom(sheet: SheetRecord["sheet"], rls: RlsPlan | undefined,
     return p;
   });
   return { ...sheet, view_ports };
+}
+
+/**
+ * Set views saved with a centre past their own sheet's edge, which the drawing shows on the sheet they are nearest to
+ * (`taskSheetPreviews`): the centre on that sheet and the sheet. Revit reads what is STORED, so until these are saved
+ * it would put them all on the sheet they were saved on, not where the page draws them.
+ */
+export function strandedViews(task: Task): { centres: Centres; to: Relocated } {
+  const centres = new Map<string, [number, number]>();
+  const to = new Map<string, number>();
+  const set = task.rls_set;
+  const size = set?.paper_mm ? { width_mm: set.paper_mm[0], height_mm: set.paper_mm[1] } : paperOf(set?.sheet_size ?? "");
+  if (!set || !size) return { centres, to };
+  const geoms = set.sheets.map(() => ({ width: size.width_mm, height: size.height_mm }));
+  const origins = originsOf(geoms);
+  set.sheets.forEach((s, from) =>
+    s.views.forEach((v, j) => {
+      const near = nearestSheet(geoms, (origins[from] ?? 0) + v.centre_mm[0], size.height_mm - v.centre_mm[1]) ?? from;
+      if (near === from) return;
+      centres.set(setKey(from, j), [v.centre_mm[0] + (origins[from] ?? 0) - (origins[near] ?? 0), v.centre_mm[1]]);
+      to.set(setKey(from, j), near);
+    }),
+  );
+  return { centres, to };
 }
 
 /**

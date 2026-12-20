@@ -77,6 +77,7 @@ export function SheetsPreview({ sheets, onAim, onMove, crossSheet, single, compa
       h: b.h,
       kind: b.kind,
       label: b.label,
+      ...(b.sub && { sub: b.sub }),
       ...(b.clipped && { className: "clipped" }),
       ...((b.crop || b.annotation) && {
         extra: (

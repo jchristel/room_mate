@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { previewOf } from "../ui/sheet/preview.js";
 import { aimed, boxExtent, headingOf } from "./camera.js";
 import { aimsBody, movesBody } from "./saveBodies.js";
-import { fitToRoom, sheetStatus, paperOf, taskSheetPreviews } from "./sheetPreviews.js";
+import { fitToRoom, sheetStatus, paperOf, strandedViews, taskSheetPreviews } from "./sheetPreviews.js";
 import type { Task } from "./types.js";
 
 const base = (over: Partial<Task>): Task =>
@@ -354,7 +354,10 @@ describe("moving viewports", () => {
     // 470 on sheet 1 is 470 - (420 + 60) = -10 on sheet 2, which is not whole on it; 10 mm past its left edge
     expect(second!.record.sheet.view_ports![1]!.centre_point).toEqual({ x: -10, y: 100 });
     expect(sheetStatus(set).clipped).toBe(1);
-    // saved as it is: nothing changed, nothing to save
-    expect(movesBody(set, new Map())).toBeNull();
+    // Revit reads what is stored, so the view drawn on sheet 2 is offered for saving there, at the centre drawn
+    const { centres, to } = strandedViews(set);
+    expect([...centres]).toEqual([["set:0:1", [-10, 100]]]);
+    expect([...to]).toEqual([["set:0:1", 1]]);
+    expect(movesBody(set, centres, to)).toEqual({ set_moves: [{ sheet: 0, view: 1, centre_mm: [-10, 100], to_sheet: 1 }] });
   });
 });
