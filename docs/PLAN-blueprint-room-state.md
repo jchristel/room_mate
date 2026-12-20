@@ -11,7 +11,7 @@ Revit model; the type-code parameter is the content identity; tolerances are set
 turn); only elements the ledger proves are ours are ever removed; an update is chosen room by room with "all not overridden"
 as a quick choice; a host whose kit differs is never `in_place`; **a nested family can only be changed through its host**, and
 **a kit change is reported and never acted on, and reloading a family is refused** (section 5.4); **the first iteration supports level-based and work-plane
-(level) placement only**, wall-hosted and face-hosted items are flagged and left alone (section 5.6); **an item with no type
+(level) placement only**, a face hosted item is judged only on a ceiling, floor, level or wall face and a wall hosted one is flagged and left alone (section 5.6); **an item with no type
 code is flagged and nothing else** (section 5.1).
 
 ## 1. What this builds on
@@ -279,7 +279,7 @@ code and the tolerances. What is not: **height** is only in the properties, so c
 ### 5.6 Scope of the first iteration: level-based and work-plane (level) placement only
 
 Wall-hosted and face-hosted families (switches, sockets, rails, anything on a wall face or an element face) are **not
-supported**. *Widened 2026-12-06 and 07 (`blueprint_audit::supported`): a work-plane family on a ceiling, a floor or a
+supported**. *Widened 2026-12-06 and 07 (`blueprint_audit::supported`): a work-plane family on a ceiling, a floor, a wall's face (2026-12-20) or a
 level's plane, and a line based family on one of those, are judged and placed. The rest of this section is as first
 decided.* They need a host wall or face, which this plan's plan-point comparison cannot judge, and the host may itself be
 changed by the same update.

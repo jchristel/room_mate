@@ -40,7 +40,7 @@ pub use reads::{audit_assignment, audit_basis, audit_content, read_ffe, Assignme
 pub use view::{audit_view, AuditView};
 
 /// The family placement types an item can have and still be judged by a point in plan: sitting on a level, or
-/// on a work plane that is a level. Anything else hangs on something the plan point cannot judge.
+/// on a work plane that is a level, a ceiling, a floor or a wall face (`supported`). Anything else hangs on something the plan point cannot judge.
 const LEVEL_PLACEMENTS: [&str; 3] = ["OneLevelBased", "TwoLevelsBased", "WorkPlaneBased"];
 
 /// Why an item is not judged (`unsupported_host`). A reason a person can act on, never a bare "no".
@@ -50,7 +50,7 @@ pub enum Unsupported {
     /// The model did not say how the family is placed (an older snapshot, or an older duHast): cannot tell,
     /// which is not the same as level-based.
     PlacementUnknown,
-    /// Hosted on a wall, a line or something else the plan point cannot judge.
+    /// Hosted by a method the plan point cannot judge: a wall or ceiling to host it, a line, or something else.
     Placement,
     /// Hosted on a face of another element (a ceiling, a roof, stairs, another family).
     FaceHosted,
