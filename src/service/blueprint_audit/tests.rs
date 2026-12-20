@@ -358,15 +358,15 @@ fn supported_needs_the_placement_type_and_the_host_together() {
     assert_eq!(Support::Yes, h(Some("OneLevelBased"), Some("Levels"), false));
     // The cases measured on a real model that one fact alone gets wrong:
     assert_eq!(Support::No(Unsupported::FaceHosted), h(Some("WorkPlaneBased"), None, true));
-    for host in ["Roofs", "Stairs", "Walls", "Generic Models"] {
+    for host in ["Roofs", "Stairs", "Generic Models"] {
         assert_eq!(
             Support::No(Unsupported::FaceHosted),
             h(Some("WorkPlaneBased"), Some(host), true),
             "{host}"
         );
     }
-    // a ceiling's underside, a floor's top and a level's plane (where a floor item is placed) are judged by plan point
-    for host in ["Ceilings", "Floors", "Levels", " ceilings "] {
+    // a ceiling's underside, a floor's top, a wall's face and a level's plane (where a floor item is placed) are judged by plan point
+    for host in ["Ceilings", "Floors", "Levels", " ceilings ", "Walls"] {
         assert_eq!(Support::Yes, h(Some("WorkPlaneBased"), Some(host), true), "{host}");
     }
     assert_eq!(
@@ -810,4 +810,20 @@ fn nothing_is_retired_in_a_room_the_blueprint_does_not_fit() {
     let dropped = placed_for(element("2", Some("GUARD"), (3000.0, 0.0)), "gone");
     let a = audit(&[], &[dropped], false, &policy());
     assert!(a.verdicts.iter().all(|v| v.kind != VerdictKind::Retired));
+}
+
+#[test]
+fn a_face_hosted_flag_names_what_the_face_belongs_to() {
+    let h = |k: Option<&str>| Hosting {
+        placement_type: Some("WorkPlaneBased".into()),
+        host_kind: k.map(str::to_string),
+        face_hosted: true,
+    };
+    assert_eq!(Some("Walls".to_string()), face_of(Unsupported::FaceHosted, Some(&h(Some(" Walls ")))));
+    assert_eq!(None, face_of(Unsupported::FaceHosted, Some(&h(None))), "the model did not say");
+    assert_eq!(
+        None,
+        face_of(Unsupported::Placement, Some(&h(Some("Walls")))),
+        "only a face hosted flag says it"
+    );
 }

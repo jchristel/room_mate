@@ -207,6 +207,7 @@ mod tests {
             paired_by: None,
             seen_mm: None,
             origin_mm: None,
+            host_kind: None,
         };
         Audit {
             state,

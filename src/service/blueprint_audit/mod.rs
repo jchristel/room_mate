@@ -101,13 +101,15 @@ pub fn supported(hosting: Option<&Hosting>) -> Support {
         return Support::No(Unsupported::Placement);
     }
     if h.face_hosted {
-        // A work plane family on the underside of a ceiling, the top of a floor or a level's plane stands where its plan point
+        // A work plane family on the underside of a ceiling, the top of a floor, a wall's face or a level's plane stands where its plan point
         // is, like a level based one, and a populate task places it there (`service::hosted_face`). A level's plane reads
         // face hosted too, so the copy of a floor item placed on one is judged against the original. HEIGHT is not judged, as for
-        // every item. Any other face (a roof, stairs, another family, a wall) still hangs on something the plan point cannot judge.
+        // every item. Any other face (a roof, stairs, another family) still hangs on something the plan point cannot judge.
         let plane_or_horizontal_face = placement == "WorkPlaneBased"
             && h.host_kind.as_deref().is_some_and(|k| {
-                ["ceilings", "floors", "levels"].iter().any(|face| k.trim().eq_ignore_ascii_case(face))
+                ["ceilings", "floors", "levels", "walls"]
+                    .iter()
+                    .any(|face| k.trim().eq_ignore_ascii_case(face))
             });
         return if plane_or_horizontal_face {
             Support::Yes
@@ -320,6 +322,10 @@ pub struct Verdict {
     pub side: Option<Side>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unsupported: Option<Unsupported>,
+    /// For a `face_hosted` flag: what the face belongs to as the model names it (`Walls`, `Roofs`, `Stairs`...), so a person
+    /// reads "face hosted: wall" and not a bare "unsupported host". Absent when the model did not say, or for another reason.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub host_kind: Option<String>,
     /// For a matched pair: whether the two hosts carry the same parts.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub kit: Option<KitState>,
@@ -540,6 +546,7 @@ fn verdict_for_element(kind: VerdictKind, e: &Element) -> Verdict {
         turn_deg: None,
         side: None,
         unsupported: None,
+        host_kind: None,
         kit: None,
         mirror_differs: false,
         parameters_differ: Vec::new(),
@@ -575,6 +582,7 @@ fn verdict_for_item(kind: VerdictKind, l: &Layout) -> Verdict {
         turn_deg: None,
         side: None,
         unsupported: None,
+        host_kind: None,
         kit: None,
         mirror_differs: false,
         parameters_differ: Vec::new(),
@@ -597,6 +605,21 @@ fn flag(kind: VerdictKind, side: Side, why: Option<Unsupported>, mut v: Verdict)
     v
 }
 
+/// What a face hosted item's face belongs to, as the model names it, for the flag's text.
+fn face_of(why: Unsupported, hosting: Option<&Hosting>) -> Option<String> {
+    (why == Unsupported::FaceHosted)
+        .then(|| hosting.and_then(|h| h.host_kind.as_deref()).map(|k| k.trim().to_string()))
+        .flatten()
+        .filter(|k| !k.is_empty())
+}
+
+/// The `unsupported_host` flag for one side: why, and for a face hosted one what the face belongs to.
+fn unsupported(side: Side, why: Unsupported, hosting: Option<&Hosting>, v: Verdict) -> Verdict {
+    let mut v = flag(VerdictKind::UnsupportedHost, side, Some(why), v);
+    v.host_kind = face_of(why, hosting);
+    v
+}
+
 /// Set a layout against a room's elements.
 ///
 /// `judge_location` is false when the blueprint does not fit the room, so the layout has no positions: the
@@ -611,10 +634,10 @@ pub fn audit(layout: &[Layout], elements: &[Element], judge_location: bool, poli
     let mut items: Vec<&Layout> = Vec::new();
     for l in layout {
         match l.support() {
-            Support::No(why) => verdicts.push(flag(
-                VerdictKind::UnsupportedHost,
+            Support::No(why) => verdicts.push(unsupported(
                 Side::Layout,
-                Some(why),
+                why,
+                l.hosting.as_ref(),
                 verdict_for_item(VerdictKind::UnsupportedHost, l),
             )),
             support => {
@@ -649,10 +672,10 @@ pub fn audit(layout: &[Layout], elements: &[Element], judge_location: bool, poli
             continue;
         }
         match supported(Some(&e.hosting)) {
-            Support::No(why) => verdicts.push(flag(
-                VerdictKind::UnsupportedHost,
+            Support::No(why) => verdicts.push(unsupported(
                 Side::Room,
-                Some(why),
+                why,
+                Some(&e.hosting),
                 verdict_for_element(VerdictKind::UnsupportedHost, e),
             )),
             _ if e.code.is_none() => {
