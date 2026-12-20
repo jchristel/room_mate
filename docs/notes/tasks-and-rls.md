@@ -54,8 +54,8 @@ leaves an empty list out of a task, so the page reads a task back with its lists
 ## Applying a task: what the button does and leaves out
 
 - **A family not in the model is loaded from `ROOMMATE_FAMILY_LIBRARY`** (a folder of `<family>.rfa`), else it is a
-  warning. Items are placed on the room's level with the facing's rotation; wall-hosted ones go on the nearest wall
-  within 450 mm; face and work plane based ones are reported, not placed. Instance and type parameters are not applied.
+  warning. Items are placed on the room's level with the facing's rotation; (this line is the first version: since 2026-12-05 face based items are placed, and since 2026-12-20 a HOST based family, one that needs a wall or ceiling, is
+  reported and not placed: only face based families are supported, whatever their face belongs to). Instance and type parameters are not applied.
 - **The first populate run** (2026-12-06, House A WC 01.11, 15 items): 13 placed, each at the original's point and facing, 2 work-plane
   families refused. Only 6 hosts were read back in the room. (a) Seven were put by Revit in the hall, the pantry or no room: the
   washbasin's nested trap came out on the other side of its origin, so that original is taken to be mirrored or flipped, which nothing
@@ -130,15 +130,22 @@ leaves an empty list out of a task, so the page reads a task back with its lists
   matched with its original on a floor). On House A's WC the drain went from `unsupported_host` to `in_place`; the diffuser reads
   `no_code` because its TYPE has no `ItemCode`, a modelling matter. Any other face (roof, stairs, wall, another family) is still
   `unsupported_host`. Height is not judged.
+  **A work plane family on a WALL's face** (a shower head; decided with the owner 2026-12-20: face based families are supported, whatever the
+  face belongs to, but not another family's face, and wall based or ceiling based host methods are a different thing). Built, **not run
+  in Revit**: `FaceKind::Wall` (host `Walls`, face hosted, a height as for any face), and the plug-in's `wall_face.find_wall_face_into_room`
+  takes, of the wall side faces within 100 mm of the item's point, the nearest vertical one that looks into the room
+  (`Room.IsPointInRoom` 150 mm in front of it), because the SIDE is not captured; the family's X axis is turned to run along that face
+  (`direction_in_plane`). The earlier probe (2026-12-06) had reproduced a wall face exactly with the original's own face. House A's blueprints
+  hold no such item (the shower mixers are on a Generic Models face, another family's), so the test needs a wall face based family placed in a
+  room, a blueprint captured from it, and a populate into a room with the same wall. The audit still reads such an item `unsupported_host`.
   **A work plane family on a Level** (a tap, a floor box) is derived as `level` and placed on that level's plane at its height; no
   floor is searched for. Not run in Revit. **What a task does not place**, with the reason, is worked out in one place
   (`hosted_face::unplaced`) and rides on `TaskItem.unplaced` (the plug-in reports the words and places nothing) and on the resolver's
   `Placed.unplaced` (the viewer's Blueprint tool marks them, a checkbox that shows only when a room has any): two level based, line
-  based, a family on another family's face, a roof, stairs, a wall's face, a host based family on a ceiling (a fan: the plug-in would
-  have put it on the nearest wall), a ceiling or floor item with no readable height, and no host. A blueprint that recorded no hosting
+  based, a family on another family's face, a roof, stairs, any host based family (needs a wall or ceiling to host it: `NotPlaced::HostBased`, 2026-12-20; the nearest-wall path
+  is gone), a ceiling or floor item with no readable height, and no host. A blueprint that recorded no hosting
   is never flagged (cannot be told). On House A only BED 01's ceiling fan is flagged. **Of interest next**: line based families (3 on
-  House A; a blueprint stores recipes against edges and a line has two ends, so it needs a design first) and a wall's face (needs the
-  normal captured). The highlight is in the viewer's tool only, not the blueprints page; it was driven headless 2026-12-06 (BED 01 in 01.06: 38 items
+  House A; a blueprint stores recipes against edges and a line has two ends, so it needs a design first) and (done 2026-12-20, below) a wall's face. The highlight is in the viewer's tool only, not the blueprints page; it was driven headless 2026-12-06 (BED 01 in 01.06: 38 items
   drawn, none marked until ticked, the fan marked after, its reason in the tooltip). The viewer starts on LEVEL 02, which has no rooms:
   the overlay draws only on the room's storey. **Line based, the plan**: the export already has the curve's two ends
   (`location_curve`) but the server's `Item` keeps only the midpoint; each end can be a `Placement` against the room's edges, as a point
@@ -323,7 +330,7 @@ checked before anything is made, then one transaction group per task (`duHast...
   by family: of 514 House A blueprint items 459 record both, 53 only the elevation, 2 neither; 57 are off their level), with a warning
   where it ends up elsewhere. A blueprint records no height of its own and the audit judges none. **Run in Revit** (2026-12-05) for a
   table set to 300 through `Offset from Host` and a chair at 0 with only `Elevation from Level`; **a non-zero height on a family with only
-  the elevation, and the wall-hosted path, have not been run**. The level elevation duHast puts in the rooms export has not been checked against this.
+  the elevation, **; the wall-hosted path no longer exists. The level elevation duHast puts in the rooms export has not been checked against this.
 - **An elevation's crop box is bottom-aligned with THIS room's floor** (the room's level elevation plus its Base Offset, `ROOM_LOWER_OFFSET`),
   **unless the task says to ignore the offset** (`ignore_base_offset`, then the level; `apply_geometry.elevation_bottom_ft`). A person chooses
   per room when the task is made: the viewer's RLS tool flags every picked room with a "Base Offset" and honours it unless told otherwise, and

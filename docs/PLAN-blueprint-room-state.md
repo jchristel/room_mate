@@ -299,8 +299,7 @@ changed by the same update.
   of its location curve (2026-11-28) with the start and end in the export, and the server stores the midpoint only, so it
   looks like a point item with no length. A point comparison would call it `moved` or `missing` wrongly, so it is
   `unsupported_host` too, found by the family's placement type (the host rule alone cannot see it: `Host` is empty).
-- This does not change populate: how a populate places a wall-hosted item today (nearest wall within 450 mm, face-hosted
-  reported not placed) is as built and is outside this plan.
+- This does not change populate: how a populate treats a host based item (reported, not placed, since 2026-12-20; it was the nearest wall within 450 mm) and a face based one is as built and is outside this plan.
 - Lifting wall devices into scope later means a hosting kind on the blueprint item and a comparison along the host; that is a
   separate plan, not an option here.
 

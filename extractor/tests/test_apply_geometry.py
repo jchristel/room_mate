@@ -73,9 +73,10 @@ class HostedFaces(unittest.TestCase):
         self.assertEqual(("ceiling", 2700.0), g.face_plan({"host_face": {"kind": "ceiling", "height_mm": 2700}}))
         self.assertEqual(("floor", 0.0), g.face_plan({"host_face": {"kind": "floor", "height_mm": "0.0"}}))
         self.assertEqual(("level", 0.0), g.face_plan({"host_face": {"kind": "level", "height_mm": 0}}))
+        self.assertEqual(("wall", 1100.0), g.face_plan({"host_face": {"kind": "wall", "height_mm": 1100}}))
 
     def test_anything_else_is_not_a_face_and_no_height_is_guessed(self):
-        for face in (None, "ceiling", {}, {"kind": "wall", "height_mm": 1}, {"kind": "ceiling"},
+        for face in (None, "ceiling", {}, {"kind": "roof", "height_mm": 1}, {"kind": "ceiling"},
                      {"kind": "ceiling", "height_mm": "x"}, {"kind": "ceiling", "height_mm": float("nan")}):
             self.assertIsNone(g.face_plan({"host_face": face}), face)
         self.assertIsNone(g.face_plan({}))

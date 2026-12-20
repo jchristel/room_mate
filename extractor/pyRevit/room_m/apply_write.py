@@ -9,10 +9,10 @@ calls, one task per `TransactionGroup`, so a task that fails leaves the model as
 **What it does, and does not.**
 
 - Items: places each task item as a new instance, in the task's phase, on the room's level. A
-  family placed on a level is rotated to the item's facing; one hosted on a wall is put on the
-  nearest wall within `WALL_REACH_MM` and flipped to face the right way. A work plane based one that the server
-  says hangs on a ceiling or a floor (`host_face`) goes on a ceiling at exactly its height, or a floor or level plane (`_place_on_face`).
-  Anything else (a wall face, another family's face, a blueprint that does not say) is reported and left out. The task's instance and type parameters are
+  family placed on a level is rotated to the item's facing; a host based one (needs a wall or ceiling) is not placed. A work plane (face)
+  based one that the server says hangs on a ceiling, a floor, a level or a wall (`host_face`) goes on a ceiling at exactly its height, a
+  floor or level plane, or the wall side that looks into the room (`_place_on_face`).
+  Anything else (another family's face, a blueprint that does not say) is reported and left out. The task's instance and type parameters are
   NOT applied yet, with one exception: a level-based instance is given the height above its level that the
   item records, where it has a parameter that can be set; where it ends up anywhere else it is said.
 - The instance parameters the project ticked for the family (the task's `parameters`) are copied onto each new instance as the
@@ -49,10 +49,8 @@ from Autodesk.Revit.DB.Structure import StructuralType
 
 from duHast.Revit.Family.family_instance_facts import get_family_name, get_room_or_space_id
 from duHast.Revit.Family.family_instance_place import (
-    flip_facing_towards_without_transaction_wrapper,
     mirror_instance_without_transaction_wrapper,
     place_instance_on_level_without_transaction_wrapper,
-    place_instance_on_nearest_wall_without_transaction_wrapper,
     set_created_phase_without_transaction_wrapper,
 )
 from duHast.Revit.Family.family_instance_place_on_face import (
@@ -69,13 +67,12 @@ from duHast.Revit.Common.parameter_set_utils import set_parameter_without_transa
 from room_m import apply_geometry as geo
 from room_m import apply_update
 from room_m import placed_check
+from room_m import wall_face
 from room_m import task_log
 from room_m import task_plan
 from room_m.utils.generic import element_id_str, phase_by_name
 from room_m.utils.rooms import level_z_ft
 
-# How far from a wall's centre line a hosted item may sit and still be put on that wall.
-WALL_REACH_MM = 450.0
 MAX_NOTES_PER_KIND = 5
 
 
@@ -340,13 +337,9 @@ class TaskWriter(object):
             instance = place_instance_on_level_without_transaction_wrapper(
                 self.doc, symbol, point, level, geo.facing_angle(item))
         elif kind == FamilyPlacementType.OneLevelBasedHosted:
-            try:
-                instance = place_instance_on_nearest_wall_without_transaction_wrapper(
-                    self.doc, symbol, point, level, geo.mm_to_ft(WALL_REACH_MM))
-            except ValueError:
-                raise ValueError("no wall within {:.0f} mm to host it".format(WALL_REACH_MM))
-            flip_facing_towards_without_transaction_wrapper(
-                instance, item.get("facing_x") or 0.0, item.get("facing_y") or 0.0)
+            # decided 2026-12-20: only FACE based families are placed; one that needs a wall (or a ceiling) to host it is not
+            raise ValueError("'{}' / '{}' needs a wall or ceiling to host it, and a task places only face based families".format(
+                item.get("family_name"), item.get("type_name")))
         elif kind == FamilyPlacementType.WorkPlaneBased:
             instance = self._place_on_face(item, symbol, room, level)
         elif kind == FamilyPlacementType.CurveBased:
@@ -396,6 +389,8 @@ class TaskWriter(object):
           reported and nothing is placed.
         - A **level** item (its host is a Level) goes on the plane of the level at its height, which is the room's level for a height
           of 0, and nowhere else: a level has no face to search.
+        - A **wall** item goes on the side of a wall that looks into the room, within `wall_face.WALL_FACE_REACH_MM` of its point
+          (`wall_face.find_wall_face_into_room`), at its height, its X axis along that face.
         - A **floor** item whose height is a level's goes on THAT LEVEL'S PLANE, not on a floor: the floor finish was 70 and 85 mm below
           the level in the instances measured. Any other height is searched on the top of a floor, exactly.
 
@@ -403,7 +398,7 @@ class TaskWriter(object):
         plan = geo.face_plan(item)
         label = "'{}' / '{}'".format(item.get("family_name"), item.get("type_name"))
         if plan is None:
-            raise ValueError("{} hangs on something other than a ceiling or a floor (a wall or another family's face, or the "
+            raise ValueError("{} hangs on something other than a ceiling, a floor or a wall (another family's face, or the "
                              "blueprint does not say), which is not placed yet".format(label))
         face, height = plan
         base = level_z_ft(room, level)
@@ -412,6 +407,11 @@ class TaskWriter(object):
         dx, dy = geo.face_direction(item)
         direction = XYZ(dx, dy, 0.0)
         at = XYZ(geo.mm_to_ft(item["x_mm"]), geo.mm_to_ft(item["y_mm"]), z)
+        if face == "wall":
+            # the side of a wall that looks into this room, at the item's height; its X axis runs along that face
+            reference, point, normal = wall_face.find_wall_face_into_room(self.doc, room, at)
+            along = wall_face.direction_in_plane((dx, dy), (normal.X, normal.Y, normal.Z))
+            return place_instance_on_face_without_transaction_wrapper(self.doc, symbol, reference, point, XYZ(along[0], along[1], 0.0))
         if face in ("floor", "level"):
             on_level = get_level_at_height(self.doc, z, tolerance)
             if on_level is not None:
@@ -438,7 +438,7 @@ class TaskWriter(object):
         label = "'{}' / '{}'".format(item.get("family_name"), item.get("type_name"))
         plan = geo.face_plan(item)
         ends = geo.line_ends(item)
-        if plan is None or ends is None:
+        if plan is None or ends is None or plan[0] == "wall":
             raise ValueError("{} is a line based family and the task does not say where its line runs and on what, so it "
                              "is not placed".format(label))
         face, height = plan

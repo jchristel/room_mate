@@ -94,8 +94,8 @@ def recorded_height_mm(item):
 
 
 def face_plan(item):
-    """What a work plane based item is to be hung on, from the task: `(kind, height_mm)` with `kind` 'ceiling', 'floor' or 'level' and the
-    height above the room's level, or None when the server did not derive one (a wall, another family's face, or a blueprint that did
+    """What a work plane based item is to be hung on, from the task: `(kind, height_mm)` with `kind` 'ceiling', 'floor', 'level' or 'wall' and the
+    height above the room's level, or None when the server did not derive one (another family's face, a roof, or a blueprint that did
     not record the hosting): such an item is not placed. A malformed entry is None too, never a guessed height."""
     face = item.get("host_face")
     if not isinstance(face, dict):
@@ -105,7 +105,7 @@ def face_plan(item):
         height = float(face.get("height_mm"))
     except (TypeError, ValueError):
         return None
-    if kind not in ("ceiling", "floor", "level") or height != height:
+    if kind not in ("ceiling", "floor", "level", "wall") or height != height:
         return None
     return kind, height
 
