@@ -100,3 +100,169 @@ pub(super) fn face_of(why: Unsupported, hosting: Option<&Hosting>) -> Option<Str
         .flatten()
         .filter(|k| !k.is_empty())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::face_of;
+    use roommate_shared::settings::BlueprintAuditPolicy;
+
+    use crate::service::blueprint_audit::*;
+    use crate::service::blueprint_geometry::Pt;
+    use crate::service::blueprint_model::{Hosting, ItemClass};
+
+    fn policy() -> BlueprintAuditPolicy {
+        BlueprintAuditPolicy::default()
+    }
+
+    fn level_hosting() -> Hosting {
+        Hosting {
+            placement_type: Some("OneLevelBased".into()),
+            host_kind: None,
+            face_hosted: false,
+        }
+    }
+
+    fn item(id: &str, code: Option<&str>, at: Pt) -> Layout {
+        Layout {
+            gone: None,
+            id: id.to_string(),
+            code: code.map(str::to_string),
+            type_name: format!("type-{id}"),
+            family_name: None,
+            centre: at,
+            facing: (1.0, 0.0),
+            ends: None,
+            hosting: Some(level_hosting()),
+            class: ItemClass::Free,
+            kit: None,
+            mirrored: None,
+            parameters: Vec::new(),
+        }
+    }
+
+    fn element(id: &str, code: Option<&str>, at: Pt) -> Element {
+        Element {
+            id: id.to_string(),
+            unique_id: Some(format!("u-{id}")),
+            code: code.map(str::to_string),
+            type_name: format!("type-{id}"),
+            family_name: None,
+            centre: Some(at),
+            insertion: None,
+            facing: Some((1.0, 0.0)),
+            ends: None,
+            hosting: level_hosting(),
+            kit: None,
+            mirrored: None,
+            properties: None,
+            placed_item: None,
+            ring: None,
+            type_properties: None,
+        }
+    }
+
+    fn count(a: &Audit, kind: VerdictKind) -> usize {
+        a.counts.get(&kind).copied().unwrap_or(0)
+    }
+
+    #[test]
+    fn supported_needs_the_placement_type_and_the_host_together() {
+        let h = |p: Option<&str>, k: Option<&str>, face: bool| {
+            supported(Some(&Hosting {
+                placement_type: p.map(str::to_string),
+                host_kind: k.map(str::to_string),
+                face_hosted: face,
+            }))
+        };
+        assert_eq!(Support::Yes, h(Some("OneLevelBased"), None, false));
+        assert_eq!(Support::Yes, h(Some("TwoLevelsBased"), None, false));
+        assert_eq!(
+            Support::Yes,
+            h(Some("WorkPlaneBased"), Some("Levels"), false),
+            "a work plane that is a level"
+        );
+        assert_eq!(Support::Yes, h(Some("OneLevelBased"), Some("Levels"), false));
+        // The cases measured on a real model that one fact alone gets wrong:
+        assert_eq!(Support::No(Unsupported::FaceHosted), h(Some("WorkPlaneBased"), None, true));
+        for host in ["Roofs", "Stairs", "Generic Models"] {
+            assert_eq!(
+                Support::No(Unsupported::FaceHosted),
+                h(Some("WorkPlaneBased"), Some(host), true),
+                "{host}"
+            );
+        }
+        // a ceiling's underside, a floor's top, a wall's face and a level's plane (where a floor item is placed) are judged by plan point
+        for host in ["Ceilings", "Floors", "Levels", " ceilings ", "Walls"] {
+            assert_eq!(Support::Yes, h(Some("WorkPlaneBased"), Some(host), true), "{host}");
+        }
+        assert_eq!(
+            Support::No(Unsupported::FaceHosted),
+            h(Some("OneLevelBased"), Some("Ceilings"), true),
+            "only a work plane family hangs on a face"
+        );
+        assert_eq!(
+            Support::No(Unsupported::Placement),
+            h(Some("OneLevelBasedHosted"), None, false),
+            "wall hosted, host empty"
+        );
+        assert_eq!(
+            Support::No(Unsupported::Placement),
+            h(Some("CurveBased"), None, false),
+            "line based, host empty"
+        );
+        assert_eq!(
+            Support::No(Unsupported::WorkPlaneNotOnLevel),
+            h(Some("WorkPlaneBased"), None, false),
+            "`<not associated>`"
+        );
+        assert_eq!(Support::No(Unsupported::Placement), h(Some("OneLevelBased"), Some("Floors"), false));
+        // Cannot tell is not level-based:
+        assert_eq!(Support::No(Unsupported::PlacementUnknown), h(None, None, false));
+        assert_eq!(Support::No(Unsupported::PlacementUnknown), supported(None));
+        assert_eq!(
+            Support::Yes,
+            h(Some("WorkPlaneBased"), Some(" levels "), false),
+            "a category name is compared without case"
+        );
+    }
+
+    #[test]
+    fn unsupported_items_are_flagged_on_either_side_and_never_compared_or_counted_missing() {
+        let mut wall = element("socket", Some("GPO"), (0.0, 0.0));
+        wall.hosting = Hosting {
+            placement_type: Some("OneLevelBasedHosted".into()),
+            host_kind: Some("Walls".into()),
+            face_hosted: false,
+        };
+        let mut layout_socket = item("gpo", Some("GPO"), (0.0, 0.0));
+        layout_socket.hosting = wall.hosting.clone().into();
+        let a = audit(
+            &[layout_socket, item("bed", Some("BED"), (3000.0, 0.0))],
+            &[wall, element("b", Some("BED"), (3000.0, 0.0))],
+            true,
+            &policy(),
+        );
+        assert_eq!(2, count(&a, VerdictKind::UnsupportedHost));
+        assert_eq!(0, count(&a, VerdictKind::Missing), "an item out of scope is not missing");
+        assert_eq!(0, count(&a, VerdictKind::Foreign), "an element out of scope is not foreign");
+        assert_eq!(1, count(&a, VerdictKind::InPlace));
+        let why: Vec<Unsupported> = a.verdicts.iter().filter_map(|v| v.unsupported).collect();
+        assert_eq!(vec![Unsupported::Placement, Unsupported::Placement], why);
+    }
+
+    #[test]
+    fn a_face_hosted_flag_names_what_the_face_belongs_to() {
+        let h = |k: Option<&str>| Hosting {
+            placement_type: Some("WorkPlaneBased".into()),
+            host_kind: k.map(str::to_string),
+            face_hosted: true,
+        };
+        assert_eq!(Some("Walls".to_string()), face_of(Unsupported::FaceHosted, Some(&h(Some(" Walls ")))));
+        assert_eq!(None, face_of(Unsupported::FaceHosted, Some(&h(None))), "the model did not say");
+        assert_eq!(
+            None,
+            face_of(Unsupported::Placement, Some(&h(Some("Walls")))),
+            "only a face hosted flag says it"
+        );
+    }
+}

@@ -1,40 +1,14 @@
-//! How items and elements are paired: the kit comparison of a matched host, the assignment of the items of one code to
-//! the elements of that code by cost, and the place, code and substitution passes that turn pairs into verdicts.
+//! How items and elements are paired: the assignment of the items of one code to the elements of that code by cost, and
+//! the place, code and substitution passes that turn pairs into verdicts.
 
 use std::collections::BTreeSet;
 
 use roommate_shared::settings::BlueprintAuditPolicy;
 
+use super::kit::compare_kit;
 use super::model::*;
 use super::verdicts::{origin_of, unmatched_item, verdict_for_element};
 use crate::service::blueprint_geometry::Pt;
-use crate::service::blueprint_model::KitPart;
-
-/// The parts one list has and the other lacks, as multisets: two of the same part against one is one part short.
-pub(super) fn multiset_difference(a: &[KitPart], b: &[KitPart]) -> Vec<KitPart> {
-    let mut left: Vec<&KitPart> = b.iter().collect();
-    let mut out = Vec::new();
-    for part in a {
-        if let Some(at) = left.iter().position(|q| *q == part) {
-            left.swap_remove(at);
-        } else {
-            out.push(part.clone());
-        }
-    }
-    out
-}
-
-pub(super) fn compare_kit(layout: Option<&[KitPart]>, element: Option<&[KitPart]>) -> (KitState, Option<KitDiff>) {
-    let (Some(want), Some(have)) = (layout, element) else {
-        return (KitState::Unknown, None);
-    };
-    let (missing, extra) = (multiset_difference(want, have), multiset_difference(have, want));
-    if missing.is_empty() && extra.is_empty() {
-        (KitState::Same, None)
-    } else {
-        (KitState::Differs, Some(KitDiff { missing, extra }))
-    }
-}
 
 pub(super) fn dist(a: Pt, b: Pt) -> f64 {
     (a.0 - b.0).hypot(a.1 - b.1)
@@ -339,5 +313,290 @@ pub(super) fn match_by_code(items: &[&Layout], found: &[&Element], out: &mut Vec
             VerdictKind::Foreign
         };
         out.extend(es.iter().skip(both).map(|e| verdict_for_element(more, e)));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use roommate_shared::settings::BlueprintAuditPolicy;
+
+    use crate::service::blueprint_audit::*;
+    use crate::service::blueprint_geometry::Pt;
+    use crate::service::blueprint_model::{Hosting, ItemClass};
+
+    fn policy() -> BlueprintAuditPolicy {
+        BlueprintAuditPolicy::default()
+    }
+
+    fn level_hosting() -> Hosting {
+        Hosting {
+            placement_type: Some("OneLevelBased".into()),
+            host_kind: None,
+            face_hosted: false,
+        }
+    }
+
+    fn item(id: &str, code: Option<&str>, at: Pt) -> Layout {
+        Layout {
+            gone: None,
+            id: id.to_string(),
+            code: code.map(str::to_string),
+            type_name: format!("type-{id}"),
+            family_name: None,
+            centre: at,
+            facing: (1.0, 0.0),
+            ends: None,
+            hosting: Some(level_hosting()),
+            class: ItemClass::Free,
+            kit: None,
+            mirrored: None,
+            parameters: Vec::new(),
+        }
+    }
+
+    fn element(id: &str, code: Option<&str>, at: Pt) -> Element {
+        Element {
+            id: id.to_string(),
+            unique_id: Some(format!("u-{id}")),
+            code: code.map(str::to_string),
+            type_name: format!("type-{id}"),
+            family_name: None,
+            centre: Some(at),
+            insertion: None,
+            facing: Some((1.0, 0.0)),
+            ends: None,
+            hosting: level_hosting(),
+            kit: None,
+            mirrored: None,
+            properties: None,
+            placed_item: None,
+            ring: None,
+            type_properties: None,
+        }
+    }
+
+    fn placed_for(mut e: Element, item: &str) -> Element {
+        e.placed_item = Some(item.to_string());
+        e
+    }
+
+    fn kinds(a: &Audit) -> Vec<(VerdictKind, Option<&str>, Option<&str>)> {
+        a.verdicts
+            .iter()
+            .map(|v| (v.kind, v.item_id.as_deref(), v.element_id.as_deref()))
+            .collect()
+    }
+
+    fn count(a: &Audit, kind: VerdictKind) -> usize {
+        a.counts.get(&kind).copied().unwrap_or(0)
+    }
+
+    #[test]
+    fn what_a_task_placed_is_paired_to_its_item_at_any_distance_and_two_swapped_read_as_moved() {
+        let layout = [
+            item("a", Some("GUARD"), (0.0, 0.0)),
+            item("b", Some("GUARD"), (3000.0, 0.0)),
+        ];
+        let swapped = [
+            placed_for(element("1", Some("GUARD"), (3000.0, 0.0)), "a"),
+            placed_for(element("2", Some("GUARD"), (0.0, 0.0)), "b"),
+        ];
+        let a = audit(&layout, &swapped, true, &policy());
+        assert_eq!(RoomState::Tracked, a.state);
+        assert_eq!(
+            vec![
+                (VerdictKind::Moved, Some("a"), Some("1")),
+                (VerdictKind::Moved, Some("b"), Some("2"))
+            ],
+            kinds(&a)
+        );
+        assert!(a.verdicts.iter().all(|v| v.paired_by == Some(PairedBy::Ledger)));
+    }
+
+    #[test]
+    fn a_record_is_taken_before_a_nearer_unrecorded_element_and_the_rest_match_by_place() {
+        let layout = [
+            item("a", Some("GUARD"), (0.0, 0.0)),
+            item("b", Some("GUARD"), (3000.0, 0.0)),
+        ];
+        let found = [
+            element("hand", Some("GUARD"), (0.0, 0.0)),
+            placed_for(element("ours", Some("GUARD"), (200.0, 0.0)), "a"),
+        ];
+        let a = audit(&layout, &found, true, &policy());
+        assert_eq!(RoomState::Mixed, a.state);
+        assert_eq!(3, a.verdicts.len());
+        assert_eq!(1, count(&a, VerdictKind::Missing));
+        assert_eq!(1, count(&a, VerdictKind::Extra));
+        assert!(kinds(&a).contains(&(VerdictKind::Moved, Some("a"), Some("ours"))));
+    }
+
+    #[test]
+    fn a_recorded_element_whose_code_changed_is_not_paired_by_the_record() {
+        let layout = [item("a", Some("GUARD"), (0.0, 0.0))];
+        let found = [placed_for(element("1", Some("RAIL"), (2000.0, 0.0)), "a")];
+        let a = audit(&layout, &found, true, &policy());
+        assert_eq!(1, count(&a, VerdictKind::Missing));
+        assert_eq!(1, count(&a, VerdictKind::Foreign));
+    }
+
+    #[test]
+    fn the_only_item_and_the_only_element_of_a_code_pair_at_any_distance_and_say_how() {
+        let layout = [item("a", Some("BED"), (0.0, 0.0))];
+        let found = [element("far", Some("BED"), (4000.0, 0.0))];
+        let a = audit(&layout, &found, true, &policy());
+        assert_eq!(vec![(VerdictKind::Moved, Some("a"), Some("far"))], kinds(&a));
+        let v = &a.verdicts[0];
+        assert_eq!(Some(PairedBy::Count), v.paired_by, "an inference from the count, said so");
+        assert!((v.distance_mm.unwrap() - 4000.0).abs() < 1e-9);
+        // A pair made by place says nothing of the sort.
+        let near = audit(&layout, &[element("e", Some("BED"), (40.0, 0.0))], true, &policy());
+        assert_eq!(None, near.verdicts[0].paired_by);
+        // And one with no place to measure from is not paired.
+        let mut nowhere = element("e", Some("BED"), (0.0, 0.0));
+        nowhere.centre = None;
+        let a = audit(&layout, &[nowhere], true, &policy());
+        assert_eq!(0, count(&a, VerdictKind::Moved));
+    }
+
+    #[test]
+    fn a_missing_chair_and_a_moved_desk_are_told_apart_by_count() {
+        // The BED 01 test: the desk moved far (one desk each side), the chair is gone (one in the layout, none in the room).
+        let layout = [
+            item("chair", Some("CHAIR"), (0.0, 0.0)),
+            item("desk", Some("DESK"), (1000.0, 0.0)),
+        ];
+        let found = [element("desk2", Some("DESK"), (5000.0, 2000.0))];
+        let a = audit(&layout, &found, true, &policy());
+        assert_eq!(1, count(&a, VerdictKind::Moved));
+        assert_eq!(1, count(&a, VerdictKind::Missing));
+        assert_eq!(0, count(&a, VerdictKind::Extra));
+    }
+
+    #[test]
+    fn more_elements_than_items_of_a_code_is_surplus_and_a_code_the_layout_lacks_is_foreign() {
+        let layout = [item("a", Some("GUARD"), (0.0, 0.0))];
+        let found = [
+            element("g1", Some("GUARD"), (0.0, 0.0)),
+            element("g2", Some("GUARD"), (1000.0, 0.0)),
+            element("chair", Some("CHAIR"), (2000.0, 0.0)),
+        ];
+        let a = audit(&layout, &found, true, &policy());
+        assert_eq!(1, count(&a, VerdictKind::InPlace));
+        assert_eq!(1, count(&a, VerdictKind::Surplus), "two guards where the layout has one");
+        assert_eq!(1, count(&a, VerdictKind::Foreign), "not in code: not the blueprint's");
+        assert_eq!(0, count(&a, VerdictKind::Missing));
+    }
+
+    #[test]
+    fn another_code_standing_where_an_item_should_is_one_substitution_not_a_missing_and_a_foreign() {
+        let layout = [item("a", Some("BED"), (0.0, 0.0))];
+        let found = [element("e", Some("SOFA"), (2.0, 0.0))];
+        let a = audit(&layout, &found, true, &policy());
+        assert_eq!(vec![(VerdictKind::Substituted, Some("a"), Some("e"))], kinds(&a));
+        // Not within the place tolerance: two separate findings.
+        let a = audit(&layout, &[element("e", Some("SOFA"), (300.0, 0.0))], true, &policy());
+        assert_eq!(1, count(&a, VerdictKind::Missing));
+        assert_eq!(1, count(&a, VerdictKind::Foreign));
+    }
+
+    #[test]
+    fn two_items_of_one_code_pair_by_smallest_total_distance_not_greedy_nearest() {
+        // Items at 0 and 100; elements at 60 and 160. The single nearest pair is (100, 60) at 40, which would
+        // leave (0, 160) at 160 -- a total of 200. The best pairing is (0, 60) and (100, 160): 120.
+        let layout = [item("a", Some("C"), (0.0, 0.0)), item("b", Some("C"), (100.0, 0.0))];
+        let found = [
+            element("e60", Some("C"), (60.0, 0.0)),
+            element("e160", Some("C"), (160.0, 0.0)),
+        ];
+        let a = audit(&layout, &found, true, &policy());
+        let pair =
+            |item: &str| a.verdicts.iter().find(|v| v.item_id.as_deref() == Some(item)).unwrap().element_id.clone();
+        assert_eq!(Some("e60".to_string()), pair("a"));
+        assert_eq!(Some("e160".to_string()), pair("b"));
+    }
+
+    #[test]
+    fn a_swap_is_found_when_the_elements_are_the_items_the_other_way_round() {
+        let layout = [
+            item("left", Some("C"), (0.0, 0.0)),
+            item("right", Some("C"), (1000.0, 0.0)),
+        ];
+        let found = [
+            element("p", Some("C"), (1000.0, 0.0)),
+            element("q", Some("C"), (0.0, 0.0)),
+        ];
+        let a = audit(&layout, &found, true, &policy());
+        assert_eq!(2, count(&a, VerdictKind::InPlace), "same code, so which is which does not matter");
+    }
+
+    #[test]
+    fn more_items_than_elements_leaves_the_far_item_missing() {
+        let layout = [item("a", Some("C"), (0.0, 0.0)), item("b", Some("C"), (3000.0, 0.0))];
+        let a = audit(&layout, &[element("e", Some("C"), (3010.0, 0.0))], true, &policy());
+        assert_eq!(
+            vec![
+                (VerdictKind::Moved, Some("b"), Some("e")),
+                (VerdictKind::Missing, Some("a"), None)
+            ],
+            kinds(&a),
+            "the element belongs to the item it is near, so the other is the one missing"
+        );
+    }
+
+    #[test]
+    fn an_element_with_no_position_is_never_paired() {
+        let layout = [item("a", Some("C"), (0.0, 0.0))];
+        let mut lost = element("e", Some("C"), (0.0, 0.0));
+        lost.centre = None;
+        let a = audit(&layout, &[lost], true, &policy());
+        assert_eq!(1, count(&a, VerdictKind::Missing));
+        assert_eq!(1, count(&a, VerdictKind::Extra));
+    }
+
+    #[test]
+    fn a_pair_carries_where_the_origin_was_read_and_its_offset_from_the_middle() {
+        // The element's origin is 300 mm ahead of its middle and 100 mm to its left; it faces +y.
+        let layout = [item("a", Some("BED"), (0.0, 0.0))];
+        let mut bed = element("e", Some("BED"), (40.0, 0.0));
+        bed.facing = Some((0.0, 1.0));
+        bed.insertion = Some((40.0 - 100.0, 300.0));
+        let a = audit(&layout, &[bed], true, &policy());
+        let v = &a.verdicts[0];
+        assert_eq!(Some((-60.0, 300.0)), v.seen_mm);
+        let o = v.origin_mm.unwrap();
+        assert!((o[0] - 300.0).abs() < 1e-9 && (o[1] - 100.0).abs() < 1e-9, "{o:?}");
+        // Without an origin or a facing there is no offset to hand on.
+        let mut plain = element("e", Some("BED"), (40.0, 0.0));
+        plain.facing = None;
+        plain.insertion = Some((0.0, 0.0));
+        let a = audit(&layout, &[plain], true, &policy());
+        assert_eq!(None, a.verdicts[0].origin_mm);
+        assert_eq!(Some((0.0, 0.0)), a.verdicts[0].seen_mm, "where it was read is still known");
+    }
+
+    /// A line based pair is compared end by end: the same middle with a shorter line is moved, not in place.
+    #[test]
+    fn test_a_line_is_compared_by_its_ends() {
+        let on_level = Hosting {
+            placement_type: Some("CurveBased".to_string()),
+            host_kind: Some("Levels".to_string()),
+            face_hosted: false,
+        };
+        assert_eq!(supported(Some(&on_level)), Support::Yes);
+        let mut on_wall = on_level.clone();
+        on_wall.host_kind = Some("Walls".to_string());
+        assert_eq!(supported(Some(&on_wall)), Support::No(Unsupported::Placement));
+
+        let mut wanted = item("a", Some("RAIL"), (0.0, 0.0));
+        wanted.ends = Some([(-100.0, 0.0), (100.0, 0.0)]);
+        let mut found = element("1", Some("RAIL"), (0.0, 0.0));
+        found.ends = Some([(-100.0, 0.0), (100.0, 0.0)]);
+        let same = audit(&[wanted.clone()], &[found.clone()], true, &policy());
+        assert_eq!(1, count(&same, VerdictKind::InPlace));
+        found.ends = Some([(-40.0, 0.0), (40.0, 0.0)]);
+        let shorter = audit(&[wanted], &[found], true, &policy());
+        assert_eq!(1, count(&shorter, VerdictKind::Moved));
+        assert_eq!(Some(60.0), shorter.verdicts[0].distance_mm);
     }
 }

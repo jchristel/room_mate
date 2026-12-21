@@ -28,13 +28,16 @@
 //!
 //! **Layout of the module** (split from one 950-line file, 2026-12-21; nothing changed in behaviour): `support` is the
 //! one rule for which items are judged (`supported`) and why not; `model` is the data in and out (`Layout`, `Element`,
-//! `Verdict`, `Audit`); `verdicts` builds each verdict shape; `pairing` is the kit comparison, the cost assignment and
-//! the place, code and substitution passes; this file is `audit`, which partitions both sides and runs them in order.
+//! `Verdict`, `Audit`); `verdicts` builds each verdict shape; `kit` compares the nested parts of a matched host; `pairing` is the cost
+//! assignment and the place, code and substitution passes. Each of those holds its own tests, so a test sits beside the
+//! rule it checks; this file is `audit`, which partitions both sides and runs them in order, and `tests.rs` holds what
+//! only the whole of it can show (tolerances, hosting, the unfit room, a task's ledger, gone items).
 
 use std::collections::BTreeMap;
 
 use roommate_shared::settings::BlueprintAuditPolicy;
 
+mod kit;
 mod model;
 mod pairing;
 mod reads;
