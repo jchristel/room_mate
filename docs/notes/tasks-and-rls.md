@@ -136,13 +136,12 @@ leaves an empty list out of a task, so the page reads a task back with its lists
   takes, of the wall side faces within 100 mm of the item's point, the nearest vertical one that looks into the room
   (`Room.IsPointInRoom` 150 mm in front of it), because the SIDE is not captured; the family's X axis is turned to run along that face
   (`direction_in_plane`). The earlier probe (2026-12-06) had reproduced a wall face exactly with the original's own face. The audit judges
-  such an item since 2026-12-20 (`blueprint_audit::supported`, wall added). Still not run in Revit: a populate into ANOTHER room's wall, and the refusal of a host based family.
+  such an item since 2026-12-20 (`blueprint_audit::supported`, wall added). Still not run in Revit: a populate into ANOTHER room's wall.
   **A work plane family on a Level** (a tap, a floor box) is derived as `level` and placed on that level's plane at its height; no
   floor is searched for. Not run in Revit. **What a task does not place**, with the reason, is worked out in one place
   (`hosted_face::unplaced`) and rides on `TaskItem.unplaced` (the plug-in reports the words and places nothing) and on the resolver's
   `Placed.unplaced` (the viewer's Blueprint tool marks them, a checkbox that shows only when a room has any): two level based, line
-  based, a family on another family's face, a roof, stairs, any host based family (needs a wall or ceiling to host it: `NotPlaced::HostBased`, 2026-12-20; the nearest-wall path
-  is gone), a ceiling or floor item with no readable height, and no host. A blueprint that recorded no hosting
+  based, a family on another family's face, a roof, stairs, any host based family (`OneLevelBasedHosted`: needs a wall or ceiling to host it, `NotPlaced::HostBased`; **not supported, decided 2026-12-22**, so the refusal is the end state and no nearest-wall or nearest-ceiling path is planned; the audit flags it `unsupported_host` and the plug-in refuses it in `_place_item`. House A holds 5 of 641 FF&E items, three ceiling fans, a bulkhead and a generic model. Doors and windows are their own entities and not placed by a task), a ceiling or floor item with no readable height, and no host. A blueprint that recorded no hosting
   is never flagged (cannot be told). On House A only BED 01's ceiling fan is flagged. **Of interest next**: line based families (3 on
   House A; a blueprint stores recipes against edges and a line has two ends, so it needs a design first) and (done 2026-12-20, below) a wall's face. The highlight is in the viewer's tool only, not the blueprints page; it was driven headless 2026-12-06 (BED 01 in 01.06: 38 items
   drawn, none marked until ticked, the fan marked after, its reason in the tooltip). The viewer starts on LEVEL 02, which has no rooms:
