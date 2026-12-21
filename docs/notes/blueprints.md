@@ -50,7 +50,7 @@ get wrong:
   0 mm). It is tried only for an automatic mapping and only when the edges do not fit by shape, within
   `CONGRUENT_TOL_MM` (10 mm) on every vertex, never by reflection, and it lays the blueprint's coarse box over the room
   so the one placement rule resolves every recipe as captured (a symmetric room takes the rotation whose doors agree);
-  a room whose wall has since moved is not congruent and gets the edge answer as before; the box
+  a room whose wall has since moved is not congruent and gets the edge answer as before; driven in a browser 2026-12-22 on GARAGE 00.04 (compare page: 100% of 9, the L drawn, every row `in place · 0 mm`; the Assign page says "the same outline as the blueprint's room", but its "4 room edges" line counts the box laid over the room, which is the resolution's `outline.coarse`, as for a framed one); the box
   tool in the main viewer does not care, and "Room outline" in the viewer gives back the old shape in one click.
   Existing blueprints keep the outline they were made with. The box draws in `[appearance] blueprint_box` (a blue).
 - **An item belongs to the edge it lies beside** (nearest edge whose span contains its
