@@ -44,7 +44,13 @@ get wrong:
   (a clockwise one is turned round). The page's gestures live in `blueprints/boxEdit.ts` (drag a node and it snaps its
   two lines horizontal or vertical, Alt off; double-click the line adds a node, double-click a node removes it; align a
   side with a room wall; Square up). **The price, accepted**: the best-fit path compares the blueprint's edges with a
-  target room's, so a rectangle blueprint fits only 4-edge rooms and anything else is `edge_count_differs`; the box
+  target room's, so a rectangle blueprint fits only 4-edge rooms and anything else is `edge_count_differs`, **except
+  a room that is the blueprint's own fine outline, moved and turned** (the room it was made from, or a copy of it): the
+  second way to a fit, `congruent` (`fit::congruent_box`, 2026-12-21; run on House A GARAGE 00.04, 9 of 9 `in_place` at
+  0 mm). It is tried only for an automatic mapping and only when the edges do not fit by shape, within
+  `CONGRUENT_TOL_MM` (10 mm) on every vertex, never by reflection, and it lays the blueprint's coarse box over the room
+  so the one placement rule resolves every recipe as captured (a symmetric room takes the rotation whose doors agree);
+  a room whose wall has since moved is not congruent and gets the edge answer as before; the box
   tool in the main viewer does not care, and "Room outline" in the viewer gives back the old shape in one click.
   Existing blueprints keep the outline they were made with. The box draws in `[appearance] blueprint_box` (a blue).
 - **An item belongs to the edge it lies beside** (nearest edge whose span contains its

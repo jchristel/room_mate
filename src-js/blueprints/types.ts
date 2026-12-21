@@ -155,7 +155,7 @@ export interface RoomRow {
 
 // --- Placing a blueprint in another room (the resolver's answer) and the assignments kept ---
 
-export type FitKind = "plain" | "mirror_image" | "no_fit" | "edge_count_differs" | "manual" | "framed";
+export type FitKind = "plain" | "mirror_image" | "no_fit" | "edge_count_differs" | "manual" | "framed" | "congruent";
 
 export interface Fit {
   kind: FitKind;

@@ -44,6 +44,7 @@ const KIND_TEXT: Record<string, string> = {
   plain: "fits by shape",
   manual: "mapped by hand",
   framed: "box laid by hand in the main viewer",
+  congruent: "the same outline as the blueprint's room",
   mirror_image: "mirror image of the room",
   no_fit: "does not fit by shape",
   edge_count_differs: "different number of edges",

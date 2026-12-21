@@ -8,7 +8,8 @@
 //! **It always returns the placements it could make, and reports the rest** (decision 3). An
 //! item that falls outside the room, overlaps another, or follows something that is gone is a
 //! finding on that item, never a refusal. The one case it cannot place anything is an outline
-//! whose edge count differs from the blueprint's, and that too is a finding that says so.
+//! whose edge count differs from the blueprint's and that is not the blueprint's own outline moved and turned
+//! (`FitKind::Congruent`, the second way to a fit), and that too is a finding that says so.
 //!
 //! **Scaling is the room's, never the item's** (decision 6). An item keeps its exported size.
 //! A *fixed* distance keeps its millimetres; a *percentage* keeps its fraction of the edge, or
@@ -37,8 +38,8 @@ use crate::assignments::{Frame, ItemAddition, ItemOverride};
 
 use super::blueprint_capture::{door_on_edges, room_doors, room_ring, SourceDoor};
 use super::blueprint_geometry::{
-    box_corners, centroid, coarse_outline, cross, depth_at, dot, edges, inside, overlaps, simplify, sub, Edge, Pt,
-    FINE_TOLERANCE_MM,
+    box_corners, centroid, coarse_outline, cross, depth_at, dot, edges, inside, overlaps, signed_area, simplify, sub,
+    Edge, Pt, FINE_TOLERANCE_MM,
 };
 use super::blueprint_model::{
     AlongMode, BlueprintDoor, BlueprintItem, ItemClass, OffMode, Outline, Placement, Point, RevisionContent,
@@ -82,6 +83,10 @@ pub enum FitKind {
     /// The person laid a box over the room by hand (`EdgeMap::Frame`): the recipes are resolved
     /// against the box, so nothing about the room's own shape was judged.
     Framed,
+    /// The room's own outline is the blueprint's fine outline, moved and turned (the room it was made from, or one
+    /// like it), so the blueprint's reference outline is laid over it by that motion and every recipe resolves as it did
+    /// when captured. Tried only when the edges do not fit by shape (`fit::congruent_box`).
+    Congruent,
 }
 
 /// How the blueprint's edges are mapped onto the room's.
@@ -676,13 +681,8 @@ pub fn resolve_with_changes(
     } else {
         None
     };
-    let (t_coarse, t_fine) = match &framed {
-        Some(f) => (box_over(&bp_ring, target_ring, f)?, simplify(target_ring, FINE_TOLERANCE_MM)),
-        None => (coarse_outline(target_ring), simplify(target_ring, FINE_TOLERANCE_MM)),
-    };
-    if t_coarse.len() < 3 {
-        return Err(ServiceError::Invalid("the room's outline has fewer than three corners".to_string()));
-    }
+    let (t_coarse, t_fine, congruent) =
+        reference_outline(content, &bp_ring, target_ring, mapping, framed.as_ref(), target_doors)?;
     let outline = Outline {
         coarse: t_coarse.iter().map(|&p| p.into()).collect(),
         fine: t_fine.iter().map(|&p| p.into()).collect(),
@@ -695,6 +695,11 @@ pub fn resolve_with_changes(
     let (fit, edge_map) = if framed.is_some() {
         (
             Fit { kind: FitKind::Framed, shift: 0, cost: None, mirror_cost: None },
+            (0..bp_ring.len()).collect(),
+        )
+    } else if congruent {
+        (
+            Fit { kind: FitKind::Congruent, shift: 0, cost: None, mirror_cost: None },
             (0..bp_ring.len()).collect(),
         )
     } else if let EdgeMap::Explicit(map) = mapping {
@@ -775,6 +780,37 @@ pub fn resolve_with_changes(
     })
 }
 
+/// The outline the recipes resolve against (the room's coarse outline, or the box a person laid, or the blueprint's own
+/// outline laid over the room), the room's fine outline, and whether the last is what was used.
+///
+/// The congruent way (`congruent_box`) is the second one: tried only when nobody chose a mapping and the edges do not fit
+/// the room by shape, so a room the edges already fit is resolved exactly as it always was.
+fn reference_outline(
+    content: &RevisionContent,
+    bp_ring: &[Pt],
+    target_ring: &[Pt],
+    mapping: &EdgeMap,
+    framed: Option<&Frame>,
+    target_doors: &[SourceDoor],
+) -> Result<(Vec<Pt>, Vec<Pt>, bool), ServiceError> {
+    let t_fine = simplify(target_ring, FINE_TOLERANCE_MM);
+    let t_coarse = match framed {
+        Some(f) => box_over(bp_ring, target_ring, f)?,
+        None => coarse_outline(target_ring),
+    };
+    if t_coarse.len() < 3 {
+        return Err(ServiceError::Invalid("the room's outline has fewer than three corners".to_string()));
+    }
+    let edges_fit = bp_ring.len() == t_coarse.len() && best_shift(bp_ring, &t_coarse).1 <= FIT_OK;
+    if matches!(mapping, EdgeMap::Auto) && !edges_fit {
+        let bp_fine: Vec<Pt> = content.outline.fine.iter().map(|&p| p.into()).collect();
+        if let Some(laid) = congruent_box(&bp_fine, bp_ring, &t_fine, &content.doors, target_doors) {
+            return Ok((laid, t_fine, true));
+        }
+    }
+    Ok((t_coarse, t_fine, false))
+}
+
 /// Resolve `content` onto one room of the project, read as it stands today. `Ok(None)` when the
 /// project has no such room. The result is in the project's plan frame, so it draws onto the plan.
 pub fn resolve_in_room(
@@ -822,7 +858,7 @@ pub fn resolve_in_room_changes(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::service::blueprint_capture::{capture, SourceItem};
+    use crate::service::blueprint_capture::{capture, capture_shaped, Reference, SourceItem};
     use crate::service::blueprint_geometry::{centroid, unit};
 
     fn rect(w: f64, h: f64) -> Vec<Pt> {
@@ -985,6 +1021,95 @@ mod tests {
         let f = placed(&r, "bed").facing;
         assert!(near((f.x, f.y), (-s, k), 1e-9), "facing turned with the room");
         assert!(r.findings.is_empty(), "{:?}", r.findings);
+    }
+
+    /// An L-shaped room (a corner notch 2750 x 789 mm), with the items placed in it, captured the way a push from Revit
+    /// captures it: as a box, so the blueprint's reference outline is a 4-edge rectangle and the room's own has six.
+    fn l_room() -> (Vec<Pt>, RevisionContent, Vec<(&'static str, Pt)>) {
+        let ring = vec![
+            (0.0, 0.0),
+            (6000.0, 0.0),
+            (6000.0, 5000.0),
+            (2750.0, 5000.0),
+            (2750.0, 4211.0),
+            (0.0, 4211.0),
+        ];
+        let at = [
+            ("bed", (3000.0, 600.0)),
+            ("shelf", (300.0, 3500.0)),
+            ("desk", (5400.0, 4000.0)),
+        ];
+        let items = vec![
+            src("bed", at[0].1, 1600.0, 1000.0, (0.0, 1.0)),
+            src("shelf", at[1].1, 1200.0, 400.0, (1.0, 0.0)),
+            src("desk", at[2].1, 1000.0, 600.0, (-1.0, 0.0)),
+        ];
+        let boxed = capture_shaped(&ring, items, Vec::new(), Reference::Box).unwrap().content;
+        (ring, boxed, at.to_vec())
+    }
+
+    /// The reason for the congruent fit: a blueprint captured as a box has four edges, so the room it was made from,
+    /// when it is not a rectangle, never matched it by edges and the audit gave up on it.
+    #[test]
+    fn test_a_box_blueprint_resolved_onto_its_own_l_shaped_room_puts_every_item_back() {
+        let (ring, c, want) = l_room();
+        assert_eq!(4, c.outline.coarse.len(), "a box has four edges");
+        let r = resolve(&c, &ring, None).unwrap();
+        assert_eq!(r.fit.kind, FitKind::Congruent);
+        assert_eq!(r.placements.len(), 3);
+        for (id, p) in want {
+            assert!(near(at(&r, id), p, 1e-3), "{id}: {:?} for {p:?}", at(&r, id));
+        }
+        assert!(r.findings.is_empty(), "{:?}", r.findings);
+    }
+
+    /// Moved and turned, the room is still the blueprint's: the items go with it.
+    #[test]
+    fn test_a_moved_and_turned_copy_of_the_source_room_is_congruent_too() {
+        let (ring, c, want) = l_room();
+        let (s, k) = 33.0_f64.to_radians().sin_cos();
+        let carry = |p: Pt| (k * p.0 - s * p.1 + 40_000.0, s * p.0 + k * p.1 - 7_000.0);
+        let target: Vec<Pt> = ring.iter().rev().map(|&p| carry(p)).collect();
+        let r = resolve(&c, &target, None).unwrap();
+        assert_eq!(r.fit.kind, FitKind::Congruent);
+        for (id, p) in want {
+            assert!(near(at(&r, id), carry(p), 1e-3), "{id}");
+        }
+    }
+
+    /// A room whose notch has moved is not the room the blueprint was made from: nothing is claimed, and the answer is
+    /// the edge fit's, as before.
+    #[test]
+    fn test_a_room_that_has_changed_is_not_congruent() {
+        let (_, c, _) = l_room();
+        let changed = vec![
+            (0.0, 0.0),
+            (6000.0, 0.0),
+            (6000.0, 5000.0),
+            (2850.0, 5000.0),
+            (2850.0, 4211.0),
+            (0.0, 4211.0),
+        ];
+        let r = resolve(&c, &changed, None).unwrap();
+        assert_eq!(r.fit.kind, FitKind::EdgeCountDiffers);
+        assert!(r.placements.is_empty());
+    }
+
+    /// The reflection of the room is a different room, never a rigid copy of it.
+    #[test]
+    fn test_the_mirror_image_of_the_source_room_is_not_congruent() {
+        let (ring, c, _) = l_room();
+        let mirrored: Vec<Pt> = ring.iter().rev().map(|&(x, y)| (-x, y)).collect();
+        assert_ne!(resolve(&c, &mirrored, None).unwrap().fit.kind, FitKind::Congruent);
+    }
+
+    /// A mapping somebody chose is theirs: the congruent fit is only for an automatic one.
+    #[test]
+    fn test_a_pinned_shift_or_a_hand_made_map_is_never_replaced_by_the_congruent_fit() {
+        let (ring, c, _) = l_room();
+        assert_eq!(resolve(&c, &ring, Some(0)).unwrap().fit.kind, FitKind::EdgeCountDiffers);
+        let by_hand = resolve_with(&c, &ring, &EdgeMap::Explicit(vec![0, 1, 2, 5])).unwrap();
+        assert_eq!(by_hand.fit.kind, FitKind::Manual);
     }
 
     /// The same room, edges numbered from a different corner. A rectangle has two mappings that fit

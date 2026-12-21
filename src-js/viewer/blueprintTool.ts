@@ -281,7 +281,7 @@ export function describeTool(s: BlueprintToolState, roomName: string | null): st
       return s.result.message;
     case "done": {
       const b = s.result.body;
-      const how = b.fit.kind === "manual" ? "mapped by hand" : b.fit.kind === "plain" ? "fits by shape" : b.fit.kind === "edge_count_differs" ? "different number of edges: map it by hand on the blueprints page" : b.fit.kind.replace(/_/g, " ");
+      const how = b.fit.kind === "manual" ? "mapped by hand" : b.fit.kind === "plain" ? "fits by shape" : b.fit.kind === "congruent" ? "the blueprint's own outline" : b.fit.kind === "edge_count_differs" ? "different number of edges: map it by hand on the blueprints page" : b.fit.kind.replace(/_/g, " ");
       const flagged = b.findings.filter((f) => f.kind === "outside" || f.kind === "overlap").length;
       return `${roomName ?? b.room_name}: ${b.placements.length} items, ${how}${flagged ? `, ${flagged} to look at` : ""}`;
     }

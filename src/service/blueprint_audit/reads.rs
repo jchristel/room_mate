@@ -160,7 +160,10 @@ pub fn audit_content(
         .settings_for(project)
         .map(|b| b.blueprint_parameters.clone())
         .unwrap_or_default();
-    let judge_location = matches!(resolution.fit.kind, FitKind::Plain | FitKind::Manual | FitKind::Framed);
+    let judge_location = matches!(
+        resolution.fit.kind,
+        FitKind::Plain | FitKind::Manual | FitKind::Framed | FitKind::Congruent
+    );
     // A room's addition is a copy of a blueprint item: its code, kit and hosting are that item's, under its own id.
     let layout_item = |id: String, type_name: String, source: &BlueprintItem, centre: Pt, facing: Pt| Layout {
         ends: None,
