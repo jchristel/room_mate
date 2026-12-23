@@ -110,6 +110,9 @@ code { font-family: var(--mono); background: var(--fill); padding: 0 0.2rem; }
 /* The assign view's main column has no revision timeline: toolbar, banner, canvas. */
 main.assign { display: grid; grid-template-rows: auto auto minmax(0, 1fr); }
 main.assign > .canvas { height: 100%; }
+/* The empty-state hint spans every row elsewhere (`main > .hint.empty`); here that left the toolbar, and its Back button, with
+   no row but the one under it, at the bottom of the page. The hint takes the third row, under the toolbar and the banner. */
+main.assign > .hint.empty { grid-row: 3; }
 .box-bar .sub { font-size: 0.66rem; opacity: 0.7; }
 .box-bar button.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
 .legend { font-size: 0.7rem; opacity: 0.8; display: flex; gap: 0.4rem; align-items: center; }
