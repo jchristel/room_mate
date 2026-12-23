@@ -14,7 +14,7 @@ export interface ViewVerdict {
   code?: string;
   distance_mm?: number;
   turn_deg?: number;
-  paired_by?: "count" | "ledger";
+  paired_by?: "count" | "ledger" | "source_id";
   side?: "layout" | "room";
   /** For an unsupported host: why, and for a face hosted one what the face belongs to (`Walls`). */
   unsupported?: string;

@@ -575,24 +575,25 @@
   // with Rust's inline #[cfg(test)] modules taken out. Widths follow this number
   // and nothing else, so a cell means the same thing in every language.
   const STATS = {
-    apply_tasks: [933, 1449, 290, 0],
+    apply_tasks: [930, 1449, 293, 0],
     assign_api: [266, 325, 36, 0],
-    assignments: [404, 860, 114, 304],
+    assignments: [432, 932, 117, 344],
     backups: [40, 68, 20, 0],
     blueprints: [568, 1219, 100, 494],
     bootstrap: [247, 747, 144, 323],
-    bp_api: [431, 532, 71, 0],
-    bp_audit: [1780, 2183, 277, 3],
+    bp_api: [470, 584, 81, 0],
+    bp_audit: [1419, 2582, 295, 753],
     bp_bundle: [197, 746, 42, 494],
-    bp_capture: [505, 917, 111, 256],
-    bp_compliance: [146, 250, 29, 65],
+    bp_capture: [530, 1016, 123, 316],
+    bp_compliance: [146, 253, 29, 68],
     bp_deviation: [166, 242, 26, 38],
-    bp_diff: [692, 867, 106, 6],
+    bp_diff: [790, 980, 117, 6],
     bp_edit: [252, 490, 52, 165],
-    bp_export_ui: [310, 436, 54, 0],
+    bp_export_ui: [320, 454, 59, 0],
     bp_geom: [343, 717, 100, 238],
+    bp_impact: [416, 517, 70, 3],
     bp_model: [179, 339, 136, 0],
-    bp_resolve: [785, 1884, 176, 862],
+    bp_resolve: [869, 2085, 201, 951],
     check_areas: [311, 496, 99, 0],
     classify: [42, 263, 56, 155],
     connections: [786, 1585, 184, 550],
@@ -605,7 +606,7 @@
     contract_spaces: [105, 395, 115, 156],
     contract_surfaces: [268, 610, 252, 38],
     contract_windows: [106, 371, 116, 130],
-    docsdir: [2023, 2398, 0, 0],
+    docsdir: [2024, 2399, 0, 0],
     elev_facing: [263, 501, 75, 140],
     ex_doors: [51, 147, 72, 0],
     ex_ffe: [52, 195, 112, 0],
@@ -615,6 +616,7 @@
     ex_surfaces: [143, 380, 166, 0],
     ex_windows: [51, 154, 78, 0],
     export_ui: [247, 404, 81, 0],
+    ffe_check: [171, 290, 57, 0],
     gen: [434, 712, 158, 0],
     handlers: [2288, 5980, 888, 2592],
     http_error: [114, 197, 22, 44],
@@ -644,18 +646,18 @@
     main: [316, 1094, 310, 438],
     mcp: [2095, 3072, 570, 235],
     network: [84, 224, 37, 90],
-    p_blueprints: [3601, 5110, 426, 603],
+    p_blueprints: [3916, 5543, 460, 651],
     p_bundle: [930, 1134, 45, 0],
     p_common: [44, 112, 56, 0],
     p_generated: [210, 1692, 1392, 0],
     p_graph: [506, 1101, 264, 224],
-    p_index: [10762, 19309, 3454, 3372],
+    p_index: [10827, 19559, 3494, 3478],
     p_library: [1073, 1560, 93, 228],
     p_reports: [2045, 3086, 352, 409],
     p_settings: [3196, 3942, 417, 100],
-    p_tasks: [1358, 2086, 166, 373],
+    p_tasks: [1221, 1984, 182, 409],
     p_tokens: [22, 24, 0, 0],
-    p_ui: [739, 1253, 155, 228],
+    p_ui: [1415, 2297, 275, 388],
     post_authored: [275, 487, 116, 0],
     post_common: [259, 628, 269, 0],
     post_doors: [28, 111, 67, 0],
@@ -674,7 +676,7 @@
     rls_place: [41, 61, 15, 0],
     rls_plan: [324, 715, 108, 251],
     rls_tags: [394, 851, 91, 333],
-    room_mate: [820, 1556, 493, 0],
+    room_mate: [879, 1627, 499, 0],
     room_tag: [60, 151, 26, 58],
     run_report: [248, 408, 69, 0],
     scoped_push: [157, 275, 39, 65],
@@ -719,13 +721,13 @@
     tag_rule_binding: [243, 477, 40, 180],
     tag_rules: [816, 1853, 182, 772],
     tag_rules_api: [135, 562, 24, 387],
-    task_build: [991, 1307, 109, 147],
-    tasks: [754, 1463, 177, 460],
-    tasks_api: [379, 489, 54, 28],
+    task_build: [1007, 1350, 115, 167],
+    tasks: [799, 1660, 187, 602],
+    tasks_api: [381, 493, 56, 28],
     tasks_ui: [241, 370, 55, 0],
     u_envelope: [64, 228, 132, 0],
     u_generic: [40, 123, 57, 0],
-    u_items: [46, 163, 93, 0],
+    u_items: [47, 167, 96, 0],
     u_nesting: [50, 86, 21, 0],
     u_openings: [25, 106, 59, 0],
     u_phase: [17, 92, 57, 0],
@@ -735,7 +737,7 @@
     u_spaces: [51, 152, 78, 0],
     u_tidy: [27, 59, 18, 0],
     u_ui: [65, 138, 53, 0],
-    weekly: [303, 567, 172, 0],
+    weekly: [310, 574, 172, 0],
     win_shared: [145, 258, 58, 0]
   };
 
@@ -1325,6 +1327,11 @@
       deps: []
     },
     {
+      id: "ffe_check", name: "ffe_freshness.py + ffe_stale_window.py + utils/ffe_rows.py", path: "extractor/pyRevit/room_m/ffe_freshness.py", zone: "run", lang: "IronPython",
+      blurb: "The check Export makes before a blueprint is pushed: the FF&amp;E in the chosen room as Revit holds it now against what the server stored from the last FF&amp;E push. <strong>ffe_freshness</strong> is pure (compare, describe, a progress bar over duHast's <code>progress_callback</code>); <strong>ffe_rows</strong> reads the rows and leaves nested components out; <strong>ffe_stale_window</strong> shows two scrolling lists (on the server but not in the model; in the model but not on the server), with codes, an empty one greyed out. Cancel is the default: a blueprint is captured from the stored push, so a stale one makes a wrong blueprint.",
+      deps: ["bp_export_ui", "post_authored", "u_items"]
+    },
+    {
       id: "bp_export_ui", name: "blueprint_export_window.py + blueprint_export_form.py", path: "extractor/pyRevit/room_m/blueprint_export_window.py", zone: "run", lang: "IronPython",
       blurb: "The Blueprint button's window: project and phase (preselected from the server), then one row per placed room with the blueprint's name and its room layout sheets. A filter, <strong>Check all matched</strong> (only rooms that have sheets), <strong>Check none</strong> and a sheet-matching rule share their code with the Sheets window; <strong>a ticked row whose blueprint name another checked row shares is shaded</strong>. A sheet is offered once. The room's contents are not sent: the server captures them from what is already pushed.",
       deps: ["win_shared", "post_authored"]
@@ -1475,8 +1482,13 @@
       deps: ["bp_capture", "bp_geom", "bp_model", "bp_resolve", "state", "svc_locator", "svc_rooms"]
     },
     {
+      id: "bp_impact", name: "service/blueprint_impact/", path: "src/service/blueprint_impact/", zone: "service", lang: "Rust",
+      blurb: "The dry run behind <strong>Update / populate assigned rooms</strong>: every room a blueprint is assigned to, read against a revision (accepted, or pending to read it BEFORE accepting). Per room the audit and the revision diff become a plan of <code>add</code>, <code>move</code> and <code>remove</code> (a removal and the add standing in its place are paired as one <strong>replace</strong>) and a status, worst first: <code>error</code>, <code>room_gone</code>, <strong><code>model_changed</code></strong> (the model has no data under that name: renamed), <code>cannot_judge</code>, <code>needs_decision</code> (a held nudge), <code>changes</code>, <code>no_change</code>. Writes nothing.",
+      deps: ["assignments", "bp_audit", "bp_diff", "bp_resolve", "state", "tasks"]
+    },
+    {
       id: "bp_audit", name: "service/blueprint_audit/", path: "src/service/blueprint_audit/", zone: "service", lang: "Rust",
-      blurb: "The room-state audit: the room's FF&amp;E set against the layout the resolver gives, <strong>by type code and by place</strong>, worked out on every read. A verdict per element and item: <code>in_place</code>, <code>moved</code>, <code>missing</code>, <code>extra</code>, <code>surplus</code>, <code>foreign</code>, <code>substituted</code>, <code>kit_differs</code>, the ledger's <code>removed_by_hand</code>, <code>moved_out</code>, <code>not_yet_seen</code> and <strong><code>retired</code></strong> (a task placed it, the layout no longer has the item). Pairs by the task ledger first. Moves, adds and removes nothing. Split into: <code>mod.rs</code>, <code>reads.rs</code>, <code>view.rs</code>.",
+      blurb: "The room-state audit: the room's FF&amp;E set against the layout the resolver gives, <strong>by type code and by place</strong>, worked out on every read. A verdict per element and item: <code>in_place</code>, <code>moved</code>, <code>missing</code>, <code>extra</code>, <code>surplus</code>, <code>foreign</code>, <code>substituted</code>, <code>kit_differs</code>, <code>mirror_differs</code>, <code>parameters_differ</code>, the ledger's <code>removed_by_hand</code>, <code>moved_out</code>, <code>not_yet_seen</code> and <strong><code>retired</code></strong> (a task placed it, the layout no longer has the item). <strong>Pairs by the task ledger first, then by the item's own Revit id in the room the blueprint was captured from (<code>paired_by: source_id</code>)</strong>, then by place and count. Moves, adds and removes nothing. Split into: <code>mod.rs</code>, <code>model.rs</code>, <code>pairing.rs</code>, <code>kit.rs</code>, <code>support.rs</code>, <code>verdicts.rs</code>, <code>reads.rs</code>, <code>view.rs</code>.",
       deps: ["assignments", "bp_geom", "bp_model", "bp_resolve", "bp_deviation", "state", "svc_items", "svc_locator", "tasks"]
     },
     {
@@ -1586,7 +1598,7 @@
     },
     {
       id: "p_blueprints", name: "blueprints/ (React)", path: "src-js/blueprints/", zone: "pages", lang: "TypeScript + React",
-      blurb: "The blueprint page at /blueprints/, drawn in SVG: the list (with not-in-use marking), the revision timeline with pending revisions and their sheets and tags, the box editor, the inspector, the assign views and Export and Import of a blueprint with its bundle.",
+      blurb: "The blueprint page at /blueprints/, drawn in SVG: the list (with not-in-use marking), the revision timeline with pending revisions and their sheets and tags, the box editor, the inspector, the assign views (a room's own nudges, leave-outs and additions), Compare rooms, <strong>Update / populate assigned rooms</strong> (the impact of a revision, then re-pin and queue an update or populate task) and Export and Import of a blueprint with its bundle.",
       deps: ["p_ui", "p_tokens"]
     },
     {
@@ -1601,7 +1613,7 @@
     },
     {
       id: "p_tasks", name: "tasks/ (React)", path: "src-js/tasks/", zone: "pages", lang: "TypeScript + React",
-      blurb: "The task list at /tasks/: a word filter and state chips, select-several with resend and dismiss, a task's items, rules, findings and attempts, the sheet previews (viewports sized for the room, dragged into place, each 3D view aimed by dragging the ends of its arrow on the plan, with the room and its doors, and zoom) and the panel that makes populate and update tasks. Create-RLS tasks are made from the viewer's RLS tool.",
+      blurb: "The task list at /tasks/: a word filter and state chips, select-several with resend and dismiss, a task's items, rules, findings and attempts, and the sheet previews (viewports sized for the room, dragged into place, each 3D view aimed by dragging the ends of its arrow on the plan, with the room and its doors, and zoom). <strong>It makes no tasks</strong>: populate and update tasks are made on the blueprints page (Update / populate assigned rooms), create-RLS tasks in the viewer's RLS tool.",
       deps: ["p_ui", "p_tokens"]
     },
     {

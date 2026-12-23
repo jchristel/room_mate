@@ -25,6 +25,7 @@ pub(super) fn verdict_for_element(kind: VerdictKind, e: &Element) -> Verdict {
         kit_diff: None,
         paired_by: None,
         seen_mm: None,
+        at_mm: e.centre.or(e.insertion),
         origin_mm: None,
     }
 }
@@ -61,6 +62,7 @@ pub(super) fn verdict_for_item(kind: VerdictKind, l: &Layout) -> Verdict {
         kit_diff: None,
         paired_by: None,
         seen_mm: None,
+        at_mm: Some(l.centre),
         origin_mm: None,
     }
 }

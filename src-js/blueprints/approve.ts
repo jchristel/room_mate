@@ -23,18 +23,21 @@ export function tickable(rooms: readonly RoomImpact[], byId: ReadonlyMap<string,
 export const STATUS_TEXT: Record<RoomStatus, string> = {
   error: "could not be read",
   room_gone: "room is not in the model any more",
+  model_changed: "the model has no data under this name: it was probably renamed",
   cannot_judge: "the revision does not fit this room",
   needs_decision: "a nudge is held: decide in the assign view first",
   changes: "has changes",
   no_change: "already as the revision has it",
 };
 
-/** "2 to add, 1 to move, 3 to look at", or "nothing to do". */
-export function planText(counts: RoomImpact["plan_counts"]): string {
+/** "2 to add, 1 to move, 3 to look at", or "nothing to do". `replaced` is how many removals are paired with an add. */
+export function planText(counts: RoomImpact["plan_counts"], replaced = 0): string {
   const parts: string[] = [];
-  if (counts.add) parts.push(`${counts.add} to add`);
+  // A replace is a removal and an add: say it once, and the rest of each kind beside it.
+  if (replaced) parts.push(`${replaced} to replace`);
+  if (counts.add && counts.add - replaced > 0) parts.push(`${counts.add - replaced} to add`);
   if (counts.move) parts.push(`${counts.move} to move`);
-  if (counts.remove) parts.push(`${counts.remove} to remove`);
+  if (counts.remove && counts.remove - replaced > 0) parts.push(`${counts.remove - replaced} to remove`);
   if (counts.report) parts.push(`${counts.report} to look at`);
   return parts.length === 0 ? "nothing to do" : parts.join(", ");
 }
@@ -49,3 +52,6 @@ export function movePlan(rooms: readonly RoomImpact[], target: number): { move: 
 
 /** "Bed 1: a nudge is held…; Bed 2: …" for the rooms a move left alone. */
 export const leftText = (rooms: readonly RoomImpact[]): string => rooms.map((r) => `${r.room_name}: ${STATUS_TEXT[r.status]}`).join("; ");
+
+/** How many removals the plan pairs with the add that takes their place. */
+export const replacedCount = (plan: RoomImpact["plan"]): number => plan.filter((p) => p.action === "remove" && p.replaced_by).length;

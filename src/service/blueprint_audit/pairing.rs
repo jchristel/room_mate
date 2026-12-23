@@ -103,21 +103,35 @@ pub(super) fn centre_distance(l: &Layout, e: &Element) -> f64 {
 
 /// Which element each item of one code takes, and which of those pairs the ledger recorded rather than the match
 /// worked out. Past `cap` every distance costs the same, so one far pair does not drag the others.
-pub(super) fn pair_one_code(items: &[&Layout], found: &[&Element], cap: f64) -> (Vec<Option<usize>>, Vec<bool>) {
+pub(super) fn pair_one_code(
+    items: &[&Layout],
+    found: &[&Element],
+    cap: f64,
+) -> (Vec<Option<usize>>, Vec<Option<PairedBy>>) {
     let mut pairing: Vec<Option<usize>> = vec![None; items.len()];
-    let mut recorded = vec![false; items.len()];
+    let mut recorded: Vec<Option<PairedBy>> = vec![None; items.len()];
     let mut claimed = vec![false; found.len()];
-    for (i, l) in items.iter().enumerate() {
-        let nearest = (0..found.len())
-            .filter(|&j| !claimed[j] && found[j].centre.is_some() && found[j].placed_item.as_deref() == Some(&l.id))
-            .min_by(|&a, &b| centre_distance(l, found[a]).total_cmp(&centre_distance(l, found[b])));
-        if let Some(j) = nearest {
-            pairing[i] = Some(j);
-            recorded[i] = true;
-            claimed[j] = true;
+    // The ledger first, then the source room's own ids: a record outranks an id that may have been reused.
+    for by in [PairedBy::Ledger, PairedBy::SourceId] {
+        for (i, l) in items.iter().enumerate() {
+            if recorded[i].is_some() {
+                continue;
+            }
+            let named = |e: &Element| match by {
+                PairedBy::Ledger => e.placed_item.as_deref() == Some(&l.id),
+                _ => e.source_item.as_deref() == Some(&l.id),
+            };
+            let nearest = (0..found.len())
+                .filter(|&j| !claimed[j] && found[j].centre.is_some() && named(found[j]))
+                .min_by(|&a, &b| centre_distance(l, found[a]).total_cmp(&centre_distance(l, found[b])));
+            if let Some(j) = nearest {
+                pairing[i] = Some(j);
+                recorded[i] = Some(by);
+                claimed[j] = true;
+            }
         }
     }
-    let rest_items: Vec<usize> = (0..items.len()).filter(|&i| !recorded[i]).collect();
+    let rest_items: Vec<usize> = (0..items.len()).filter(|&i| recorded[i].is_none()).collect();
     let rest_elements: Vec<usize> = (0..found.len()).filter(|&j| !claimed[j]).collect();
     let cost: Vec<Vec<f64>> = rest_items
         .iter()
@@ -168,7 +182,7 @@ pub(super) fn match_by_place(
                 continue;
             };
             let d = centre_distance(l, es[j]);
-            if d > policy.near_tolerance_mm && !by_count && !recorded[i] {
+            if d > policy.near_tolerance_mm && !by_count && recorded[i].is_none() {
                 loose_items.push(l);
                 continue;
             }
@@ -205,11 +219,9 @@ pub(super) fn match_by_place(
             v.mirror_differs = mirror_differs;
             v.parameters_differ = parameters_differ;
             v.kit_diff = kit_diff;
-            v.paired_by = if recorded[i] {
-                Some(PairedBy::Ledger)
-            } else {
+            v.paired_by = recorded[i].or_else(|| {
                 (by_count && centre_distance(l, es[j]) > policy.near_tolerance_mm).then_some(PairedBy::Count)
-            };
+            });
             v.seen_mm = es[j].insertion;
             v.origin_mm = origin_of(es[j]);
             out.push(v);
@@ -370,6 +382,7 @@ mod tests {
             mirrored: None,
             properties: None,
             placed_item: None,
+            source_item: None,
             ring: None,
             type_properties: None,
         }
@@ -438,6 +451,27 @@ mod tests {
         let a = audit(&layout, &found, true, &policy());
         assert_eq!(1, count(&a, VerdictKind::Missing));
         assert_eq!(1, count(&a, VerdictKind::Foreign));
+    }
+
+    #[test]
+    fn in_the_source_room_an_element_with_the_items_own_id_is_that_item_at_any_distance_and_a_record_outranks_it() {
+        let layout = [
+            item("a", Some("GUARD"), (0.0, 0.0)),
+            item("b", Some("GUARD"), (3000.0, 0.0)),
+        ];
+        let mut one = element("a", Some("GUARD"), (3000.0, 0.0));
+        one.source_item = Some("a".into());
+        let mut two = element("b", Some("GUARD"), (0.0, 0.0));
+        two.source_item = Some("b".into());
+        let a = audit(&layout, &[one, two.clone()], true, &policy());
+        assert_eq!(2, count(&a, VerdictKind::Moved), "two of a code swapped: moved, not missing plus extra");
+        assert!(a.verdicts.iter().all(|v| v.paired_by == Some(PairedBy::SourceId)));
+        // A ledger record for the same item wins over the id.
+        let mut recorded = element("z", Some("GUARD"), (0.0, 0.0));
+        recorded.placed_item = Some("a".into());
+        let a = audit(&layout, &[recorded, two], true, &policy());
+        let of_a = a.verdicts.iter().find(|v| v.item_id.as_deref() == Some("a")).unwrap();
+        assert_eq!(Some(PairedBy::Ledger), of_a.paired_by);
     }
 
     #[test]

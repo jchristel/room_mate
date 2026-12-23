@@ -48,7 +48,7 @@ export interface Verdict {
   parameters_differ?: string[];
   kit_diff?: { missing: KitPart[]; extra: KitPart[] };
   /** Set when the pair is further apart than the near tolerance and was made because each side has only one of the code. */
-  paired_by?: "count" | "ledger";
+  paired_by?: "count" | "ledger" | "source_id";
 }
 
 export interface AssignmentAudit {
@@ -171,6 +171,7 @@ export function note(v: Verdict): string {
   if (v.parameters_differ?.length) parts.push(`${v.parameters_differ.join(", ")} ${v.parameters_differ.length === 1 ? "differs" : "differ"}${v.kind === "moved" ? ", which a move does not change" : ""}`);
   if (v.kind === "in_place" && v.kit === "unknown") parts.push("parts not compared");
   if (v.paired_by === "ledger") parts.push("placed by a RoomMate task");
+  if (v.paired_by === "source_id") parts.push("paired by its Revit id: this room is the one the blueprint was captured from");
   if (v.paired_by === "count") parts.push("paired by type only: the one of its type on each side, so an inference");
   return parts.filter(Boolean).join("; ");
 }

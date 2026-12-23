@@ -58,6 +58,34 @@ pub struct PlannedAction {
     pub action: Action,
     /// The audit's verdict this came from, whole: the ids, distances and kit diff a person needs.
     pub verdict: Verdict,
+    /// On a `remove`: the item of the target that takes the removed element's place (a type change reads as a retired
+    /// element and a new item standing in the same spot). The two are ONE step for a person: a replace.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub replaced_by: Option<String>,
+    /// On an `add`: the element it replaces (the other half of `replaced_by`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub replaces: Option<String>,
+}
+
+/// Pair each removal with the add nearest to it within `tolerance_mm`, one to one, so a plan shows "replace X with Y"
+/// as one step. Only a display: a replace is still a removal and an add (plan decision 2026-12-10), run in that order.
+fn pair_replacements(plan: &mut [PlannedAction], tolerance_mm: f64) {
+    let at = |p: &PlannedAction| p.verdict.at_mm;
+    let mut taken: Vec<bool> = vec![false; plan.len()];
+    let removes: Vec<usize> = (0..plan.len()).filter(|&i| plan[i].action == Action::Remove).collect();
+    for r in removes {
+        let Some(from) = at(&plan[r]) else { continue };
+        let best = (0..plan.len())
+            .filter(|&a| plan[a].action == Action::Add && !taken[a])
+            .filter_map(|a| at(&plan[a]).map(|to| (a, (to.0 - from.0).hypot(to.1 - from.1))))
+            .filter(|(_, d)| *d <= tolerance_mm)
+            .min_by(|x, y| x.1.total_cmp(&y.1));
+        if let Some((a, _)) = best {
+            taken[a] = true;
+            plan[r].replaced_by = plan[a].verdict.item_id.clone();
+            plan[a].replaces = plan[r].verdict.element_id.clone();
+        }
+    }
 }
 
 /// Where a room stands against the target, worst first.
@@ -68,6 +96,9 @@ pub enum RoomStatus {
     Error,
     /// The room is not in the model any more.
     RoomGone,
+    /// The assignment's MODEL has no data in this project at all, while others do: it was most likely renamed, so
+    /// nothing is judged. The reason names the models that have data; `scripts/rename_models.py` re-keys the store.
+    ModelChanged,
     /// The target does not fit the room (`edge_count_differs`, `mirror_image`, `no_fit`): nothing to place.
     CannotJudge,
     /// An override is held against a recipe the target moved: a person decides before anything is planned for it.
@@ -236,7 +267,10 @@ pub fn impact(
         );
         let room = match audited {
             Ok(Some((audit, resolution))) => room_impact(assignment, from.as_ref(), audit, resolution),
-            Ok(None) => bare(assignment, RoomStatus::RoomGone, None),
+            Ok(None) => match unknown_model(state, project, &assignment.room.model_id) {
+                Some(why) => bare(assignment, RoomStatus::ModelChanged, Some(why)),
+                None => bare(assignment, RoomStatus::RoomGone, None),
+            },
             Err(ServiceError::Invalid(why)) => bare(assignment, RoomStatus::Error, Some(why)),
             Err(e) => return Err(e),
         };
@@ -264,6 +298,24 @@ pub fn impact(
         rooms,
         status_counts,
     })
+}
+
+/// Why an assignment's model is not one this project holds data for, or `None` when it is (the room is then simply gone)
+/// or when the project holds no data at all (nothing was ever pushed, which is a different thing to say).
+fn unknown_model(state: &AppState, project: &str, model_id: &str) -> Option<String> {
+    let index = state.model_index().ok()?;
+    let known: Vec<String> = index
+        .into_iter()
+        .filter(|r| r.key.project_id == project)
+        .map(|r| r.key.model_id)
+        .collect();
+    if known.is_empty() || known.iter().any(|m| m == model_id) {
+        return None;
+    }
+    Some(format!(
+        "the model \"{model_id}\" has no data in this project (renamed?); it holds data for: {}. Nothing is judged; re-key the store with scripts/rename_models.py",
+        known.join(", ")
+    ))
 }
 
 fn bare(a: &assignments::Assignment, status: RoomStatus, reason: Option<String>) -> RoomImpact {
@@ -335,12 +387,20 @@ fn room_impact(
         })
         .unwrap_or_default();
 
-    let plan: Vec<PlannedAction> = audit
+    let mut plan: Vec<PlannedAction> = audit
         .audit
         .verdicts
         .iter()
-        .filter_map(|v| action_of(v.kind).map(|action| PlannedAction { action, verdict: v.clone() }))
+        .filter_map(|v| {
+            action_of(v.kind).map(|action| PlannedAction {
+                action,
+                verdict: v.clone(),
+                replaced_by: None,
+                replaces: None,
+            })
+        })
         .collect();
+    pair_replacements(&mut plan, audit.audit.place_tolerance_mm);
     let mut plan_counts: BTreeMap<Action, usize> = BTreeMap::new();
     for p in &plan {
         *plan_counts.entry(p.action).or_default() += 1;

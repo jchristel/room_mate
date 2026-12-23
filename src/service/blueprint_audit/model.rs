@@ -110,6 +110,10 @@ pub struct Element {
     pub properties: Option<Vec<Property>>,
     /// The item of THIS blueprint a task placed this element for (`tasks::ledger`); `None` when no task did.
     pub placed_item: Option<String>,
+    /// Set only when the assignment's room IS a room the blueprint was captured from and this element's id is a layout
+    /// item's id: a blueprint item's id is the Revit element id it was captured from, so there the id names the item at
+    /// any distance. Never set in another room, where the ids mean nothing. Not a ledger record: nothing is removed on it.
+    pub source_item: Option<String>,
     /// The outer outline of its footprint, same frame; `None` for an element with no footprint. Only drawn
     /// (`view`): no verdict reads it.
     pub ring: Option<Vec<Pt>>,
@@ -227,6 +231,10 @@ pub struct Verdict {
     /// one of its code on each side. Left out for a pair made by place.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub paired_by: Option<PairedBy>,
+    /// Where the thing the verdict is about stands, project plan frame, millimetres: the element's middle, or the item's
+    /// when there is no element. Only what pairs a removal with the add that takes its place (`blueprint_impact`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub at_mm: Option<Pt>,
     /// For a matched pair: where the element's origin is in the project's plan frame, millimetres, as the server read it.
     /// What a session checks the live element against before moving it.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -244,6 +252,9 @@ pub struct Verdict {
 pub enum PairedBy {
     /// A task placed this element for this item (`tasks::ledger`): a record, not an inference, at any distance.
     Ledger,
+    /// The room is one the blueprint was captured from and the element carries the item's own Revit id. A fact about
+    /// that room only, and weaker than a ledger record: a person may have copied or replaced the element since.
+    SourceId,
     /// One item and one element of the code, so nothing else either could be. An inference, never a proof: a person
     /// may have deleted the original and placed another on purpose.
     Count,

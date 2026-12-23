@@ -206,6 +206,7 @@ mod tests {
             kit_diff: None,
             paired_by: None,
             seen_mm: None,
+            at_mm: None,
             origin_mm: None,
             host_kind: None,
         };

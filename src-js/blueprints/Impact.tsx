@@ -11,7 +11,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import * as api from "./api.js";
-import { canTick, isOverridden, planText, STATUS_TEXT, tickable } from "./approve.js";
+import { canTick, isOverridden, planText, replacedCount, STATUS_TEXT, tickable } from "./approve.js";
 import type { AssignmentRow, Blueprint, BlueprintImpact, RoomImpact, UpdateMode } from "./types.js";
 
 export interface ImpactProps {
@@ -162,7 +162,7 @@ export function Impact({ project, blueprint, target, onAccept, onDone, onClose }
                   </label>
                   <div className="sub">
                     {STATUS_TEXT[r.status]}
-                    {r.status === "changes" || r.status === "no_change" ? ` · ${planText(r.plan_counts)}` : ""}
+                    {r.status === "changes" || r.status === "no_change" ? ` · ${planText(r.plan_counts, replacedCount(r.plan))}` : ""}
                     {r.reason ? ` · ${r.reason}` : ""}
                   </div>
                   {r.held.length > 0 ? <p className="note">Held nudges: {r.held.join(", ")}. Open the room in the assign view and keep or drop each.</p> : null}
@@ -182,12 +182,26 @@ export function Impact({ project, blueprint, target, onAccept, onDone, onClose }
                       ) : null}
                       {r.plan.length > 0 ? (
                         <ul className="findings">
-                          {r.plan.map((p, i) => (
-                            <li key={i}>
-                              {p.action}: {p.verdict.type_name} ({p.verdict.kind.replace("_", " ")}
-                              {p.verdict.distance_mm !== undefined ? `, ${Math.round(p.verdict.distance_mm)} mm` : ""})
-                            </li>
-                          ))}
+                          {r.plan
+                            // A replace is shown once, at its removal: the add it is paired with is not listed again.
+                            .filter((p) => !p.replaces)
+                            .map((p, i) => {
+                              const add = p.replaced_by ? r.plan.find((q) => q.verdict.item_id === p.replaced_by && q.replaces) : undefined;
+                              return (
+                                <li key={i}>
+                                  {add ? (
+                                    <>
+                                      replace: {p.verdict.type_name} with {add.verdict.type_name} (remove it, then add the new one)
+                                    </>
+                                  ) : (
+                                    <>
+                                      {p.action}: {p.verdict.type_name} ({p.verdict.kind.replace("_", " ")}
+                                      {p.verdict.distance_mm !== undefined ? `, ${Math.round(p.verdict.distance_mm)} mm` : ""})
+                                    </>
+                                  )}
+                                </li>
+                              );
+                            })}
                         </ul>
                       ) : null}
                     </details>

@@ -220,6 +220,9 @@ MODULES = {
     "bp_geom": ["src/service/blueprint_geometry.rs"],
     "bp_model": ["src/service/blueprint_model.rs"],
     "bp_capture": [*sorted(glob.glob("src/service/blueprint_capture/*.rs"))],
+    # ---- added 2026-12-23: the approve flow's read, and the Export-time FF&E check
+    "bp_impact": [*sorted(glob.glob("src/service/blueprint_impact/*.rs"))],
+    "ffe_check": ["extractor/pyRevit/room_m/ffe_freshness.py", "extractor/pyRevit/room_m/ffe_stale_window.py", "extractor/pyRevit/room_m/utils/ffe_rows.py"],
     "bp_resolve": [*sorted(glob.glob("src/service/blueprint_resolve/*.rs"))],
     "bp_edit": ["src/service/blueprint_reshape.rs", "src/service/blueprint_solve.rs"],
     "bp_audit": [*sorted(glob.glob("src/service/blueprint_audit/*.rs"))],

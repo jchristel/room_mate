@@ -108,6 +108,7 @@ export const verdictText = (v: ViewVerdict | undefined): string => {
   if (v.distance_mm !== undefined) parts.push(`${Math.round(v.distance_mm)} mm from its place`);
   if (v.turn_deg !== undefined && v.turn_deg > 0.5) parts.push(`turned ${Math.round(v.turn_deg)} degrees`);
   if (v.paired_by === "ledger") parts.push("placed by a RoomMate task");
+  if (v.paired_by === "source_id") parts.push("paired by its Revit id (the room the blueprint was captured from)");
   if (v.paired_by === "count") parts.push("the only one of its type, so paired by count");
   return parts.join(" · ");
 };

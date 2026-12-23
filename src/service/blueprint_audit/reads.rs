@@ -227,6 +227,7 @@ pub fn audit_content(
             .find(|row| row.is_element(&e.id, e.unique_id.as_deref()))
             .map(|row| row.item_id.clone());
     }
+    mark_source_ids(blueprint, &room, &layout, &mut elements);
     mark_gone(state, project, &room, &ledger, &elsewhere, &elements, &mut layout);
     let audit = AssignmentAudit {
         assignment_id: assignment.id.clone(),
@@ -322,6 +323,7 @@ fn room_elements(
             type_properties: (!type_tier.is_empty()).then_some(type_tier),
             properties: (!instance.is_empty()).then_some(instance),
             placed_item: None,
+            source_item: None,
         });
     }
     (out, elsewhere)
@@ -337,4 +339,25 @@ fn element_centre(item: &crate::contract::Item) -> Option<Pt> {
         }
     }
     item.insertion_point.as_ref().map(|p| (p.x * FT_TO_MM, p.y * FT_TO_MM))
+}
+
+/// In a room the blueprint was captured from, an item's id IS the element's Revit id: name the pair by it. In any other
+/// room the ids mean nothing (element ids are only unique within a model, and a room is only one room).
+fn mark_source_ids(
+    blueprint: &crate::blueprints::Blueprint,
+    room: &RoomRef,
+    layout: &[Layout],
+    elements: &mut [Element],
+) {
+    let from_here = blueprint
+        .source
+        .iter()
+        .chain(&blueprint.pushed_from)
+        .any(|s| s.model_id == room.model_id && s.room_id == room.room_id);
+    if !from_here {
+        return;
+    }
+    for e in elements.iter_mut().filter(|e| layout.iter().any(|l| l.id == e.id)) {
+        e.source_item = Some(e.id.clone());
+    }
 }

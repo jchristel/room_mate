@@ -497,7 +497,7 @@ pub fn update_from_assignment(
                 // Nothing to compare with, so the old rule: a pair made by place within the near tolerance of its place;
                 // a pair made by count has no limit (the count named it and the `UniqueId` still guards it).
                 item.reach_mm = match verdict.paired_by {
-                    Some(PairedBy::Count | PairedBy::Ledger) => None,
+                    Some(PairedBy::Count | PairedBy::Ledger | PairedBy::SourceId) => None,
                     None => Some(audited.audit.near_tolerance_mm),
                 };
             }

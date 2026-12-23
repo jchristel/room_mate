@@ -24,8 +24,7 @@ update tasks adding and moving; copying ticked instance parameters; mirroring on
 on a floor or ceiling face off a level, or into another room; a set of
 rooms (`create_rls_set`).
 
-**Not built:** items on another family's face, a roof or stairs (a task reports them as not placed); a wall's face is built and not run in Revit; retyping or replacing an item
-(replacing is decided to be a removal plus an add, not an action of its own); **removing a ledger-placed item is built (2026-12-10; run in Revit 2026-12-13, House A WC 01.11)**; a mirrored copy (left out on purpose, decision 7);
+**Not built:** items on another family's face, a roof or stairs (a task reports them as not placed); a wall's face is built and not run in Revit; retyping an item (dropped 2026-12-23; replacing is a removal plus an add, shown as one step in the impact plan); **removing a ledger-placed item is built (2026-12-10; run in Revit 2026-12-13, House A WC 01.11)**; a mirrored copy (left out on purpose, decision 7);
 view template in the sheet export; for a set of rooms, item tags, hidden walls and the title block's real drawable area.
 
 **Decided 2026-12-23:** populate and update tasks are made on the blueprints page, not the tasks page (which lists them).

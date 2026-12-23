@@ -306,7 +306,7 @@ export interface AssignOutcome {
 
 export type Action = "add" | "move" | "remove" | "report";
 
-export type RoomStatus = "error" | "room_gone" | "cannot_judge" | "needs_decision" | "changes" | "no_change";
+export type RoomStatus = "error" | "room_gone" | "model_changed" | "cannot_judge" | "needs_decision" | "changes" | "no_change";
 
 export type ChangeKind = "moved" | "type_changed" | "kit_changed" | "mirror_changed" | "properties_changed" | "added" | "retired";
 
@@ -332,6 +332,10 @@ export interface PlanVerdict {
 export interface PlannedAction {
   action: Action;
   verdict: PlanVerdict;
+  /** On a remove: the item that takes its place (one replace, shown as one step). */
+  replaced_by?: string;
+  /** On an add: the element it replaces. */
+  replaces?: string;
 }
 
 export interface RoomImpact {

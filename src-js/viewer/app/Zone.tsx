@@ -329,6 +329,20 @@ export function Zone({ zone }: { zone: ZoneRow }) {
             on every level switch. Indeterminate on purpose -- the server's
             time before the first byte has no size to measure against. */}
         {loading ? <div className="zone-loading" role="progressbar" aria-label="Loading data" /> : null}
+        {/* First on the toolbar (2026-12-23): the storey is the choice every other control is read against. */}
+        <select
+          className={`picker levelSelect${levels.length > 1 ? "" : " hidden"}`}
+          value={levelId ?? ""}
+          onChange={(e) => setZoneLevel(zone.id, e.target.value)}
+        >
+          {payload
+            ? pickerOrder(levels).map((l) => (
+                <option key={l.id} value={l.id}>
+                  {levelLabel(payload, l)}
+                </option>
+              ))
+            : null}
+        </select>
         <LayerMenu zone={zone} />
         <SelectionFilter zone={zone} />
         {/* Per zone, because it is presentation: two zones on one level under
@@ -394,19 +408,6 @@ export function Zone({ zone }: { zone: ZoneRow }) {
             ))}
           </span>
         ) : null}
-        <select
-          className={`picker levelSelect${levels.length > 1 ? "" : " hidden"}`}
-          value={levelId ?? ""}
-          onChange={(e) => setZoneLevel(zone.id, e.target.value)}
-        >
-          {payload
-            ? pickerOrder(levels).map((l) => (
-                <option key={l.id} value={l.id}>
-                  {levelLabel(payload, l)}
-                </option>
-              ))
-            : null}
-        </select>
         {/* The zone's own layers decide what each file draws; the menu only
             asks which levels. */}
         <ExportMenu zone={zone} levels={levels} plan={plan} errorRooms={errorRooms} />
