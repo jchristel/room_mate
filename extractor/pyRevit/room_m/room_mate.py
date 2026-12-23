@@ -664,16 +664,6 @@ def _push_blueprint(project, selected_doc, room, name, chosen, return_value):
     _report_blueprint_tags(project, pushed, outcome, return_value)
 
 
-def _busy_bar(forms, title):
-    """A progress bar with no steps, for work that is one long call (the walk over every FF&E instance cannot report
-    how far it is): shown so the window does not look hung. An older pyRevit has no `indeterminate`; it then gets a plain
-    bar that stays where it is, which still says something is happening."""
-    try:
-        return forms.ProgressBar(title=title, indeterminate=True, cancellable=False)
-    except TypeError:
-        return forms.ProgressBar(title=title, cancellable=False)
-
-
 def _ffe_out_of_date(project, selected_doc, phase, plan, return_value, forms):
     """Before a blueprint is pushed: compare what Revit holds in each chosen room with what the server's last FFE push
     holds (`room_m.ffe_freshness`), and when they differ say "push the FFE first" and let the person decide. A blueprint is
@@ -687,10 +677,20 @@ def _ffe_out_of_date(project, selected_doc, phase, plan, return_value, forms):
     from room_m.utils.items import item_facts
 
     return_value.append_message("Checking the FFE push against the model: reading every FF&E instance's room, which takes a while on a large model.")
-    with _busy_bar(forms, "Checking the FFE push against the model..."):
+    title = "Checking the FFE push against the model: {value} of {max_value} items"
+    with forms.ProgressBar(title=title, cancellable=False) as bar:
         try:
+            try:
+                facts = item_facts(
+                    selected_doc, phase, DEFAULT_ITEM_CATEGORIES, progress_callback=ffe_freshness.BarProgress(bar))
+            except TypeError as e:
+                if not ffe_freshness.is_missing_progress(e):
+                    raise
+                # an older duHast cannot report progress: the walk is read without it and the bar stays where it is
+                return_value.append_message("This duHast cannot report progress; the check may take a moment.")
+                facts = item_facts(selected_doc, phase, DEFAULT_ITEM_CATEGORIES)
             by_room = {}
-            for item_id, fact in item_facts(selected_doc, phase, DEFAULT_ITEM_CATEGORIES).items():
+            for item_id, fact in facts.items():
                 if fact.get("room"):
                     by_room.setdefault(str(fact["room"]), set()).add(item_id)
         except Exception as e:

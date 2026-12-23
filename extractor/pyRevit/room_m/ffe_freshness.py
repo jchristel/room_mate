@@ -71,3 +71,23 @@ def describe(room_label, found):
     if found["added"]:
         lines.append("{}: the room has {} item(s) the server does not hold.".format(room_label, found["added"]))
     return lines
+
+
+class BarProgress(object):
+    """duHast's progress callback (`update(count, total, message=None)`, the convention of its swap functions) over a
+    pyRevit progress bar. It is never cancelled: a half-read model would compare as a stale one."""
+
+    def __init__(self, bar):
+        self.bar = bar
+
+    def update(self, count, total, message=None):
+        self.bar.update_progress(count, max_value=total)
+
+    def is_cancelled(self):
+        return False
+
+
+def is_missing_progress(error):
+    """True when `error` is the TypeError of a duHast whose `get_item_facts` takes no `progress_callback` yet: the walk
+    is then run without one. Any other error is a real one."""
+    return isinstance(error, TypeError) and "progress_callback" in str(error)

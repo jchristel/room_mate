@@ -55,5 +55,25 @@ class Check(unittest.TestCase):
         self.assertEqual([], ff.describe("ENS 01.04", {"gone": [], "added": 0}))
 
 
+class Progress(unittest.TestCase):
+    def test_a_bar_is_moved_by_duhasts_callback(self):
+        moved = []
+
+        class Bar(object):
+            def update_progress(self, value, max_value=100):
+                moved.append((value, max_value))
+
+        callback = ff.BarProgress(Bar())
+        callback.update(25, 600)
+        callback.update(600, 600, "done")
+        self.assertEqual([(25, 600), (600, 600)], moved)
+        self.assertFalse(callback.is_cancelled())
+
+    def test_only_a_missing_argument_is_taken_for_an_older_duhast(self):
+        self.assertTrue(ff.is_missing_progress(TypeError("get_item_facts() got an unexpected keyword argument 'progress_callback'")))
+        self.assertFalse(ff.is_missing_progress(TypeError("something else")))
+        self.assertFalse(ff.is_missing_progress(ValueError("progress_callback")))
+
+
 if __name__ == "__main__":
     unittest.main()

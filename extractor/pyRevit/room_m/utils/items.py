@@ -93,9 +93,10 @@ def items_in_phase(doc, phase_name, categories):
     return allowed
 
 
-def item_facts(doc, phase_name, categories, identify_by="room"):
+def item_facts(doc, phase_name, categories, identify_by="room", progress_callback=None):
     """`{item id: {"room", "owner_spaces", "category", "family_name", "host", "placement_type", "unique_id", "mirrored"}}` for every instance of
-    `categories` (duHast `get_item_facts`), with every id as the string the wire uses.
+    `categories` (duHast `get_item_facts`), with every id as the string the wire uses. `progress_callback` is duHast's
+    (`update(count, total, message=None)`), told how far the walk is.
 
     **ONE spatial reference, not two.** `identify_by` picks which: `"room"` (the default)
     reads `get_Room(phase)`, for a document that holds the rooms FF&E serves; `"space"`
@@ -121,7 +122,10 @@ def item_facts(doc, phase_name, categories, identify_by="room"):
     # `mirrored` is duHast's too (2026-12-06), read with `.get` like the two above: absent means not known.
     phase = phase_by_name(doc, phase_name)
     facts = {}
-    for item_id, found in get_item_facts(doc, phase, categories, identify_by).items():
+    # Only passed when asked for: an older duHast's `get_item_facts` has no such argument (the caller falls back
+    # on that TypeError, `room_m.ffe_freshness.is_missing_progress`).
+    extra = {} if progress_callback is None else {"progress_callback": progress_callback}
+    for item_id, found in get_item_facts(doc, phase, categories, identify_by, **extra).items():
         reference = None if found["reference"] is None else str(found["reference"])
         host = found["host"]
         if host is not None:
