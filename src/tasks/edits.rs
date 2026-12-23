@@ -14,6 +14,10 @@ pub struct ViewportMoves {
     /// are written into it.
     #[serde(default)]
     pub set_moves: Vec<SetMove>,
+    /// `create_rls_set`: sheets (by their place now, from 0) to take off the task. Each must be empty once `set_moves`
+    /// are done: a person removes a sheet by moving its views off it first, and a view is never lost by this.
+    #[serde(default)]
+    pub remove_sheets: Vec<usize>,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize)]
@@ -21,6 +25,11 @@ pub struct SetMove {
     pub sheet: usize,
     pub view: usize,
     pub centre_mm: [f64; 2],
+    /// The sheet the view is now on, when a person dragged it onto another one (`sheet` and `view` still name where
+    /// it WAS, in the task as stored); absent: it stays on `sheet`. Every sheet of a set has the same paper, so
+    /// `centre_mm` means the same on either.
+    #[serde(default)]
+    pub to_sheet: Option<usize>,
 }
 
 /// Far beyond any sheet: a centre outside it is a client fault, not a layout.
@@ -72,6 +81,9 @@ pub fn move_viewports(projects_dir: &Path, project: &str, id: &str, request: Vie
                 .rls_set
                 .as_mut()
                 .ok_or_else(|| TaskError::Invalid("the task holds no set layout".to_string()))?;
+            // Every move names a view as the task stores it now, so the centres are all written first and only then
+            // are views taken off one sheet and put on another (which shifts the indices of the ones after them).
+            let mut relocated = Vec::new();
             for m in &request.set_moves {
                 check_centre(m.centre_mm)?;
                 let view = set.sheets.get_mut(m.sheet).and_then(|s| s.views.get_mut(m.view));
@@ -79,6 +91,46 @@ pub fn move_viewports(projects_dir: &Path, project: &str, id: &str, request: Vie
                     Some(v) => v.centre_mm = m.centre_mm,
                     None => return bad(format!("the set has no view {} on sheet {}", m.view, m.sheet)),
                 }
+                if let Some(to) = m.to_sheet.filter(|to| *to != m.sheet) {
+                    if to >= set.sheets.len() {
+                        return bad(format!("the set has no sheet {to}"));
+                    }
+                    if relocated.iter().any(|(s, v, _)| (*s, *v) == (m.sheet, m.view)) {
+                        return bad(format!("view {} of sheet {} is moved twice", m.view, m.sheet));
+                    }
+                    relocated.push((m.sheet, m.view, to));
+                }
+            }
+            // taken from the back of each sheet, so an index named is still the view it named
+            relocated.sort_by_key(|a| std::cmp::Reverse((a.0, a.1)));
+            let mut arriving: Vec<(usize, crate::service::rls_set_task::SetSheetView)> = Vec::new();
+            for (sheet, view, to) in relocated {
+                arriving.push((to, set.sheets[sheet].views.remove(view)));
+            }
+            arriving.reverse();
+            for (to, view) in arriving {
+                set.sheets[to].views.push(view);
+            }
+            let mut gone = request.remove_sheets.clone();
+            gone.sort_unstable();
+            gone.dedup();
+            for &i in &gone {
+                match set.sheets.get(i) {
+                    None => return bad(format!("the set has no sheet {i} to remove")),
+                    Some(s) if !s.views.is_empty() => {
+                        return bad(format!("sheet {} still has views: move them off first", i + 1))
+                    }
+                    Some(_) => {}
+                }
+            }
+            if gone.len() >= set.sheets.len() {
+                return bad("a set needs at least one sheet".to_string());
+            }
+            for &i in gone.iter().rev() {
+                set.sheets.remove(i);
+            }
+            if set.sheets.iter().any(|s| s.views.is_empty()) {
+                return bad("a sheet cannot be left empty: remove it or move a view onto it".to_string());
             }
         }
         _ => return bad("this kind of task has no sheet to move viewports on".to_string()),

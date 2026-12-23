@@ -67,7 +67,7 @@ export interface TaskItem {
   facing_y: number;
   size_mm: [number, number];
   /** An update task only: place this item, or move the element the server found for it. */
-  action?: "add" | "move";
+  action?: "add" | "move" | "remove";
   element_id?: string;
 }
 
@@ -119,7 +119,9 @@ export interface ViewportMovesBody {
   /** `create_rls`: replaces the task's moved viewports; `[]` puts them all back. */
   moves?: { view_id: number; centre_mm: [number, number] }[];
   /** `create_rls_set`: the centre of a sheet's view. */
-  set_moves?: { sheet: number; view: number; centre_mm: [number, number] }[];
+  set_moves?: { sheet: number; view: number; centre_mm: [number, number]; to_sheet?: number }[];
+  /** `create_rls_set`: sheets to take off, each empty once the moves are done. */
+  remove_sheets?: number[];
 }
 
 export interface TaskSheet {
@@ -189,30 +191,12 @@ export interface RoomRow {
   level_id: string;
 }
 
-export interface AssignmentRow {
-  id: string;
-  blueprint_id: string;
-  blueprint_name: string | null;
-  revision: number;
-  room: { model_id: string; room_id: string };
-  room_name: string;
-  blueprint_missing: boolean;
-}
-
 export interface SheetRow {
   id: string;
   sheet_number: string;
   sheet_name: string;
   document_title: string;
   room?: { model_id: string; room_id: string };
-}
-
-/** What happened to one room of a make request: the task made, or why not. */
-export interface Made {
-  subject: string;
-  room_name: string;
-  task?: TaskSummary;
-  refused?: string;
 }
 
 /** The body of the aim request: EVERY heading the task should keep (a view not named looks the template's way). */

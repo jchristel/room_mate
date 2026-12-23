@@ -8,7 +8,8 @@
 //! **It always returns the placements it could make, and reports the rest** (decision 3). An
 //! item that falls outside the room, overlaps another, or follows something that is gone is a
 //! finding on that item, never a refusal. The one case it cannot place anything is an outline
-//! whose edge count differs from the blueprint's, and that too is a finding that says so.
+//! whose edge count differs from the blueprint's and that is not the blueprint's own outline moved and turned
+//! (`FitKind::Congruent`, the second way to a fit), and that too is a finding that says so.
 //!
 //! **Scaling is the room's, never the item's** (decision 6). An item keeps its exported size.
 //! A *fixed* distance keeps its millimetres; a *percentage* keeps its fraction of the edge, or
@@ -37,11 +38,11 @@ use crate::assignments::{Frame, ItemAddition, ItemOverride};
 
 use super::blueprint_capture::{door_on_edges, room_doors, room_ring, SourceDoor};
 use super::blueprint_geometry::{
-    box_corners, centroid, coarse_outline, cross, depth_at, dot, edges, inside, overlaps, simplify, sub, Edge, Pt,
-    FINE_TOLERANCE_MM,
+    box_corners, centroid, coarse_outline, cross, depth_at, dot, edges, inside, overlaps, signed_area, simplify, sub,
+    Edge, Pt, FINE_TOLERANCE_MM,
 };
 use super::blueprint_model::{
-    AlongMode, BlueprintDoor, BlueprintItem, ItemClass, OffMode, Outline, Point, RevisionContent,
+    AlongMode, BlueprintDoor, BlueprintItem, ItemClass, OffMode, Outline, Placement, Point, RevisionContent,
 };
 use super::room_locator::RoomRef;
 use super::ServiceError;
@@ -50,6 +51,7 @@ use crate::state::AppState;
 mod doors;
 mod fit;
 pub use doors::*;
+pub(crate) use fit::congruent_box;
 pub(in crate::service) use fit::*;
 
 /// An item's corner this near the boundary of the fine outline is still inside.
@@ -82,6 +84,10 @@ pub enum FitKind {
     /// The person laid a box over the room by hand (`EdgeMap::Frame`): the recipes are resolved
     /// against the box, so nothing about the room's own shape was judged.
     Framed,
+    /// The room's own outline is the blueprint's fine outline, moved and turned (the room it was made from, or one
+    /// like it), so the blueprint's reference outline is laid over it by that motion and every recipe resolves as it did
+    /// when captured. Tried only when the edges do not fit by shape (`fit::congruent_box`).
+    Congruent,
 }
 
 /// How the blueprint's edges are mapped onto the room's.
@@ -144,6 +150,13 @@ pub struct Placed {
     /// family, properties and kit are read from. Absent for a blueprint item.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub clone_of: Option<String>,
+    /// Why a task leaves this item out, when it does (`service::hosted_face::unplaced`): what the viewer highlights.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unplaced: Option<super::hosted_face::Unplaced>,
+    /// For a line based item: where its two ends land, in the same frame as `centre`. A line has a middle and a length
+    /// like any item, so everything that reads `centre` still works; only a drawing or a task that places the line reads this.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ends: Option<[Point; 2]>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -262,7 +275,13 @@ struct Added<'a> {
 impl Context<'_> {
     /// Placed against an edge by the item's own recipe.
     fn anchored(&self, item: &BlueprintItem) -> Pose {
-        let p = &item.placement;
+        let (c, angle, j) = self.resolve_placement(&item.placement);
+        Pose { c, angle, edge: j, rule: rule_text(item, j) }
+    }
+
+    /// Where one recipe lands in the room: the point, the orientation in radians and the room's edge it is against.
+    /// An item's whole placement and each end of a line are the same rule.
+    fn resolve_placement(&self, p: &Placement) -> (Pt, f64, usize) {
         let j = self.edge_map.get(p.edge).copied().unwrap_or(0);
         let e = self.es_t[j];
         let along = match p.along_mode {
@@ -274,8 +293,22 @@ impl Context<'_> {
             OffMode::Fixed => p.off_mm,
             OffMode::Percent => p.off_mm / p.depth_mm * depth_at(self.t_coarse, j, e.point(along, 0.0)),
         };
-        let angle = e.n.1.atan2(e.n.0) + p.facing_deg.to_radians();
-        Pose { c: e.point(along, off), angle, edge: j, rule: rule_text(item, j) }
+        (e.point(along, off), e.n.1.atan2(e.n.0) + p.facing_deg.to_radians(), j)
+    }
+
+    /// A line based item's two ends where `pose` put the item. Each end is resolved by its own recipe, then carried by what
+    /// moved the item from where its own recipe put it (a follower's place, a nudge, a turn), so a line stays the line
+    /// the item is, whatever moved it.
+    fn line_ends(&self, item: &BlueprintItem, pose: &Pose) -> Option<[Point; 2]> {
+        let line = item.line.as_ref()?;
+        let (home, home_angle, _) = self.resolve_placement(&item.placement);
+        let turn = pose.angle - home_angle;
+        let carry = |end: &Placement| {
+            let (p, _, _) = self.resolve_placement(end);
+            let r = rotate(sub(p, home), turn);
+            Point::from((pose.c.0 + r.0, pose.c.1 + r.1))
+        };
+        Some([carry(&line.start), carry(&line.end)])
     }
 
     /// Where every live item lands: those with an edge first, followers once the item they follow is
@@ -360,6 +393,12 @@ impl Context<'_> {
                 edge: pose.edge,
                 rule: pose.rule.clone(),
                 clone_of: None,
+                unplaced: super::hosted_face::unplaced(
+                    item.hosting.as_ref(),
+                    &item.properties,
+                    item.measured_height_mm(),
+                ),
+                ends: self.line_ends(item, pose),
             });
         }
         for a in &self.added {
@@ -375,6 +414,12 @@ impl Context<'_> {
                 edge: pose.edge,
                 rule: pose.rule.clone(),
                 clone_of: Some(a.clone_of.to_string()),
+                unplaced: super::hosted_face::unplaced(
+                    a.item.hosting.as_ref(),
+                    &a.item.properties,
+                    a.item.measured_height_mm(),
+                ),
+                ends: self.line_ends(a.item, pose),
             });
         }
         out
@@ -637,13 +682,8 @@ pub fn resolve_with_changes(
     } else {
         None
     };
-    let (t_coarse, t_fine) = match &framed {
-        Some(f) => (box_over(&bp_ring, target_ring, f)?, simplify(target_ring, FINE_TOLERANCE_MM)),
-        None => (coarse_outline(target_ring), simplify(target_ring, FINE_TOLERANCE_MM)),
-    };
-    if t_coarse.len() < 3 {
-        return Err(ServiceError::Invalid("the room's outline has fewer than three corners".to_string()));
-    }
+    let (t_coarse, t_fine, congruent) =
+        reference_outline(content, &bp_ring, target_ring, mapping, framed.as_ref(), target_doors)?;
     let outline = Outline {
         coarse: t_coarse.iter().map(|&p| p.into()).collect(),
         fine: t_fine.iter().map(|&p| p.into()).collect(),
@@ -656,6 +696,11 @@ pub fn resolve_with_changes(
     let (fit, edge_map) = if framed.is_some() {
         (
             Fit { kind: FitKind::Framed, shift: 0, cost: None, mirror_cost: None },
+            (0..bp_ring.len()).collect(),
+        )
+    } else if congruent {
+        (
+            Fit { kind: FitKind::Congruent, shift: 0, cost: None, mirror_cost: None },
             (0..bp_ring.len()).collect(),
         )
     } else if let EdgeMap::Explicit(map) = mapping {
@@ -736,6 +781,37 @@ pub fn resolve_with_changes(
     })
 }
 
+/// The outline the recipes resolve against (the room's coarse outline, or the box a person laid, or the blueprint's own
+/// outline laid over the room), the room's fine outline, and whether the last is what was used.
+///
+/// The congruent way (`congruent_box`) is the second one: tried only when nobody chose a mapping and the edges do not fit
+/// the room by shape, so a room the edges already fit is resolved exactly as it always was.
+fn reference_outline(
+    content: &RevisionContent,
+    bp_ring: &[Pt],
+    target_ring: &[Pt],
+    mapping: &EdgeMap,
+    framed: Option<&Frame>,
+    target_doors: &[SourceDoor],
+) -> Result<(Vec<Pt>, Vec<Pt>, bool), ServiceError> {
+    let t_fine = simplify(target_ring, FINE_TOLERANCE_MM);
+    let t_coarse = match framed {
+        Some(f) => box_over(bp_ring, target_ring, f)?,
+        None => coarse_outline(target_ring),
+    };
+    if t_coarse.len() < 3 {
+        return Err(ServiceError::Invalid("the room's outline has fewer than three corners".to_string()));
+    }
+    let edges_fit = bp_ring.len() == t_coarse.len() && best_shift(bp_ring, &t_coarse).1 <= FIT_OK;
+    if matches!(mapping, EdgeMap::Auto) && !edges_fit {
+        let bp_fine: Vec<Pt> = content.outline.fine.iter().map(|&p| p.into()).collect();
+        if let Some(laid) = congruent_box(&bp_fine, bp_ring, &t_fine, &content.doors, target_doors) {
+            return Ok((laid, t_fine, true));
+        }
+    }
+    Ok((t_coarse, t_fine, false))
+}
+
 /// Resolve `content` onto one room of the project, read as it stands today. `Ok(None)` when the
 /// project has no such room. The result is in the project's plan frame, so it draws onto the plan.
 pub fn resolve_in_room(
@@ -783,7 +859,7 @@ pub fn resolve_in_room_changes(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::service::blueprint_capture::{capture, SourceItem};
+    use crate::service::blueprint_capture::{capture, capture_shaped, Reference, SourceItem};
     use crate::service::blueprint_geometry::{centroid, unit};
 
     fn rect(w: f64, h: f64) -> Vec<Pt> {
@@ -809,6 +885,10 @@ mod tests {
             nested: false,
             hosting: None,
             kit: None,
+            mirrored: None,
+            curve: None,
+            line_height_mm: None,
+            height_mm: None,
             properties: vec![],
             type_properties: vec![],
         }
@@ -851,6 +931,47 @@ mod tests {
             assert!(near(at(&r, id), c, 1e-6), "{id}: {:?} vs {c:?}", at(&r, id));
         }
         assert!(r.findings.is_empty(), "{:?}", r.findings);
+    }
+
+    /// A line based item is a middle like any item and two ends of its own: its own room puts both ends back, and a wider
+    /// room keeps the line on the wall it was against and stretches it with the room.
+    #[test]
+    fn test_a_line_based_item_puts_both_ends_back_and_stretches_with_the_room() {
+        let ring = rect(6000.0, 4000.0);
+        let mut rail = src("rail", (0.0, 0.0), 1.0, 1.0, (1.0, 0.0));
+        rail.footprint.clear();
+        rail.curve = Some(((1500.0, 100.0), (4500.0, 100.0)));
+        let content = content(&ring, vec![rail]);
+        let line = content.items[0].line.as_ref().expect("both ends are captured");
+        assert_eq!((line.start.edge, line.end.edge), (0, 0), "both ends against the wall they lie along");
+
+        let r = resolve(&content, &ring, None).unwrap();
+        let ends = placed(&r, "rail").ends.expect("a line resolves to two ends");
+        assert!(near((ends[0].x, ends[0].y), (1500.0, 100.0), 1e-6), "{:?}", ends[0]);
+        assert!(near((ends[1].x, ends[1].y), (4500.0, 100.0), 1e-6), "{:?}", ends[1]);
+        assert!(near(at(&r, "rail"), (3000.0, 100.0), 1e-6), "the middle is where a point item would be");
+
+        let wide = rect(8000.0, 4000.0);
+        let r = resolve(&content, &wide, None).unwrap();
+        let ends = placed(&r, "rail").ends.unwrap();
+        assert!(
+            (ends[0].y - 100.0).abs() < 1e-6 && (ends[1].y - 100.0).abs() < 1e-6,
+            "still on the wall: {ends:?}"
+        );
+        assert!(ends[1].x - ends[0].x > 3000.0, "stretched with the room: {ends:?}");
+    }
+
+    /// An ordinary item has no ends to place.
+    #[test]
+    fn test_a_point_item_has_no_ends() {
+        let ring = rect(6000.0, 4000.0);
+        let r = resolve(
+            &content(&ring, vec![src("bed", (3000.0, 600.0), 1600.0, 1000.0, (0.0, 1.0))]),
+            &ring,
+            None,
+        )
+        .unwrap();
+        assert!(placed(&r, "bed").ends.is_none());
     }
 
     /// A larger room: a corner item keeps its distance to the corner, a centred one stays centred.
@@ -901,6 +1022,95 @@ mod tests {
         let f = placed(&r, "bed").facing;
         assert!(near((f.x, f.y), (-s, k), 1e-9), "facing turned with the room");
         assert!(r.findings.is_empty(), "{:?}", r.findings);
+    }
+
+    /// An L-shaped room (a corner notch 2750 x 789 mm), with the items placed in it, captured the way a push from Revit
+    /// captures it: as a box, so the blueprint's reference outline is a 4-edge rectangle and the room's own has six.
+    fn l_room() -> (Vec<Pt>, RevisionContent, Vec<(&'static str, Pt)>) {
+        let ring = vec![
+            (0.0, 0.0),
+            (6000.0, 0.0),
+            (6000.0, 5000.0),
+            (2750.0, 5000.0),
+            (2750.0, 4211.0),
+            (0.0, 4211.0),
+        ];
+        let at = [
+            ("bed", (3000.0, 600.0)),
+            ("shelf", (300.0, 3500.0)),
+            ("desk", (5400.0, 4000.0)),
+        ];
+        let items = vec![
+            src("bed", at[0].1, 1600.0, 1000.0, (0.0, 1.0)),
+            src("shelf", at[1].1, 1200.0, 400.0, (1.0, 0.0)),
+            src("desk", at[2].1, 1000.0, 600.0, (-1.0, 0.0)),
+        ];
+        let boxed = capture_shaped(&ring, items, Vec::new(), Reference::Box).unwrap().content;
+        (ring, boxed, at.to_vec())
+    }
+
+    /// The reason for the congruent fit: a blueprint captured as a box has four edges, so the room it was made from,
+    /// when it is not a rectangle, never matched it by edges and the audit gave up on it.
+    #[test]
+    fn test_a_box_blueprint_resolved_onto_its_own_l_shaped_room_puts_every_item_back() {
+        let (ring, c, want) = l_room();
+        assert_eq!(4, c.outline.coarse.len(), "a box has four edges");
+        let r = resolve(&c, &ring, None).unwrap();
+        assert_eq!(r.fit.kind, FitKind::Congruent);
+        assert_eq!(r.placements.len(), 3);
+        for (id, p) in want {
+            assert!(near(at(&r, id), p, 1e-3), "{id}: {:?} for {p:?}", at(&r, id));
+        }
+        assert!(r.findings.is_empty(), "{:?}", r.findings);
+    }
+
+    /// Moved and turned, the room is still the blueprint's: the items go with it.
+    #[test]
+    fn test_a_moved_and_turned_copy_of_the_source_room_is_congruent_too() {
+        let (ring, c, want) = l_room();
+        let (s, k) = 33.0_f64.to_radians().sin_cos();
+        let carry = |p: Pt| (k * p.0 - s * p.1 + 40_000.0, s * p.0 + k * p.1 - 7_000.0);
+        let target: Vec<Pt> = ring.iter().rev().map(|&p| carry(p)).collect();
+        let r = resolve(&c, &target, None).unwrap();
+        assert_eq!(r.fit.kind, FitKind::Congruent);
+        for (id, p) in want {
+            assert!(near(at(&r, id), carry(p), 1e-3), "{id}");
+        }
+    }
+
+    /// A room whose notch has moved is not the room the blueprint was made from: nothing is claimed, and the answer is
+    /// the edge fit's, as before.
+    #[test]
+    fn test_a_room_that_has_changed_is_not_congruent() {
+        let (_, c, _) = l_room();
+        let changed = vec![
+            (0.0, 0.0),
+            (6000.0, 0.0),
+            (6000.0, 5000.0),
+            (2850.0, 5000.0),
+            (2850.0, 4211.0),
+            (0.0, 4211.0),
+        ];
+        let r = resolve(&c, &changed, None).unwrap();
+        assert_eq!(r.fit.kind, FitKind::EdgeCountDiffers);
+        assert!(r.placements.is_empty());
+    }
+
+    /// The reflection of the room is a different room, never a rigid copy of it.
+    #[test]
+    fn test_the_mirror_image_of_the_source_room_is_not_congruent() {
+        let (ring, c, _) = l_room();
+        let mirrored: Vec<Pt> = ring.iter().rev().map(|&(x, y)| (-x, y)).collect();
+        assert_ne!(resolve(&c, &mirrored, None).unwrap().fit.kind, FitKind::Congruent);
+    }
+
+    /// A mapping somebody chose is theirs: the congruent fit is only for an automatic one.
+    #[test]
+    fn test_a_pinned_shift_or_a_hand_made_map_is_never_replaced_by_the_congruent_fit() {
+        let (ring, c, _) = l_room();
+        assert_eq!(resolve(&c, &ring, Some(0)).unwrap().fit.kind, FitKind::EdgeCountDiffers);
+        let by_hand = resolve_with(&c, &ring, &EdgeMap::Explicit(vec![0, 1, 2, 5])).unwrap();
+        assert_eq!(by_hand.fit.kind, FitKind::Manual);
     }
 
     /// The same room, edges numbered from a different corner. A rectangle has two mappings that fit

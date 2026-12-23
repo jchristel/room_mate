@@ -6,9 +6,10 @@
 //! reduces the verdicts to what a person would approve (`Action`). Beside it rides the revision diff from the
 //! revision the assignment pins to the target (`blueprint_diff`), so a person reads WHY a room is on the list.
 //!
-//! **What is planned is only what the audit can prove without a ledger.** Nothing records which element Revit
-//! placed (plan step 4), so an element is never planned for removal, retype or replacement here: `extra`, `surplus`,
-//! `foreign`, `substituted` and `kit_differs` are `report`, which says "look at this" and does nothing. A `move` is
+//! **An add, a move and a removal are planned.** A removal is only ever an element a task is on record as having
+//! placed for an item the layout no longer has (`retired`); nothing else is planned for removal, retype or replacement
+//! here: `extra`, `surplus`,
+//! `foreign`, `substituted`, `kit_differs`, `mirror_differs` and `parameters_differ` are `report`, which says "look at this" and does nothing. A `move` is
 //! a right element a little out of place; an `add` is a layout item nothing in the room is. A family reload is
 //! refused (plan 5.4), so a kit that differs is a report whatever the revisions did.
 //!
@@ -20,7 +21,7 @@ use std::collections::BTreeMap;
 
 use serde::Serialize;
 
-use super::blueprint_audit::{audit_basis, audit_content, RoomState, Verdict, VerdictKind};
+use super::blueprint_audit::{audit_basis, audit_content, read_ffe, RoomState, Verdict, VerdictKind};
 use super::blueprint_diff::{diff, ItemDiff, OutlineDiff, RevisionDiff};
 use super::blueprint_model::RevisionContent;
 use super::blueprint_resolve::{Finding, FitKind};
@@ -46,7 +47,9 @@ pub enum Action {
     Add,
     /// The right element, near its place: move it.
     Move,
-    /// Something to look at that nothing is done about without a ledger.
+    /// An element a task placed for an item the layout no longer has: remove it.
+    Remove,
+    /// Something to look at that nothing is done about.
     Report,
 }
 
@@ -55,6 +58,34 @@ pub struct PlannedAction {
     pub action: Action,
     /// The audit's verdict this came from, whole: the ids, distances and kit diff a person needs.
     pub verdict: Verdict,
+    /// On a `remove`: the item of the target that takes the removed element's place (a type change reads as a retired
+    /// element and a new item standing in the same spot). The two are ONE step for a person: a replace.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub replaced_by: Option<String>,
+    /// On an `add`: the element it replaces (the other half of `replaced_by`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub replaces: Option<String>,
+}
+
+/// Pair each removal with the add nearest to it within `tolerance_mm`, one to one, so a plan shows "replace X with Y"
+/// as one step. Only a display: a replace is still a removal and an add (plan decision 2026-12-10), run in that order.
+fn pair_replacements(plan: &mut [PlannedAction], tolerance_mm: f64) {
+    let at = |p: &PlannedAction| p.verdict.at_mm;
+    let mut taken: Vec<bool> = vec![false; plan.len()];
+    let removes: Vec<usize> = (0..plan.len()).filter(|&i| plan[i].action == Action::Remove).collect();
+    for r in removes {
+        let Some(from) = at(&plan[r]) else { continue };
+        let best = (0..plan.len())
+            .filter(|&a| plan[a].action == Action::Add && !taken[a])
+            .filter_map(|a| at(&plan[a]).map(|to| (a, (to.0 - from.0).hypot(to.1 - from.1))))
+            .filter(|(_, d)| *d <= tolerance_mm)
+            .min_by(|x, y| x.1.total_cmp(&y.1));
+        if let Some((a, _)) = best {
+            taken[a] = true;
+            plan[r].replaced_by = plan[a].verdict.item_id.clone();
+            plan[a].replaces = plan[r].verdict.element_id.clone();
+        }
+    }
 }
 
 /// Where a room stands against the target, worst first.
@@ -65,6 +96,9 @@ pub enum RoomStatus {
     Error,
     /// The room is not in the model any more.
     RoomGone,
+    /// The assignment's MODEL has no data in this project at all, while others do: it was most likely renamed, so
+    /// nothing is judged. The reason names the models that have data; `scripts/rename_models.py` re-keys the store.
+    ModelChanged,
     /// The target does not fit the room (`edge_count_differs`, `mirror_image`, `no_fit`): nothing to place.
     CannotJudge,
     /// An override is held against a recipe the target moved: a person decides before anything is planned for it.
@@ -207,22 +241,39 @@ pub fn impact(
         Err(e) => return Err(super::task_build::blueprint_error(e)),
     };
 
+    // Read once: every room's ledger comes from the same records.
+    let tasks = crate::tasks::list_all(projects_dir, project).map_err(|e| ServiceError::Internal(e.into()))?;
     // One diff per pinned revision, not per room.
     let mut diffs: BTreeMap<u32, Option<RevisionDiff>> = BTreeMap::new();
     let mut rooms = Vec::new();
+    let ffe = read_ffe(state, project)?;
     for assignment in &mine {
         let from = diffs.entry(assignment.revision).or_insert_with(|| {
             blueprint
                 .revision(assignment.revision)
                 .map(|r| diff(&r.content, &content, policy.near_tolerance_mm))
         });
-        let room =
-            match audit_content(state, project, assignment, &blueprint, info.revision, &content, &parameter, &policy) {
-                Ok(Some((audit, resolution))) => room_impact(assignment, from.as_ref(), audit, resolution),
-                Ok(None) => bare(assignment, RoomStatus::RoomGone, None),
-                Err(ServiceError::Invalid(why)) => bare(assignment, RoomStatus::Error, Some(why)),
-                Err(e) => return Err(e),
-            };
+        let audited = audit_content(
+            state,
+            project,
+            assignment,
+            &blueprint,
+            info.revision,
+            &content,
+            &parameter,
+            &policy,
+            &tasks,
+            ffe.as_ref(),
+        );
+        let room = match audited {
+            Ok(Some((audit, resolution))) => room_impact(assignment, from.as_ref(), audit, resolution),
+            Ok(None) => match unknown_model(state, project, &assignment.room.model_id) {
+                Some(why) => bare(assignment, RoomStatus::ModelChanged, Some(why)),
+                None => bare(assignment, RoomStatus::RoomGone, None),
+            },
+            Err(ServiceError::Invalid(why)) => bare(assignment, RoomStatus::Error, Some(why)),
+            Err(e) => return Err(e),
+        };
         rooms.push(room);
     }
     rooms.sort_by(|a, b| (a.status, &a.room_name).cmp(&(b.status, &b.room_name)));
@@ -249,6 +300,24 @@ pub fn impact(
     })
 }
 
+/// Why an assignment's model is not one this project holds data for, or `None` when it is (the room is then simply gone)
+/// or when the project holds no data at all (nothing was ever pushed, which is a different thing to say).
+fn unknown_model(state: &AppState, project: &str, model_id: &str) -> Option<String> {
+    let index = state.model_index().ok()?;
+    let known: Vec<String> = index
+        .into_iter()
+        .filter(|r| r.key.project_id == project)
+        .map(|r| r.key.model_id)
+        .collect();
+    if known.is_empty() || known.iter().any(|m| m == model_id) {
+        return None;
+    }
+    Some(format!(
+        "the model \"{model_id}\" has no data in this project (renamed?); it holds data for: {}. Nothing is judged; re-key the store with scripts/rename_models.py",
+        known.join(", ")
+    ))
+}
+
 fn bare(a: &assignments::Assignment, status: RoomStatus, reason: Option<String>) -> RoomImpact {
     RoomImpact {
         assignment_id: a.id.clone(),
@@ -273,12 +342,18 @@ fn action_of(kind: VerdictKind) -> Option<Action> {
     match kind {
         VerdictKind::Missing => Some(Action::Add),
         VerdictKind::Moved => Some(Action::Move),
-        // Without a ledger none of these may be acted on: they are not known to be the blueprint's.
+        VerdictKind::Retired => Some(Action::Remove),
+        // None of these is acted on: retype and replacement are not built.
         VerdictKind::Extra
         | VerdictKind::Surplus
         | VerdictKind::Foreign
         | VerdictKind::Substituted
-        | VerdictKind::KitDiffers => Some(Action::Report),
+        | VerdictKind::KitDiffers
+        | VerdictKind::MirrorDiffers
+        | VerdictKind::ParametersDiffer
+        | VerdictKind::RemovedByHand
+        | VerdictKind::MovedOut
+        | VerdictKind::NotYetSeen => Some(Action::Report),
         // Right as it is, a room the target does not fit (the status says so) or a flag nothing is done about.
         VerdictKind::InPlace | VerdictKind::PresentByCode | VerdictKind::NoCode | VerdictKind::UnsupportedHost => None,
     }
@@ -312,12 +387,20 @@ fn room_impact(
         })
         .unwrap_or_default();
 
-    let plan: Vec<PlannedAction> = audit
+    let mut plan: Vec<PlannedAction> = audit
         .audit
         .verdicts
         .iter()
-        .filter_map(|v| action_of(v.kind).map(|action| PlannedAction { action, verdict: v.clone() }))
+        .filter_map(|v| {
+            action_of(v.kind).map(|action| PlannedAction {
+                action,
+                verdict: v.clone(),
+                replaced_by: None,
+                replaces: None,
+            })
+        })
         .collect();
+    pair_replacements(&mut plan, audit.audit.place_tolerance_mm);
     let mut plan_counts: BTreeMap<Action, usize> = BTreeMap::new();
     for p in &plan {
         *plan_counts.entry(p.action).or_default() += 1;

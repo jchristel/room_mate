@@ -37,6 +37,35 @@ def facing_angle(item):
     return math.atan2(fy, fx)
 
 
+def wants_mirror(item, is_mirrored):
+    """Whether a new instance, mirrored or not as `is_mirrored` says, has to be mirrored to be as `item` was captured.
+    An item that does not say (`mirrored` absent) asks for nothing."""
+    wanted = item.get("mirrored")
+    return wanted is not None and bool(wanted) != bool(is_mirrored)
+
+
+def parameters_to_write(item):
+    """`[(name, value)]`: the instance parameters the task says to copy onto a new instance of `item`, in the order it
+    lists them. The server sends only the ticked ones the blueprint item had a readable value for; a malformed entry
+    (no name, or no value) is skipped here rather than written as nothing."""
+    out = []
+    for entry in item.get("parameters") or []:
+        try:
+            name, value = entry.get("name"), entry.get("value")
+        except AttributeError:
+            continue
+        if name and value is not None and str(value).strip() != "":
+            out.append((str(name), str(value)))
+    return out
+
+
+def yes_no_value(value):
+    """1 or 0 for the text a Yes/No parameter is exported as (`Yes`, `No`), else None. duHast's setter takes an integer
+    parameter as a number, and the export writes this kind as the words."""
+    text = str(value).strip().lower()
+    return 1 if text == "yes" else 0 if text == "no" else None
+
+
 # The parameters an instance's height above its level is read from, the one a family can usually set
 # first. Not every family has both, and some have neither (53 and 2 of 514 on House A).
 OFFSET_PARAMETERS = ("Offset from Host", "Elevation from Level")
@@ -62,6 +91,57 @@ def recorded_height_mm(item):
         except (KeyError, TypeError, ValueError):
             pass
     return None
+
+
+def face_plan(item):
+    """What a work plane based item is to be hung on, from the task: `(kind, height_mm)` with `kind` 'ceiling', 'floor', 'level' or 'wall' and the
+    height above the room's level, or None when the server did not derive one (another family's face, a roof, or a blueprint that did
+    not record the hosting): such an item is not placed. A malformed entry is None too, never a guessed height."""
+    face = item.get("host_face")
+    if not isinstance(face, dict):
+        return None
+    kind = face.get("kind")
+    try:
+        height = float(face.get("height_mm"))
+    except (TypeError, ValueError):
+        return None
+    if kind not in ("ceiling", "floor", "level", "wall") or height != height:
+        return None
+    return kind, height
+
+
+def line_ends(item):
+    """Where a line based item runs: `((x, y), (x, y))` mm in the model's frame, or None when the task carries no line
+    (an older server) or a malformed one: such an item is not placed, never placed from its middle."""
+    line = item.get("line")
+    if not isinstance(line, dict):
+        return None
+    try:
+        values = [float(line[key]) for key in ("start_x_mm", "start_y_mm", "end_x_mm", "end_y_mm")]
+    except (KeyError, TypeError, ValueError):
+        return None
+    if any(v != v for v in values) or math.hypot(values[2] - values[0], values[3] - values[1]) < HEIGHT_TOLERANCE_MM:
+        return None
+    return (values[0], values[1]), (values[2], values[3])
+
+
+def unplaced_reason(item):
+    """Why the server says this item is not placed, as text, or None when it is. The server is the one place that knows
+    (`service::hosted_face::unplaced`); the plug-in reports its words and places nothing."""
+    unplaced = item.get("unplaced")
+    if not isinstance(unplaced, dict):
+        return None
+    return unplaced.get("why") or unplaced.get("kind") or "the server says it is not placed"
+
+
+def face_direction(item):
+    """The way the family's X axis runs along the face it is hung on, as `(x, y)`: the item's facing, which the export takes from the
+    instance's X axis in plan. An item with no facing runs along +X."""
+    fx = item.get("facing_x") or 0.0
+    fy = item.get("facing_y") or 0.0
+    if fx == 0.0 and fy == 0.0:
+        return 1.0, 0.0
+    return fx, fy
 
 
 def height_differs(wanted_mm, actual_ft):

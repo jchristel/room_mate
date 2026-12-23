@@ -2474,6 +2474,7 @@ mod tests {
             hierarchy_exclusions: vec![],
             routing: Default::default(),
             blueprint_audit: Default::default(),
+            blueprint_parameters: Default::default(),
         };
         let state = AppState::new(
             Box::new(crate::storage::MemStore::new()),
@@ -2646,6 +2647,7 @@ mod tests {
             hierarchy_exclusions: vec![],
             routing: Default::default(),
             blueprint_audit: Default::default(),
+            blueprint_parameters: Default::default(),
         };
         let state = AppState::new(
             Box::new(crate::storage::MemStore::new()),
@@ -2778,6 +2780,8 @@ mod tests {
             // `None` is the honest input rather than a stub.
             insertion_point: None,
             facing: None,
+            curve: None,
+            height_mm: None,
             loops: vec![],
             super_component_id: parent.map(str::to_string),
             sub_components: Vec::new(),
@@ -2787,6 +2791,7 @@ mod tests {
             host: None,
             placement_type: None,
             unique_id: None,
+            mirrored: None,
             properties: BTreeMap::new(),
             type_properties: Default::default(),
         }
@@ -3594,6 +3599,7 @@ mod tests {
             hierarchy_exclusions: vec![],
             routing: Default::default(),
             blueprint_audit: Default::default(),
+            blueprint_parameters: Default::default(),
         };
         let state = AppState::new(
             Box::new(crate::storage::MemStore::new()),

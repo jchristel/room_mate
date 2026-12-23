@@ -18,7 +18,6 @@ export interface ListProps {
   onModel(model: string): void;
   onToggleState(state: TaskState): void;
   onSelect(id: string): void;
-  onMake(): void;
   filter: string;
   onFilter(text: string): void;
   /** Several tasks at once: a click ticks a task instead of opening it. */
@@ -27,7 +26,7 @@ export interface ListProps {
   shown: readonly TaskSummary[];
 }
 
-export function TaskList({ rows, selectedId, model, states, status, onlyWarnings, onOnlyWarnings, onModel, onToggleState, onSelect, onMake, filter, onFilter, selection, shown }: ListProps) {
+export function TaskList({ rows, selectedId, model, states, status, onlyWarnings, onOnlyWarnings, onModel, onToggleState, onSelect, filter, onFilter, selection, shown }: ListProps) {
   const all = rows ?? [];
   const counts = countByState(model ? all.filter((r) => r.model_id === model) : all);
   const warns = (id: string) => status.get(id)?.state === "clipping";
@@ -40,9 +39,6 @@ export function TaskList({ rows, selectedId, model, states, status, onlyWarnings
       label="Tasks"
       actions={
         <>
-          <button type="button" onClick={onMake}>
-            Make tasks
-          </button>
           <MultiToggle selection={selection} />
         </>
       }
@@ -76,7 +72,7 @@ export function TaskList({ rows, selectedId, model, states, status, onlyWarnings
       }
     >
       {rows === null ? <p className="hint">Reading the tasks…</p> : null}
-      {rows && shown.length === 0 ? <p className="hint">{rows.length === 0 ? "No tasks yet. Make some from assignments." : "No task matches."}</p> : null}
+      {rows && shown.length === 0 ? <p className="hint">{rows.length === 0 ? "No tasks yet. Make some on the blueprints page." : "No task matches."}</p> : null}
       <RowList>
         {shown.map((t) => (
           <Row key={t.id} on={on(t.id)} onClick={() => (selection.multi ? selection.toggle(t.id) : onSelect(t.id))}>

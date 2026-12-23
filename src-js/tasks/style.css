@@ -4,14 +4,6 @@
 .chip.warning.on { border-color: var(--danger); }
 .warn-icon { color: var(--danger); }
 
-/* Sheet previews: the shared drawing (SheetPreview, drawn by ui/list-page.css), stacked one under another and
-   scrolled when there are more than fit. */
-.sheet-previews { display: grid; gap: 0.75rem; max-height: 70vh; overflow-y: auto; padding-right: 0.4rem; border: 1px solid var(--rule); padding: 0.5rem; }
-.sheet-previews section { display: grid; gap: 0.2rem; }
+/* Sheet previews: the shared drawing (SheetsPreview), every sheet side by side in one drawing with its tools at the right. */
+.sheet-previews { border: 1px solid var(--rule); padding: 0.5rem; }
 
-/* The make panel. */
-.make label { display: block; font-size: 0.74rem; margin: 0.3rem 0; }
-.make .stack { display: grid; }
-.picks { list-style: none; margin: 0.4rem 0; padding: 0; max-height: 18rem; overflow-y: auto; border: 1px solid var(--rule); }
-.picks li { padding: 0.1rem 0.5rem; }
-.picks li span { opacity: 0.6; font-size: 0.7rem; margin-left: 0.4rem; }

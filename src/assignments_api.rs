@@ -19,8 +19,10 @@ use crate::assignments::{
 use crate::blueprints;
 use crate::blueprints_api::service_error;
 use crate::http_error::{projects_dir, to_http};
-use crate::service::blueprint_audit::{audit_assignment, AssignmentAudit};
+use crate::service::blueprint_audit::{audit_assignment, audit_view, AssignmentAudit, AuditView};
 use crate::service::blueprint_capture::{qualify_room, room_ring};
+use crate::service::blueprint_compliance::{compliance, RoomCompliance};
+use crate::service::blueprint_deviation::{self, DeviationRequest};
 use crate::service::blueprint_diff::RevisionDiff;
 use crate::service::blueprint_impact::{self, BlueprintImpact, Target};
 use crate::service::blueprint_solve::{solve_rooms, RoomSolve};
@@ -91,6 +93,57 @@ pub async fn http_delete_assignment(
 ) -> Result<StatusCode, (StatusCode, String)> {
     assignments::delete(&projects_dir(&state)?, &project_id, &id).map_err(to_http)?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// An assigned room as a drawing needs it: the audit, the room's outline, where the blueprint puts each item and every
+/// element with its footprint and properties (`service::blueprint_audit::audit_view`). A read: nothing is stored.
+pub async fn http_audit_view(
+    State(state): State<Shared>,
+    UrlPath((project_id, id)): UrlPath<(String, String)>,
+) -> Result<Json<AuditView>, (StatusCode, String)> {
+    match audit_view(&state, &projects_dir(&state)?, &project_id, &id).map_err(service_error)? {
+        Some(view) => Ok(Json(view)),
+        None => Err((
+            StatusCode::NOT_FOUND,
+            "no such assignment, or its room is not in the model any more".to_string(),
+        )),
+    }
+}
+
+/// Settle one deviation of an assigned room for that room only: keep a moved item where it stands, or leave out an item
+/// the room no longer holds (`service::blueprint_deviation`). Writes the room's item overrides; nothing goes to Revit.
+pub async fn http_deviation(
+    State(state): State<Shared>,
+    UrlPath((project_id, id)): UrlPath<(String, String)>,
+    Json(body): Json<DeviationRequest>,
+) -> Result<Json<Assignment>, (StatusCode, String)> {
+    match blueprint_deviation::settle(&state, &projects_dir(&state)?, &project_id, &id, &body).map_err(service_error)? {
+        Some(saved) => Ok(Json(saved)),
+        None => Err((
+            StatusCode::NOT_FOUND,
+            "no such assignment, or its room is not in the model any more".to_string(),
+        )),
+    }
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ComplianceParams {
+    /// Only this blueprint's rooms; every assigned room of the project when omitted.
+    #[serde(default)]
+    pub blueprint: Option<String>,
+}
+
+/// How closely each assigned room matches its blueprint, one row per room (`service::blueprint_compliance`): the
+/// audit's answer reduced to a score, for the blueprints page's table and the plan's colour. A read: worked out every
+/// time and stored nowhere.
+pub async fn http_blueprint_compliance(
+    State(state): State<Shared>,
+    UrlPath(project_id): UrlPath<String>,
+    Query(params): Query<ComplianceParams>,
+) -> Result<Json<Vec<RoomCompliance>>, (StatusCode, String)> {
+    compliance(&state, &projects_dir(&state)?, &project_id, params.blueprint.as_deref())
+        .map(Json)
+        .map_err(service_error)
 }
 
 /// What is in an assigned room against what its blueprint says should be: each element and item judged by code and

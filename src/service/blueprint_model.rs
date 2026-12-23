@@ -215,9 +215,37 @@ pub struct BlueprintItem {
     /// a task places such an item by its middle and says so.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin_mm: Option<[f64; 2]>,
+    /// Whether it was mirrored when captured: the item's own handedness, which a placement keeps (a blueprint is still
+    /// never mirrored into a room of the other hand). `None` is "not recorded", never "not mirrored": a task then places
+    /// the family as it comes and says so.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mirrored: Option<bool>,
+    /// A line based item's two ends, each a recipe against the room's edges like any point (`None` for every other item, and
+    /// for one captured before this existed). `placement` stays the MIDDLE of the line, so a follower, a nudge, the audit
+    /// and the viewer keep working on a point; only a consumer that places or draws it as a line reads this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub line: Option<LineEnds>,
+    /// `contract::Item::height_mm` as captured. `None` on a blueprint captured before this existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub height_mm: Option<f64>,
+}
+
+/// The two ends of a line based item (see `BlueprintItem::line`). A `Placement` per end, `facing_deg` along the line.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LineEnds {
+    pub start: Placement,
+    pub end: Placement,
+    /// `contract::ItemCurve::height_mm`, as captured: what the face the line lies on is found by.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub height_mm: Option<f64>,
 }
 
 impl BlueprintItem {
+    /// The height the item was MEASURED at above its room's level, mm: a line's from its curve, else its point's.
+    pub fn measured_height_mm(&self) -> Option<f64> {
+        self.line.as_ref().and_then(|l| l.height_mm).or(self.height_mm)
+    }
+
     /// A short, stable fingerprint of WHERE this item's recipe puts it: the edge, how far along and how far in (each
     /// with its mode), the edge length and depth they were measured against, and the facing.
     ///

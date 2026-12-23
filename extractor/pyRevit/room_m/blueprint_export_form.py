@@ -86,3 +86,21 @@ def problems(project, phase, rooms):
     if len(out) > SHOWN:
         out = out[:SHOWN] + ["and {} more".format(len(out) - SHOWN)]
     return out
+
+
+def describe_items(outcome):
+    """A line saying where the blueprint's items came from, or None when the server did not say.
+
+    A blueprint is built from the LAST FF&E PUSH, never from Revit as it is now, so a room edited since
+    (an item deleted or moved) arrives as it was. Saying when that push was taken is how a person who
+    forgot to push the FFE first finds out, instead of finding items in the blueprint that are not in
+    the model."""
+    taken = outcome.get("ffe_taken_at")
+    if not taken:
+        return None
+    count = outcome.get("items")
+    head = "{} item(s), ".format(count) if count is not None else ""
+    return (
+        "{}read from the FFE push taken {}. A blueprint is built from that push, not from the model as it is "
+        "now: if the room changed since, push the FFE and export the blueprint again".format(head, taken)
+    )

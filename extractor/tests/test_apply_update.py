@@ -116,6 +116,36 @@ class Moves(unittest.TestCase):
         self.assertEqual(0.0, s["turn"])
 
 
+class Lines(unittest.TestCase):
+    """A line based element is moved onto the item's line: compared end by end, never turned."""
+
+    LINE = {"start_x_mm": 900.0, "start_y_mm": 2000.0, "end_x_mm": 1100.0, "end_y_mm": 2000.0}
+
+    def now(self, ends):
+        there = live(x=1000.0, y=2000.0, angle=None)
+        there["77"]["line"] = ends
+        return there
+
+    def test_the_same_middle_with_a_shorter_line_is_moved_by_its_farther_end(self):
+        (step,), notes = au.plan(task(item("move", line=self.LINE)), self.now(((960.0, 2000.0), (1040.0, 2000.0))))
+        self.assertEqual([], notes)
+        self.assertAlmostEqual(60.0, step["distance_mm"])
+        self.assertEqual(0.0, step["turn"])
+        self.assertEqual(((900.0, 2000.0), (1100.0, 2000.0)), step["line"])
+        self.assertIn("onto its line", au.describe(step))
+
+    def test_a_line_already_there_is_left_alone(self):
+        steps, notes = au.plan(task(item("move", line=self.LINE)), self.now(((900.0, 2000.0), (1100.0, 2000.0))))
+        self.assertEqual([], steps)
+        self.assertEqual([], warnings(notes))
+
+    def test_a_line_is_never_made_from_a_point_element_or_the_reverse(self):
+        for wanted, there in ((item("move", line=self.LINE), live()), (item("move"), self.now(((0.0, 0.0), (1.0, 0.0))))):
+            steps, notes = au.plan(task(wanted), there)
+            self.assertEqual([], steps)
+            self.assertIn("not both lines", warnings(notes)[0])
+
+
 class Adds(unittest.TestCase):
     def test_an_add_is_a_step_and_an_item_with_no_action_is_left_alone(self):
         steps, notes = au.plan(task(item("add"), item(None)), {})
@@ -132,6 +162,49 @@ class Adds(unittest.TestCase):
         (add,), _ = au.plan(task(item("add")), {})
         self.assertIn("would move element 77", au.describe(move))
         self.assertIn("would add", au.describe(add))
+
+
+class Remove(unittest.TestCase):
+    """A removal is the one step that deletes, so it has no way past the checks."""
+
+    def removal(self, **extra):
+        base = {"item_id": "gone", "family_name": "Guard", "type_name": "Rail", "action": "remove",
+                "element_id": "77", "unique_id": "u-77", "x_mm": 1100.0, "y_mm": 2000.0,
+                "seen_x_mm": 1100.0, "seen_y_mm": 2000.0, "facing_x": 1.0, "facing_y": 0.0}
+        base.update(extra)
+        return base
+
+    def test_the_element_the_server_read_is_removed(self):
+        (s,), notes = au.plan(task(self.removal()), live())
+        self.assertEqual(("remove", "77"), (s["op"], s["element_id"]))
+        self.assertEqual([], warnings(notes))
+        self.assertEqual("would remove element 77 ('Guard' / 'Rail')", au.describe(s))
+
+    def test_another_element_under_that_id_is_not_removed(self):
+        steps, notes = au.plan(task(self.removal()), live(unique_id="someone-elses"))
+        self.assertEqual([], steps)
+        self.assertIn("not the element the server read", warnings(notes)[0])
+
+    def test_an_element_that_moved_since_the_read_is_not_removed(self):
+        steps, notes = au.plan(task(self.removal()), live(x=1400.0))
+        self.assertEqual([], steps)
+        self.assertIn("push the FF&E again", warnings(notes)[0])
+
+    def test_a_task_that_does_not_say_where_it_stood_removes_nothing(self):
+        wanted = self.removal()
+        del wanted["seen_x_mm"]
+        steps, notes = au.plan(task(wanted), live())
+        self.assertEqual([], steps)
+        self.assertEqual(1, len(warnings(notes)))
+
+    def test_an_element_already_gone_is_a_note_not_a_warning(self):
+        steps, notes = au.plan(task(self.removal()), {})
+        self.assertEqual(([], []), (steps, warnings(notes)))
+
+    def test_the_locations_mode_never_removes(self):
+        steps, notes = au.plan(task(self.removal(), update_mode="locations"), live())
+        self.assertEqual([], steps)
+        self.assertEqual([], warnings(notes))
 
 
 if __name__ == "__main__":

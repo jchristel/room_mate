@@ -117,6 +117,18 @@ pub(super) struct AssignmentParams {
 }
 
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub(super) struct ComplianceParams {
+    /// The project id, as returned by `list_projects`.
+    pub(super) project_id: String,
+    /// Only this blueprint's rooms (its id from `list_blueprints`); every assigned room when omitted.
+    pub(super) blueprint_id: Option<String>,
+    /// The most rows to return.
+    pub(super) limit: Option<usize>,
+    /// Rows to skip.
+    pub(super) offset: Option<usize>,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
 pub(super) struct BlueprintChangeParams {
     /// The project id, as returned by `list_projects`.
     pub(super) project_id: String,

@@ -120,7 +120,7 @@ export function Grid() {
 
   return (
     <div id="gridBand" className={collapsed ? "collapsed" : ""}>
-      <div id="gridBar">
+      <div id="gridBar" className="dataBar">
         {/* The Rooms label doubles as the collapse toggle, the same affordance
             the band-1 blocks carry — folding the table away when the plans
             matter more than the numbers. */}
@@ -167,8 +167,8 @@ export function Grid() {
       {cols.length === 0 ? (
         <div id="gridEmpty">No columns shown — enable Model or a reference source above, or tick some in Customize.</div>
       ) : (
-        <div id="gridScroll" ref={scrollRef} onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}>
-          <table id="gridTable">
+        <div id="gridScroll" className="dataScroll" ref={scrollRef} onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}>
+          <table id="gridTable" className="dataTable">
             <thead>
               <tr className="group">
                 {columnGroups(cols).map((g) => (
@@ -195,7 +195,7 @@ export function Grid() {
                   </th>
                 ))}
               </tr>
-              <tr id="gridFilters">
+              <tr id="gridFilters" className="filters">
                 {cols.map((c) => (
                   <th key={c.key} className={`src-${cssIdent(c.source)}${c.source === "model" ? "" : " src-reference"}`}>
                     <input

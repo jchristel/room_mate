@@ -22,11 +22,12 @@ use crate::blueprints::{
     SourceRoom, UpdateRequest,
 };
 use crate::http_error::{projects_dir, to_http};
-use crate::service::blueprint_capture::{capture_room, qualify_room};
+use crate::service::blueprint_capture::{capture_room, capture_room_like, qualify_room};
 use crate::service::blueprint_model::{BlueprintSheet, RevisionContent, Skipped};
 use crate::service::blueprint_resolve::{resolve_in_room_changes, EdgeMap, Resolution};
 use crate::sheets::SheetRoom;
 use crate::state::Shared;
+use crate::storage::SnapshotKind;
 
 /// The project's blueprints with the number of sheets bound to each: the store holds no sheets
 /// (plan decision 27), so the count is read from the library. Shared by the HTTP list and MCP.
@@ -50,6 +51,17 @@ pub async fn http_list_blueprints(
     list_with_sheet_counts(&projects_dir(&state)?, &project_id).map(Json).map_err(to_http)
 }
 
+/// `GET /projects/{id}/blueprint-parameters`: the instance parameters the project's blueprints carry, by family: what the
+/// settings page lets a person tick (`Settings::blueprint_parameters`). A read; nothing is stored.
+pub async fn http_get_blueprint_parameters(
+    State(state): State<Shared>,
+    UrlPath(project_id): UrlPath<String>,
+) -> Result<Json<roommate_shared::settings_api::BlueprintParametersResponse>, (StatusCode, String)> {
+    crate::service::blueprint_parameters::list(&projects_dir(&state)?, &project_id)
+        .map(Json)
+        .map_err(to_http)
+}
+
 pub async fn http_get_blueprint(
     State(state): State<Shared>,
     UrlPath((project_id, id)): UrlPath<(String, String)>,
@@ -69,12 +81,25 @@ pub async fn http_create_blueprint(
         blueprint_bundle::refuse_conflicts(&projects, &project_id, None, bundle)?;
     }
     let created = blueprints::create(&projects, &project_id, request).map_err(to_http)?;
+    assign_source_room(&projects, &project_id, &created);
     if let Some(bundle) = bundle {
         // An imported blueprint: its sheets and rules go with it, bound to the new blueprint.
         let room = source_sheet_room(&created);
         blueprint_bundle::apply(&state, &project_id, &created.id, room.as_ref(), &bundle)?;
     }
     Ok((StatusCode::CREATED, Json(created)))
+}
+
+/// A blueprint made from a room is assigned to that room when it has no assignment (`assign_source_room_if_free`). Never
+/// a reason to refuse the blueprint: a failure is logged and the blueprint stands unassigned.
+fn assign_source_room(projects: &std::path::Path, project: &str, blueprint: &Blueprint) -> bool {
+    match crate::assignments::assign_source_room_if_free(projects, project, blueprint) {
+        Ok(made) => made.is_some(),
+        Err(e) => {
+            tracing::warn!("blueprint {} could not be assigned to its source room: {e:?}", blueprint.id);
+            false
+        }
+    }
 }
 
 fn parse_bundle(value: Option<serde_json::Value>) -> Result<Option<Bundle>, (StatusCode, String)> {
@@ -395,6 +420,32 @@ pub struct RevitPushOutcome {
     pub unlinked_tag_rules: usize,
     /// The sheets and tags are held with the pending revision until it is accepted.
     pub waiting: bool,
+    /// The new blueprint was assigned to the room it came from (a room with an assignment keeps it; a pending revision assigns nothing).
+    pub assigned_to_source_room: bool,
+    /// How many items the revision holds.
+    pub items: usize,
+    /// When the FF&E push the items were read from was taken (its `taken_at`): a blueprint is built from the last
+    /// FF&E push, never from Revit as it is now, so a person who has changed the room since sees here that the push
+    /// is out of date. Absent when the store cannot say.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ffe_taken_at: Option<String>,
+}
+
+/// The newest accepted revision's content, which a re-push is captured like.
+fn latest_content(
+    projects: &std::path::Path,
+    project: &str,
+    id: &str,
+) -> Result<Option<RevisionContent>, (StatusCode, String)> {
+    let found = blueprints::load(projects, project, id).map_err(to_http)?;
+    Ok(found.revisions.last().map(|r| r.content.clone()))
+}
+
+/// When the FF&E push a model's items are read from was taken (`None` when the store cannot say).
+fn ffe_taken_at(state: &Shared, project: &str, model_id: &str) -> Option<String> {
+    let index = state.model_index().ok()?;
+    let row = index.into_iter().find(|r| r.key.project_id == project && r.key.model_id == model_id)?;
+    row.latest.get(&SnapshotKind::Ffe).cloned()
 }
 
 /// A blueprint from Revit: the room as the server holds it, plus the sheets the user chose.
@@ -419,18 +470,25 @@ pub async fn http_push_from_revit(
         Ok(None) => return Err((StatusCode::NOT_FOUND, "no such room in this project".to_string())),
         Err(e) => return Err(service_error(e)),
     };
-    let (captured, room_name) = match capture_room(&state, &project_id, &room) {
-        Ok(Some(found)) => found,
-        Ok(None) => return Err((StatusCode::NOT_FOUND, "no such room in this project".to_string())),
-        Err(e) => return Err(service_error(e)),
-    };
-    let content = captured.content;
     let projects = projects_dir(&state)?;
     let name = body.name.trim().to_string();
     let existing = blueprints::list(&projects, &project_id)
         .map_err(to_http)?
         .into_iter()
         .find(|b| b.name == name);
+    // A re-push keeps the reference outline the blueprint has (a person's reshape) while the room is still its shape.
+    let like = match &existing {
+        Some(found) => latest_content(&projects, &project_id, &found.id)?,
+        None => None,
+    };
+    let (captured, room_name) = match capture_room_like(&state, &project_id, &room, like.as_ref()) {
+        Ok(Some(found)) => found,
+        Ok(None) => return Err((StatusCode::NOT_FOUND, "no such room in this project".to_string())),
+        Err(e) => return Err(service_error(e)),
+    };
+    let content = captured.content;
+    let items = content.items.len();
+    let ffe_taken_at = ffe_taken_at(&state, &project_id, &room.model_id);
     let sheet_room = SheetRoom::from(&room);
     let source = SourceRoom { model_id: room.model_id, room_id: room.room_id, room_name: room_name.clone() };
     let bundle = Bundle {
@@ -442,6 +500,7 @@ pub async fn http_push_from_revit(
         take_over_sheets: true,
     };
     let mut applied = Applied::default();
+    let mut assigned = false;
     let (blueprint, outcome, pending_id) = match existing {
         Some(found) => {
             let pushed = blueprints::push(
@@ -468,6 +527,7 @@ pub async fn http_push_from_revit(
             )
             .map_err(to_http)?;
             applied = blueprint_bundle::apply(&state, &project_id, &created.id, Some(&sheet_room), &bundle)?;
+            assigned = assign_source_room(&projects, &project_id, &created);
             (created, "created", None)
         }
     };
@@ -486,6 +546,9 @@ pub async fn http_push_from_revit(
             tags: applied.tags,
             unlinked_tag_rules: applied.unlinked_tag_rules,
             waiting: pending_id.is_some(),
+            assigned_to_source_room: assigned,
+            items,
+            ffe_taken_at,
         }),
     ))
 }

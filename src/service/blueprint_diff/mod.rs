@@ -30,6 +30,8 @@ pub enum ChangeKind {
     /// The parts its family brings with it differ. Said only when BOTH revisions recorded a kit: `None` is "not
     /// recorded", and a revision that learned to record it has not changed the item.
     KitChanged,
+    /// Mirrored in one revision and not in the other. Said only when BOTH recorded it.
+    MirrorChanged,
     /// Instance properties differ.
     PropertiesChanged,
     /// In the new revision and not the old, or no longer excluded.
@@ -122,6 +124,11 @@ fn changes_between(old: &BlueprintItem, new: &BlueprintItem) -> Vec<ChangeKind> 
         && a != b
     {
         out.push(ChangeKind::KitChanged);
+    }
+    if let (Some(a), Some(b)) = (old.mirrored, new.mirrored)
+        && a != b
+    {
+        out.push(ChangeKind::MirrorChanged);
     }
     if old.properties != new.properties {
         out.push(ChangeKind::PropertiesChanged);

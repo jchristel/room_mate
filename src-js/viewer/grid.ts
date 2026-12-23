@@ -9,6 +9,7 @@
 import { levelsForPayload, type LevelSource } from "./levels.js";
 import { sourceDisplayName } from "./properties.js";
 import type { Room } from "../renderer/types.js";
+import { filterAndSort, type SortState } from "../ui/sortFilter.js";
 
 /** One column: how to read it off a room, and which source it belongs to. */
 export interface GridColumn {
@@ -102,10 +103,7 @@ export function visibleColumns(
   return columns.filter((c) => (c.source === "model" ? showModel : enabledSources.has(c.source)));
 }
 
-export interface SortState {
-  key: string | null;
-  asc: boolean;
-}
+export type { SortState };
 
 /**
  * Rooms after every active column filter, then the active sort.
@@ -120,24 +118,7 @@ export function computeRows(
   filters: ReadonlyMap<string, string>,
   sort: SortState,
 ): Room[] {
-  const active = columns.filter((c) => filters.get(c.key));
-  let rows = active.length
-    ? rooms.filter((r) => active.every((c) => String(c.get(r)).toLowerCase().includes(filters.get(c.key)!)))
-    : rooms.slice();
-
-  const sortCol = columns.find((c) => c.key === sort.key);
-  if (sortCol) {
-    const dir = sort.asc ? 1 : -1;
-    rows = rows.slice().sort((a, b) => {
-      const x = sortCol.get(a);
-      const y = sortCol.get(b);
-      const nx = Number.parseFloat(x);
-      const ny = Number.parseFloat(y);
-      if (Number.isFinite(nx) && Number.isFinite(ny) && nx !== ny) return (nx - ny) * dir;
-      return String(x).localeCompare(String(y)) * dir;
-    });
-  }
-  return rows;
+  return filterAndSort(rooms, columns, filters, sort);
 }
 
 /** Column groups for the header: consecutive columns of one source. */

@@ -265,7 +265,7 @@ export function RlsPanel({ zone, rooms }: { zone: ZoneRow; rooms: readonly Room[
       <RlsOffsets zoneId={zoneId} tool={tool} rooms={offsetRooms(payload?.rooms ?? [], tool.roomIds)} />
       {record ? (
         <div className="rlsPreview">
-          <SheetPreview record={record} />
+          <SheetPreview record={record} compact />
         </div>
       ) : null}
     </>

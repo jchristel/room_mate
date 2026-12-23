@@ -42,6 +42,7 @@ import { IdentitySection } from "./sections/identity.js";
 import { MilestonesSection } from "./sections/milestones.js";
 import { PoliciesSection } from "./sections/policies.js";
 import { BlueprintAuditSection } from "./sections/blueprintAudit.js";
+import { BlueprintParametersSection } from "./sections/blueprintParameters.js";
 import { RoutingSection } from "./sections/routing.js";
 import { ReferenceSourcesSection } from "./sections/referenceSources.js";
 import type { SourceStatus } from "./sections/referenceSources.js";
@@ -409,6 +410,7 @@ function Sections({
       <PoliciesSection settings={settings} edit={edit} propertyListId={PROPERTY_LIST_ID} />
       <RoutingSection settings={settings} edit={edit} propertyListId={PROPERTY_LIST_ID} />
       <BlueprintAuditSection settings={settings} edit={edit} />
+      <BlueprintParametersSection settings={settings} edit={edit} projectId={activeId} isNew={isNew} />
       <ReferenceSourcesSection
         settings={settings}
         edit={edit}

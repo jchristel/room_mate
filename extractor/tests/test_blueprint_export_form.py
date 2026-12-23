@@ -16,6 +16,13 @@ NS = "{http://schemas.microsoft.com/winfx/2006/xaml/presentation}"
 
 
 class Rules(unittest.TestCase):
+    def test_a_pushed_blueprint_says_which_ffe_push_it_was_read_from(self):
+        line = f.describe_items({"items": 21, "ffe_taken_at": "2026-12-23T03:37:51Z"})
+        self.assertIn("21 item(s)", line)
+        self.assertIn("2026-12-23T03:37:51Z", line)
+        self.assertIn("push the FFE", line)
+        self.assertIsNone(f.describe_items({"items": 21}), "the server did not say")
+
     def test_captions_and_filter(self):
         self.assertEqual(f.sheets_caption([]), "(none)")
         sheets = [{"number": n, "label": n} for n in ("A101", "A102", "A103")]

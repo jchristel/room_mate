@@ -120,6 +120,48 @@ def plan_point_from_mm(translation):
         return None
 
 
+# Ends further apart in height than this are a sloping line, which lies on no plane.
+LEVEL_LINE_TOLERANCE_MM = 1.0
+
+
+def line_height_mm(curve, level_z_mm):
+    """How high a level line is above `level_z_mm`, mm, or None: no level, an unreadable z, or a sloping line."""
+    if level_z_mm is None:
+        return None
+    try:
+        start = float(curve["start_point"]["z"])
+        end = float(curve["end_point"]["z"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    if abs(start - end) > LEVEL_LINE_TOLERANCE_MM:
+        return None
+    return round(start - level_z_mm, 1)
+
+
+def height_above_mm(location, level_z_mm):
+    """How high an item's own point is above `level_z_mm`, mm, or None: no level, or an unreadable z."""
+    if level_z_mm is None:
+        return None
+    try:
+        return round(float(location["translation_coord"]["z"]) - level_z_mm, 1)
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def curve_from_export(curve, level_z_mm=None):
+    """`{"start": {"x","y"}, "end": {"x","y"}}` in decimal feet from duHast's `location_curve` (millimetres), or None.
+
+    Only a line based instance has one. Both ends or nothing: a curve with one readable end is no curve, and a consumer
+    that placed half a line would be worse off than one told there is none."""
+    if not isinstance(curve, dict):
+        return None
+    start = plan_point_from_mm(curve.get("start_point"))
+    end = plan_point_from_mm(curve.get("end_point"))
+    if start is None or end is None:
+        return None
+    return {"start": start, "end": end, "height_mm": line_height_mm(curve, level_z_mm)}
+
+
 def facing_from_rotation(rotation):
     """The instance's own X axis projected to plan and normalised, as
     `{"x", "y"}`, or None.
@@ -163,7 +205,7 @@ def translate_item(item, contribution):
     carries no id (nothing downstream could key on it).
 
     `contribution` is the whole export contribution, and what this reads out of
-    it is `facts` -- `{id: {"room", "category", "family_name", "host", "placement_type", "unique_id"}}` from
+    it is `facts` -- `{id: {"room", "category", "family_name", "host", "placement_type", "unique_id", "mirrored"}}` from
     `room_m.utils.items.item_facts`. The whole contribution rather than just
     that map, because `post_entity` hands every entity the same argument and
     what each needs from it is itself per entity.
@@ -226,6 +268,11 @@ def translate_item(item, contribution):
         "owner_spaces": facts.get("owner_spaces") or [],
         "insertion_point": plan_point_from_mm(location.get("translation_coord")),
         "facing": facing_from_rotation(location.get("rotation_coord")),
+        # measured height above the room's level, for a face based item (`item_facts` gives the level only for those and
+        # lines; a line's own height is on `curve`)
+        "height_mm": height_above_mm(location, facts.get("room_level_z_mm")),
+        # a line based instance's two ends (its `insertion_point` is the midpoint); None for every other placement
+        "curve": curve_from_export(item.get("location_curve"), facts.get("room_level_z_mm")),
         # Read from the export and NOT measured here -- see the module
         # docstring. Empty stays a legal value: a family with no solid geometry
         # has no footprint, and the viewer draws it as a marker.
@@ -244,6 +291,8 @@ def translate_item(item, contribution):
         # instance's `UniqueId`. Absent when an older duHast ran, which the server reads as "cannot tell".
         "placement_type": facts.get("placement_type"),
         "unique_id": facts.get("unique_id"),
+        # Whether the instance is mirrored (`FamilyInstance.Mirrored`), which neither the facing nor the footprint says.
+        "mirrored": facts.get("mirrored"),
         "properties": properties_to_map(instance),
         "type_properties": properties_to_map(type_props),
     }

@@ -236,6 +236,7 @@ pub fn claim_chosen(
             status: None,
             messages: Vec::new(),
             sheets: Vec::new(),
+            placed: Vec::new(),
         });
         write(projects_dir, project, &task)?;
         claimed.push(task);
@@ -287,6 +288,10 @@ pub(super) fn record_one(projects_dir: &Path, project: &str, r: &Report) -> Resu
         a.status = Some(r.status);
         a.messages = clean_messages(r.messages.clone());
         a.sheets = clean_messages(r.sheets.clone());
+        // Only a completed attempt left anything in the model: a failed one is rolled back whole.
+        if matches!(r.status, TaskState::Completed | TaskState::CompletedWithWarnings) {
+            a.placed = r.placed.iter().take(MAX_PLACED).cloned().collect();
+        }
     }
     write(projects_dir, project, &task)
 }

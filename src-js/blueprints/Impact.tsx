@@ -6,12 +6,12 @@
 // revision when it is still pending, re-pin each ticked room at it (keeping the room's own mapping, nudges and additions),
 // and queue an `update_room` task for each. **A room whose nudge is held is not tickable**: it needs a person in the
 // assign view first, because carrying a nudge over a recipe that moved is exactly the silent mistake the hold exists for.
-// Nothing here writes to Revit; the tasks wait for a session, and the plug-in does not know the `update_room` kind yet.
+// Nothing here writes to Revit; the tasks wait for a session.
 
 import { useEffect, useMemo, useState } from "react";
 
 import * as api from "./api.js";
-import { canTick, isOverridden, planText, STATUS_TEXT, tickable } from "./approve.js";
+import { canTick, isOverridden, planText, replacedCount, STATUS_TEXT, tickable } from "./approve.js";
 import type { AssignmentRow, Blueprint, BlueprintImpact, RoomImpact, UpdateMode } from "./types.js";
 
 export interface ImpactProps {
@@ -39,6 +39,11 @@ export function Impact({ project, blueprint, target, onAccept, onDone, onClose }
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [mode, setMode] = useState<UpdateMode>("items");
   const [dryRun, setDryRun] = useState(true);
+  // Populating is a form of updating: the same ticked rooms, the same re-pin, a different task.
+  const [action, setAction] = useState<"update" | "populate">("update");
+  const [overwriteLayout, setOverwriteLayout] = useState(false);
+  const [createRls, setCreateRls] = useState(false);
+  const [overwriteRls, setOverwriteRls] = useState(false);
   const [busy, setBusy] = useState(false);
   const [lines, setLines] = useState<string[]>([]);
 
@@ -92,15 +97,19 @@ export function Impact({ project, blueprint, target, onAccept, onDone, onClose }
     for (const r of rooms.filter((x) => picked.has(x.assignment_id))) {
       const a = byId.get(r.assignment_id);
       if (!a) continue;
-      const sent = await api.assign(project, blueprint.id, impact.target.revision, a.room.room_id, a.mapping, a.note ?? undefined, a.overrides ?? [], a.additions ?? [], a.room.model_id);
+      const sent = await api.repin(project, a, impact.target.revision);
       if (!sent.ok) out.push(`${r.room_name}: not moved to r${impact.target.revision}: ${sent.error}`);
       else queued.push(r.assignment_id);
     }
     if (queued.length > 0) {
-      const made = await api.queueUpdates(project, queued, mode, dryRun);
-      if (!made.ok) out.push(`The update tasks were not queued: ${made.error}`);
+      const populate = action === "populate";
+      const made = populate
+        ? await api.makePopulate(project, queued, { overwrite_layout: overwriteLayout, create_rls: createRls, overwrite_rls: overwriteRls })
+        : await api.queueUpdates(project, queued, mode, dryRun);
+      if (!made.ok) out.push(`The ${action} tasks were not queued: ${made.error}`);
       else
-        for (const m of made.value) out.push(m.refused ? `${m.room_name}: ${m.refused}` : `${m.room_name}: ${dryRun ? "dry-run " : ""}update task queued.`);
+        for (const m of made.value)
+          out.push(m.refused ? `${m.room_name}: ${m.refused}` : `${m.room_name}: ${!populate && dryRun ? "dry-run " : ""}${action} task queued.`);
     }
     setLines(out);
     setPicked(new Set());
@@ -129,7 +138,7 @@ export function Impact({ project, blueprint, target, onAccept, onDone, onClose }
       ) : null}
       {impact ? (
         <>
-          <p className="hint">A dry run: nothing is changed until you approve. Nothing is removed, retyped or replaced here; those need a record of what Revit placed, which does not exist yet.</p>
+          <p className="hint">A dry run: nothing is changed until you approve. An update adds, moves and removes (only what a task placed for an item the blueprint no longer has); it never retypes or replaces.</p>
           <div className="actions">
             <button type="button" onClick={() => setPicked(tickable(rooms, byId, false))}>
               Tick all with changes
@@ -153,7 +162,7 @@ export function Impact({ project, blueprint, target, onAccept, onDone, onClose }
                   </label>
                   <div className="sub">
                     {STATUS_TEXT[r.status]}
-                    {r.status === "changes" || r.status === "no_change" ? ` · ${planText(r.plan_counts)}` : ""}
+                    {r.status === "changes" || r.status === "no_change" ? ` · ${planText(r.plan_counts, replacedCount(r.plan))}` : ""}
                     {r.reason ? ` · ${r.reason}` : ""}
                   </div>
                   {r.held.length > 0 ? <p className="note">Held nudges: {r.held.join(", ")}. Open the room in the assign view and keep or drop each.</p> : null}
@@ -173,12 +182,26 @@ export function Impact({ project, blueprint, target, onAccept, onDone, onClose }
                       ) : null}
                       {r.plan.length > 0 ? (
                         <ul className="findings">
-                          {r.plan.map((p, i) => (
-                            <li key={i}>
-                              {p.action}: {p.verdict.type_name} ({p.verdict.kind.replace("_", " ")}
-                              {p.verdict.distance_mm !== undefined ? `, ${Math.round(p.verdict.distance_mm)} mm` : ""})
-                            </li>
-                          ))}
+                          {r.plan
+                            // A replace is shown once, at its removal: the add it is paired with is not listed again.
+                            .filter((p) => !p.replaces)
+                            .map((p, i) => {
+                              const add = p.replaced_by ? r.plan.find((q) => q.verdict.item_id === p.replaced_by && q.replaces) : undefined;
+                              return (
+                                <li key={i}>
+                                  {add ? (
+                                    <>
+                                      replace: {p.verdict.type_name} with {add.verdict.type_name} (remove it, then add the new one)
+                                    </>
+                                  ) : (
+                                    <>
+                                      {p.action}: {p.verdict.type_name} ({p.verdict.kind.replace("_", " ")}
+                                      {p.verdict.distance_mm !== undefined ? `, ${Math.round(p.verdict.distance_mm)} mm` : ""})
+                                    </>
+                                  )}
+                                </li>
+                              );
+                            })}
                         </ul>
                       ) : null}
                     </details>
@@ -191,21 +214,46 @@ export function Impact({ project, blueprint, target, onAccept, onDone, onClose }
 
           <h3>Approve</h3>
           <label className="stack">
-            What to update
-            <select value={mode} onChange={(e) => setMode(e.target.value as UpdateMode)}>
-              {(Object.keys(MODE_TEXT) as UpdateMode[]).map((m) => (
-                <option key={m} value={m}>
-                  {MODE_TEXT[m]}
-                </option>
-              ))}
+            What to do
+            <select value={action} onChange={(e) => setAction(e.target.value as "update" | "populate")}>
+              <option value="update">Update: bring the rooms in line with this revision</option>
+              <option value="populate">Populate: put this revision's items in the rooms</option>
             </select>
           </label>
-          <label>
-            <input type="checkbox" checked={dryRun} onChange={(e) => setDryRun(e.target.checked)} /> Dry run: the task reports what it would change and writes nothing
-          </label>
+          {action === "update" ? (
+            <>
+              <label className="stack">
+                What to update
+                <select value={mode} onChange={(e) => setMode(e.target.value as UpdateMode)}>
+                  {(Object.keys(MODE_TEXT) as UpdateMode[]).map((m) => (
+                    <option key={m} value={m}>
+                      {MODE_TEXT[m]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <input type="checkbox" checked={dryRun} onChange={(e) => setDryRun(e.target.checked)} /> Dry run: the task reports what it would change and writes nothing
+              </label>
+            </>
+          ) : (
+            <>
+              <label>
+                <input type="checkbox" checked={overwriteLayout} onChange={(e) => setOverwriteLayout(e.target.checked)} /> Overwrite the room's existing layout (deletes its content in the phase; off, the task aborts if the room has any)
+              </label>
+              <label>
+                <input type="checkbox" checked={createRls} onChange={(e) => setCreateRls(e.target.checked)} /> Create the room layout sheets from the blueprint
+              </label>
+              {createRls ? (
+                <label>
+                  <input type="checkbox" checked={overwriteRls} onChange={(e) => setOverwriteRls(e.target.checked)} /> Overwrite sheets that already exist (off, they are skipped with a warning)
+                </label>
+              ) : null}
+            </>
+          )}
           <div className="actions">
             <button type="button" disabled={!ready} onClick={() => void approve()}>
-              {pending ? "Accept the revision and update" : "Update"} {picked.size} room{picked.size === 1 ? "" : "s"}
+              {pending ? `Accept the revision and ${action}` : action === "populate" ? "Populate" : "Update"} {picked.size} room{picked.size === 1 ? "" : "s"}
             </button>
           </div>
           {lines.length > 0 ? (

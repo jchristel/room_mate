@@ -107,6 +107,11 @@ def not_done(claimed, reports):
     return lines
 
 
+def warned(reports):
+    """How many of the reports say a task was done with warnings. Such a run is not red, and not "no problems"."""
+    return len([r for r in reports or [] if r.get("status") == "completed_with_warnings"])
+
+
 class Unattended(object):
     """The answers of a run nobody watches: a batch flow's.
 

@@ -242,7 +242,7 @@ fn test_an_update_task_holds_only_what_the_audit_found_to_do() {
     use crate::tasks::{ItemAction, UpdateMode};
     let (state, projects) = booted("update-task");
     let before = assignments::list_raw(&projects, PROJECT).unwrap().remove(0);
-    let params = |mode| UpdateParams { phase: "New Construction".into(), mode, dry_run: true };
+    let params = |mode| UpdateParams { phase: "New Construction".into(), mode, dry_run: true, only_items: Vec::new() };
 
     let task = update_from_assignment(&state, &projects, PROJECT, &before, &params(UpdateMode::Items)).unwrap();
     assert!(task.dry_run && task.items.len() > 1);

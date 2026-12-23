@@ -18,6 +18,7 @@ import type { ColourPlan } from "../colour.js";
 import type { ElementKind } from "../../renderer/seam.js";
 import type { FilterState } from "../properties.js";
 import type { AreasData } from "../areas.js";
+import type { ComplianceIndex } from "../compliance.js";
 import type { DocumentIndex } from "../roomDocuments.js";
 import type { TaskIndex } from "../taskStatus.js";
 import type { ValidationReport } from "../validation.js";
@@ -225,6 +226,7 @@ export interface ViewerState {
   roomTasks: TaskIndex | null;
   /** The sheets and blueprint of each room, while something shows them (`documentData.ts`). */
   roomDocuments: DocumentIndex | null;
+  roomCompliance: ComplianceIndex | null;
   /** The tier the BAND's figures are at. Separate from a zone's overlay tier
    *  on purpose: the overlay answers "what does this floor look like by
    *  department", the figures "what do the departments total across the job". */
@@ -338,6 +340,7 @@ const initial: ViewerState = {
   areas: null,
   roomTasks: null,
   roomDocuments: null,
+  roomCompliance: null,
   areasBandTier: 0,
   pickList: null,
   validation: null,
@@ -401,7 +404,7 @@ let zoneSeq = 1;
  *  The three overlay layers start off, for the reason they are not polled while
  *  off: each covers the rooms it sits on, so a reader switches one on to ask a
  *  specific question. */
-function newZone(id: string, from?: ZoneRow): ZoneRow {
+export function newZone(id: string, from?: ZoneRow): ZoneRow {
   return {
     id,
     levelId: from?.levelId ?? null,
@@ -450,6 +453,13 @@ export function removeZone(): void {
 
 export function setZoneLevel(id: string, levelId: string | null): void {
   setState({ zones: state.zones.map((z) => (z.id === id ? { ...z, levelId } : z)) });
+}
+
+/** Replace the zones wholesale: what a remembered view (`viewMemory.ts`) does on load. Ids are re-issued from the
+ *  count, so a later "+ zone" cannot collide with a restored one. */
+export function setZones(zones: readonly ZoneRow[]): void {
+  zoneSeq = zones.length + 1;
+  setState({ zones });
 }
 
 export function setLinkViews(on: boolean): void {
@@ -780,6 +790,10 @@ export function setAreas(data: AreasData | null): void {
 
 export function setRoomTasks(index: TaskIndex | null): void {
   setState({ roomTasks: index });
+}
+
+export function setRoomCompliance(index: ComplianceIndex | null): void {
+  setState({ roomCompliance: index });
 }
 
 export function setRoomDocuments(index: DocumentIndex | null): void {

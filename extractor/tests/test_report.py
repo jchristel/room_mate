@@ -144,6 +144,19 @@ class Finish(unittest.TestCase):
         self.assertTrue(report.finish(result, "export"))
         self.assertEqual("Finished: export - completed with no problems.", out[-1])
 
+    def test_a_run_with_warnings_does_not_claim_to_be_clean_and_is_not_red(self):
+        out, sink = collect()
+        result = FakeResult(["build"])
+        report.begin(result, sink)
+        report.warned("1 task completed with warnings")
+        self.assertTrue(report.finish(result, "tasks"))
+        self.assertEqual(
+            "Finished: tasks - completed WITH WARNINGS: 1 task completed with warnings. Read the lines above.", out[-1])
+        # the next run starts clean
+        report.begin(result, sink)
+        report.finish(result, "tasks")
+        self.assertIn("no problems", out[-1])
+
     def test_a_failed_run_says_so_and_nothing_recorded_stays_hidden(self):
         out, sink = collect()
         result = FakeResult(["build"])

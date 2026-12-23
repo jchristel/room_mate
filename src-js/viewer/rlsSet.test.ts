@@ -4,9 +4,11 @@ import {
   addSheet,
   autoLayout,
   carryLayout,
+  insideBorder,
   layoutFindings,
   leaveOut,
   MARGIN_MM,
+  PAPER_MM,
   place,
   placeAgain,
   portsOf,
@@ -181,5 +183,23 @@ describe("the set composer", () => {
     // any other view is still one view, one sheet
     expect(place(l, "a", 1, 100, 100).sheets[0]?.some((p) => p.port === "a")).toBe(false);
     expect(setTaskBody(["r"], "s", "a3", false, l).sheets.map((s) => s.views.map((v) => v.view))).toEqual([["a", "schedule:r"], ["schedule:r"]]);
+  });
+});
+
+describe("insideBorder", () => {
+  const [W, H] = PAPER_MM.a1;
+
+  it("pulls a view released just inside the sheet's edge in to the border", () => {
+    // released at the sheet's left edge with the grab offset taken off: the raw corner is left of the paper
+    expect(insideBorder("a1", -40, 100, 200, 100)).toEqual({ x: MARGIN_MM, y: 100 });
+    expect(insideBorder("a1", W - 50, H, 200, 100)).toEqual({ x: W - MARGIN_MM - 200, y: H - MARGIN_MM - 100 });
+  });
+
+  it("leaves a view that is inside the border where it was dropped", () => {
+    expect(insideBorder("a1", 120, 130, 200, 100)).toEqual({ x: 120, y: 130 });
+  });
+
+  it("leaves a view too big for the border alone: too_big says that, not a clamp", () => {
+    expect(insideBorder("a1", -40, 100, W, 100).x).toBe(-40);
   });
 });

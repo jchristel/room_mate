@@ -57,6 +57,17 @@ pub struct ItemHost {
     pub face_hosted: bool,
 }
 
+/// The two ends of a line based item's location curve (see `Item::curve`).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ItemCurve {
+    pub start: Point2D,
+    pub end: Point2D,
+    /// How high the line is above its ROOM's level, mm; `None` for a sloping line, an item in no room or an older push.
+    /// Read from the curve because a line based item can have no `Elevation from Level` and no level at all.
+    #[serde(default)]
+    pub height_mm: Option<f64>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Item {
     /// The Revit `ElementId`, as a string on the wire like every other id here.
@@ -215,6 +226,21 @@ pub struct Item {
     #[serde(default)]
     pub facing: Option<Point2D>,
 
+    /// A line based instance's two ends, decimal feet, model space, Y up; `None` for every other placement.
+    ///
+    /// **Why a pair beside `insertion_point`, not instead of it.** `insertion_point` stays the midpoint so every
+    /// consumer that draws or measures a point keeps working; only a consumer that places the item as a line asks
+    /// for this. Both ends or none (the extractor drops a curve with one unreadable end), so `start`/`end` are never
+    /// half known. A snapshot pushed before this field existed parses with `None`.
+    #[serde(default)]
+    pub curve: Option<ItemCurve>,
+
+    /// How high a face based item's point is above its ROOM's level, mm, measured. **Preferred to the instance's
+    /// `Elevation from Level`**, which reads 0.0 on a family placed on a face through the API (a task's own copy) while it
+    /// stands at the face's height. `None` for any other item, one in no room, or an older push.
+    #[serde(default)]
+    pub height_mm: Option<f64>,
+
     /// The item's footprint, in the **room convention verbatim**: `loops[0]` is
     /// the outer loop, `loops[1..]` are holes, points are decimal feet in model
     /// space, Y up.
@@ -327,6 +353,15 @@ pub struct Item {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unique_id: Option<String>,
 
+    /// Whether the instance is mirrored (Revit's `FamilyInstance.Mirrored`, duHast `get_item_facts`, 2026-12-06).
+    ///
+    /// **Neither the facing nor the footprint says it**: a mirrored instance can report the same axes as an unmirrored one
+    /// while its nested parts and room calculation point are on the other side, so a copy placed without it lands in
+    /// another room (7 of 13 items in one WC). Absent in an older snapshot or from an older duHast: **absent means not
+    /// known, never "not mirrored"**.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mirrored: Option<bool>,
+
     /// This instance's own properties, keyed by the *source's own* property
     /// name, exactly as `Room.properties` and `Opening::properties` are.
     #[serde(default, with = "super::property_codec::map")]
@@ -436,8 +471,22 @@ mod tests {
         let item: Item = serde_json::from_value(json).unwrap();
         assert!(item.loops.is_empty(), "an unmeasured footprint is empty, not absent");
         assert!(item.facing.is_none());
+        assert!(item.curve.is_none(), "a point item, or a snapshot from before the field, has no curve");
         assert_eq!(item.room, None, "an item outside every room is ordinary, not broken");
         assert!(item.owner_spaces.is_empty(), "no push identified this item by space either");
+    }
+
+    /// A line based item carries both ends of its curve beside the midpoint it is drawn at.
+    #[test]
+    fn test_a_line_based_item_carries_both_ends() {
+        let json = serde_json::json!({
+            "id": "1", "level_id": "1", "category": "OST_GenericModel", "type_id": "t", "type_name": "Rail",
+            "insertion_point": { "x": 2.0, "y": 0.0 },
+            "curve": { "start": { "x": 1.0, "y": 0.0 }, "end": { "x": 3.0, "y": 0.0 } }
+        });
+        let item: Item = serde_json::from_value(json).unwrap();
+        let c = item.curve.unwrap();
+        assert_eq!((c.start.x, c.end.x), (1.0, 3.0));
     }
 
     /// `owner_spaces` defaults to empty for a snapshot pushed before the field
@@ -505,17 +554,20 @@ mod tests {
             "id": "1", "level_id": "1", "category": "Furniture", "type_id": "t", "type_name": "Chair"
         }))
         .unwrap();
-        assert!(legacy.placement_type.is_none() && legacy.unique_id.is_none());
+        assert!(legacy.placement_type.is_none() && legacy.unique_id.is_none() && legacy.mirrored.is_none());
         let json = serde_json::to_value(&legacy).unwrap();
-        assert!(json.get("placement_type").is_none() && json.get("unique_id").is_none());
+        assert!(
+            json.get("placement_type").is_none() && json.get("unique_id").is_none() && json.get("mirrored").is_none()
+        );
 
         let item: Item = serde_json::from_value(serde_json::json!({
             "id": "2", "level_id": "1", "category": "Furniture", "type_id": "t", "type_name": "Chair",
-            "placement_type": "WorkPlaneBased", "unique_id": "5f1c-0001"
+            "placement_type": "WorkPlaneBased", "unique_id": "5f1c-0001", "mirrored": false
         }))
         .unwrap();
         assert_eq!(item.placement_type.as_deref(), Some("WorkPlaneBased"));
         assert_eq!(item.unique_id.as_deref(), Some("5f1c-0001"));
+        assert_eq!(item.mirrored, Some(false));
     }
 
     /// `"-1"` is a level id like any other on the wire. Revit gives an unhosted
@@ -598,6 +650,8 @@ mod tests {
             owner_spaces: vec![],
             insertion_point: None,
             facing: None,
+            curve: None,
+            height_mm: None,
             loops: vec![],
             super_component_id: None,
             sub_components: Vec::new(),
@@ -607,6 +661,7 @@ mod tests {
             host: None,
             placement_type: None,
             unique_id: None,
+            mirrored: None,
             properties: BTreeMap::from([("Mark".into(), value("F-101")), ("Depth".into(), value(""))]),
             type_properties: Arc::new(BTreeMap::from([
                 ("Depth".into(), value("800")),

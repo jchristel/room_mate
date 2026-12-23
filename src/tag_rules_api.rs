@@ -212,6 +212,7 @@ mod tests {
             hierarchy_exclusions: vec![],
             routing: Default::default(),
             blueprint_audit: Default::default(),
+            blueprint_parameters: Default::default(),
         };
         let state = AppState::new(Box::new(MemStore::new()), [("p1".to_string(), settings)].into(), None);
         std::sync::Arc::new(match dir {
@@ -268,6 +269,10 @@ mod tests {
                     nested: false,
                     hosting: None,
                     kit: None,
+                    mirrored: None,
+                    curve: None,
+                    line_height_mm: None,
+                    height_mm: None,
                     properties: vec![],
                     type_properties: vec![],
                 }

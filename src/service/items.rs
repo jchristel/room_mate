@@ -403,6 +403,10 @@ pub fn assemble_items(state: &AppState, scope: &ItemScope<'_>) -> Result<Option<
                 super::placement::place_loops(transform, &mut response.item.loops);
                 super::placement::place_point(transform, &mut response.item.insertion_point);
                 super::placement::place_normal(transform, &mut response.item.facing);
+                if let Some(curve) = &mut response.item.curve {
+                    curve.start = transform.place(curve.start);
+                    curve.end = transform.place(curve.end);
+                }
             }
 
             if let Some(wanted) = scope.building
@@ -500,6 +504,8 @@ mod tests {
             // item with no measured position is a state the contract carries.
             insertion_point: None,
             facing: None,
+            curve: None,
+            height_mm: None,
             loops: vec![],
             super_component_id: parent.map(str::to_string),
             sub_components: Vec::new(),
@@ -509,6 +515,7 @@ mod tests {
             host: None,
             placement_type: None,
             unique_id: None,
+            mirrored: None,
             properties: BTreeMap::from([("Mark".into(), CustomValue { value: format!("F-{id}"), storage_type: None })]),
             type_properties: Default::default(),
         }
@@ -533,6 +540,7 @@ mod tests {
             hierarchy_exclusions: vec![],
             routing: Default::default(),
             blueprint_audit: Default::default(),
+            blueprint_parameters: Default::default(),
         }
     }
 

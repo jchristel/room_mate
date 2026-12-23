@@ -7,16 +7,17 @@ use serde::Serialize;
 use super::super::blueprint_capture::{kit_of, loop_mm, properties_of, FT_TO_MM};
 use super::super::blueprint_geometry::{centroid, Pt};
 use super::super::blueprint_resolve::{resolve_in_room_changes, FitKind, Resolution};
-use super::super::items::{assemble_items, ItemScope};
+use super::super::items::{assemble_items, FfeResult, ItemScope};
 use super::super::rls_tags::type_code_of;
 use super::super::room_locator::RoomRef;
 use super::super::task_build::{blueprint_error, edge_map_of};
 use super::super::ServiceError;
-use super::{audit, Audit, Element, Layout};
+use super::{audit, Audit, Element, Gone, Layout};
 use crate::assignments::{self, RoomKey};
 use crate::blueprints::{self, BlueprintError};
 use crate::service::blueprint_model::{BlueprintItem, Property, RevisionContent};
-use crate::state::AppState;
+use crate::state::{AppState, ModelKey};
+use crate::tasks::LedgerRow;
 use roommate_shared::settings::BlueprintAuditPolicy;
 
 /// One assignment's audit, with what it was measured against.
@@ -36,6 +37,9 @@ pub struct AssignmentAudit {
     pub type_code_parameter: String,
     #[serde(flatten)]
     pub audit: Audit,
+    /// The room's elements as the audit read them, for the room view; never on the wire from here.
+    #[serde(skip)]
+    pub elements: Vec<Element>,
 }
 
 fn refuse<T>(reason: impl Into<String>) -> Result<T, ServiceError> {
@@ -66,6 +70,16 @@ pub fn audit_assignment(
     project: &str,
     assignment_id: &str,
 ) -> Result<Option<AssignmentAudit>, ServiceError> {
+    Ok(audit_with_resolution(state, projects_dir, project, assignment_id)?.map(|(audit, _)| audit))
+}
+
+/// `audit_assignment` with the resolver's answer beside it, which the room view draws.
+pub(super) fn audit_with_resolution(
+    state: &AppState,
+    projects_dir: &std::path::Path,
+    project: &str,
+    assignment_id: &str,
+) -> Result<Option<(AssignmentAudit, Resolution)>, ServiceError> {
     let assignment = match assignments::list_raw(projects_dir, project) {
         Ok(all) => all.into_iter().find(|a| a.id == assignment_id),
         Err(e) => return Err(blueprint_error(e)),
@@ -82,7 +96,8 @@ pub fn audit_assignment(
     let Some(revision) = blueprint.revision(assignment.revision) else {
         return refuse(format!("the blueprint has no revision {}", assignment.revision));
     };
-    Ok(audit_content(
+    let ffe = read_ffe(state, project)?;
+    audit_content(
         state,
         project,
         &assignment,
@@ -91,8 +106,16 @@ pub fn audit_assignment(
         &revision.content,
         &parameter,
         &policy,
-    )?
-    .map(|(audit, _)| audit))
+        &crate::tasks::list_all(projects_dir, project).map_err(|e| ServiceError::Internal(e.into()))?,
+        ffe.as_ref(),
+    )
+}
+
+/// The project's FF&E as every audit reads it, components included whatever `[ffe] nested_components` says (a guard
+/// with a nested bracket is one guard, so that setting never changes a verdict). **Read once and handed to each audit**:
+/// it is the whole project, so a read that audits every room must not assemble it per room.
+pub fn read_ffe(state: &AppState, project: &str) -> Result<Option<FfeResult>, ServiceError> {
+    assemble_items(state, &ItemScope { project: Some(project), with_components: true, ..Default::default() })
 }
 
 /// Audit an assignment's room against ANY content of its blueprint, with the assignment's own mapping, overrides and
@@ -109,6 +132,8 @@ pub fn audit_content(
     content: &RevisionContent,
     parameter: &str,
     policy: &BlueprintAuditPolicy,
+    tasks: &[crate::tasks::Task],
+    ffe: Option<&FfeResult>,
 ) -> Result<Option<(AssignmentAudit, Resolution)>, ServiceError> {
     let room = RoomRef {
         model_id: assignment.room.model_id.clone(),
@@ -130,9 +155,18 @@ pub fn audit_content(
         return Ok(None);
     };
 
-    let judge_location = matches!(resolution.fit.kind, FitKind::Plain | FitKind::Manual | FitKind::Framed);
+    let ticked = state
+        .settings()
+        .settings_for(project)
+        .map(|b| b.blueprint_parameters.clone())
+        .unwrap_or_default();
+    let judge_location = matches!(
+        resolution.fit.kind,
+        FitKind::Plain | FitKind::Manual | FitKind::Framed | FitKind::Congruent
+    );
     // A room's addition is a copy of a blueprint item: its code, kit and hosting are that item's, under its own id.
     let layout_item = |id: String, type_name: String, source: &BlueprintItem, centre: Pt, facing: Pt| Layout {
+        ends: None,
         id,
         code: type_code_of(parameter, &source.type_properties, &source.properties),
         type_name,
@@ -142,21 +176,30 @@ pub fn audit_content(
         hosting: source.hosting.clone(),
         class: source.class,
         kit: source.kit.clone(),
+        mirrored: source.mirrored,
+        parameters: super::super::blueprint_parameters::ticked_values(
+            &source.properties,
+            source.family_name.as_deref(),
+            &ticked,
+        ),
+        gone: None,
     };
-    let layout: Vec<Layout> = if judge_location {
+    let mut layout: Vec<Layout> = if judge_location {
         resolution
             .placements
             .iter()
             .filter_map(|p| {
                 let source_id = p.clone_of.as_deref().unwrap_or(&p.item_id);
                 let source = content.items.iter().find(|i| i.id == source_id)?;
-                Some(layout_item(
+                let mut item = layout_item(
                     p.item_id.clone(),
                     p.type_name.clone(),
                     source,
                     (p.centre.x, p.centre.y),
                     (p.facing.x, p.facing.y),
-                ))
+                );
+                item.ends = p.ends.map(|[a, b]| [(a.x, a.y), (b.x, b.y)]);
+                Some(item)
             })
             .collect()
     } else {
@@ -172,7 +215,20 @@ pub fn audit_content(
             .collect()
     };
 
-    let elements = room_elements(state, project, &room, parameter)?;
+    // What a task of THIS blueprint put here: another blueprint's item ids mean nothing in this layout.
+    let ledger: Vec<LedgerRow> = crate::tasks::ledger(tasks, &room.model_id, &room.room_id)
+        .into_iter()
+        .filter(|row| row.blueprint_id == blueprint.id)
+        .collect();
+    let (mut elements, elsewhere) = room_elements(ffe, &room, parameter, &ledger);
+    for e in &mut elements {
+        e.placed_item = ledger
+            .iter()
+            .find(|row| row.is_element(&e.id, e.unique_id.as_deref()))
+            .map(|row| row.item_id.clone());
+    }
+    mark_source_ids(blueprint, &room, &layout, &mut elements);
+    mark_gone(state, project, &room, &ledger, &elsewhere, &elements, &mut layout);
     let audit = AssignmentAudit {
         assignment_id: assignment.id.clone(),
         blueprint_id: blueprint.id.clone(),
@@ -183,24 +239,59 @@ pub fn audit_content(
         fit: resolution.fit.kind,
         type_code_parameter: parameter.to_string(),
         audit: audit(&layout, &elements, judge_location, policy),
+        elements,
     };
     Ok(Some((audit, resolution)))
+}
+
+/// Say, on each layout item a task placed an element for that no element of the room is, what became of it.
+fn mark_gone(
+    state: &AppState,
+    project: &str,
+    room: &RoomRef,
+    ledger: &[LedgerRow],
+    elsewhere: &[bool],
+    elements: &[Element],
+    layout: &mut [Layout],
+) {
+    let key = ModelKey { project_id: project.to_string(), model_id: room.model_id.clone() };
+    let latest_push = state
+        .list_opening_snapshot_ids(crate::storage::SnapshotKind::Ffe, &key)
+        .ok()
+        .and_then(|ids| ids.last().cloned());
+    for (row, elsewhere) in ledger.iter().zip(elsewhere) {
+        let in_room = elements.iter().any(|e| row.is_element(&e.id, e.unique_id.as_deref()));
+        if let (false, Some(l)) = (in_room, layout.iter_mut().find(|l| l.id == row.item_id)) {
+            l.gone = Some(Gone::of(*elsewhere, &row.placed_at, latest_push.as_deref()));
+        }
+    }
 }
 
 /// The room's FF&E as the audit reads it: hosts only. Read with components whatever the project's
 /// `[ffe] nested_components` says, and the components dropped here, so that setting never changes a verdict (a
 /// guard with a nested bracket is one guard).
+///
+/// Also says, per `rows` entry, whether the model holds that element in another room: the same read, so no second one.
 fn room_elements(
-    state: &AppState,
-    project: &str,
+    ffe: Option<&FfeResult>,
     room: &RoomRef,
     parameter: &str,
-) -> Result<Vec<Element>, ServiceError> {
-    let Some(ffe) =
-        assemble_items(state, &ItemScope { project: Some(project), with_components: true, ..Default::default() })?
-    else {
-        return Ok(Vec::new());
+    rows: &[LedgerRow],
+) -> (Vec<Element>, Vec<bool>) {
+    let Some(ffe) = ffe else {
+        return (Vec::new(), vec![false; rows.len()]);
     };
+    let elsewhere = rows
+        .iter()
+        .map(|row| {
+            ffe.ffe.iter().any(|it| {
+                !it.is_component
+                    && it.model_id == room.model_id
+                    && row.is_element(&it.item.id, it.item.unique_id.as_deref())
+                    && !it.owner_rooms_qualified.contains(room)
+            })
+        })
+        .collect();
     let no_tier = crate::contract::PropertyMap::new();
     let mut out = Vec::new();
     for it in ffe.ffe.iter().filter(|it| !it.is_component && it.owner_rooms_qualified.contains(room)) {
@@ -219,11 +310,23 @@ fn room_elements(
             centre: element_centre(&it.item),
             insertion: it.item.insertion_point.as_ref().map(|p| (p.x * FT_TO_MM, p.y * FT_TO_MM)),
             facing: it.item.facing.as_ref().map(|f| (f.x, f.y)),
+            ends: it.item.curve.as_ref().map(|c| {
+                [
+                    (c.start.x * FT_TO_MM, c.start.y * FT_TO_MM),
+                    (c.end.x * FT_TO_MM, c.end.y * FT_TO_MM),
+                ]
+            }),
             hosting: super::super::blueprint_capture::hosting_of(&it.item),
             kit: kit_of(&it.item),
+            mirrored: it.item.mirrored,
+            ring: it.item.loops.first().map(loop_mm).filter(|r| r.len() >= 3),
+            type_properties: (!type_tier.is_empty()).then_some(type_tier),
+            properties: (!instance.is_empty()).then_some(instance),
+            placed_item: None,
+            source_item: None,
         });
     }
-    Ok(out)
+    (out, elsewhere)
 }
 
 /// Where an element is, in millimetres: the middle of its footprint (the quantity a blueprint item's place was
@@ -236,4 +339,25 @@ fn element_centre(item: &crate::contract::Item) -> Option<Pt> {
         }
     }
     item.insertion_point.as_ref().map(|p| (p.x * FT_TO_MM, p.y * FT_TO_MM))
+}
+
+/// In a room the blueprint was captured from, an item's id IS the element's Revit id: name the pair by it. In any other
+/// room the ids mean nothing (element ids are only unique within a model, and a room is only one room).
+fn mark_source_ids(
+    blueprint: &crate::blueprints::Blueprint,
+    room: &RoomRef,
+    layout: &[Layout],
+    elements: &mut [Element],
+) {
+    let from_here = blueprint
+        .source
+        .iter()
+        .chain(&blueprint.pushed_from)
+        .any(|s| s.model_id == room.model_id && s.room_id == room.room_id);
+    if !from_here {
+        return;
+    }
+    for e in elements.iter_mut().filter(|e| layout.iter().any(|l| l.id == e.id)) {
+        e.source_item = Some(e.id.clone());
+    }
 }

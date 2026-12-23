@@ -25,8 +25,8 @@ use super::blueprint_geometry::{
     inside, rotate, simplify, sub, unit, Edge, Pt, FINE_TOLERANCE_MM,
 };
 use super::blueprint_model::{
-    AlongMode, BlueprintDoor, BlueprintItem, Follow, Hosting, ItemClass, KitPart, OffMode, Outline, Placement, Point,
-    Property, RevisionContent, Skipped,
+    AlongMode, BlueprintDoor, BlueprintItem, Follow, Hosting, ItemClass, KitPart, LineEnds, OffMode, Outline,
+    Placement, Point, Property, RevisionContent, Skipped,
 };
 use super::items::{assemble_items, ItemScope};
 use super::openings::{assemble_openings, OpeningKind, OpeningScope};
@@ -72,6 +72,15 @@ pub struct SourceItem {
     pub hosting: Option<Hosting>,
     /// What its family brings with it (`kit_of`); `None` when the source cannot say.
     pub kit: Option<Vec<KitPart>>,
+    /// Whether it is mirrored (`contract::Item::mirrored`); `None` when the source cannot say.
+    pub mirrored: Option<bool>,
+    /// A line based item's two ends (`contract::Item::curve`), same frame as the footprint. Such an item has no
+    /// footprint of its own: capture draws a thin one along the line.
+    pub curve: Option<(Pt, Pt)>,
+    /// `contract::ItemCurve::height_mm`: how high a line is above the room's level, mm.
+    pub line_height_mm: Option<f64>,
+    /// `contract::Item::height_mm`: how high a face based item is above the room's level, mm.
+    pub height_mm: Option<f64>,
 }
 
 /// How an FF&E item is hosted, as the audit reads it on both sides (`blueprint_audit::supported`): copied
@@ -190,7 +199,7 @@ pub fn capture_with_doors(
 }
 
 /// What the recipes are written against: the reference outline a blueprint starts from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Reference {
     /// The room's own coarse outline, in the project's orientation.
     Room,
@@ -200,6 +209,12 @@ pub enum Reference {
     /// blueprint viewer (`blueprint_reshape`). Turning the blueprint changes no recipe: an item
     /// is a distance along an edge, and its facing is measured from the edge.
     Box,
+    /// **A reference outline a blueprint already has, laid over the room** (a re-push of a blueprint whose source room
+    /// has not changed shape). `coarse` is that outline in the room's own frame (what `blueprint_resolve`'s congruent
+    /// fit finds) and `turn_deg` turns the room into the blueprint's own frame, so the new revision keeps the
+    /// outline a person reshaped, in the orientation it already had. Without it every re-push would start again from a
+    /// bare rectangle and lose the reshape.
+    Given { coarse: Vec<Pt>, turn_deg: f64 },
 }
 
 /// Capture against the chosen reference outline.
@@ -217,14 +232,16 @@ pub fn capture_shaped(
     // The room's centroid is the blueprint's origin, so a blueprint does not carry the
     // project's survey offset around with it.
     let origin = centroid(&fine);
-    let turn = match reference {
+    let turn = match &reference {
         Reference::Room => 0.0,
+        Reference::Given { turn_deg, .. } => *turn_deg,
         Reference::Box => -dominant_angle_deg(&fine.iter().map(|&p| translate(p, origin)).collect::<Vec<_>>()),
     };
     let local = |p: Pt| rotate(translate(p, origin), turn);
     let fine: Vec<Pt> = fine.iter().map(|&p| local(p)).collect();
-    let coarse: Vec<Pt> = match reference {
+    let coarse: Vec<Pt> = match &reference {
         Reference::Room => room_coarse.iter().map(|&p| local(p)).collect(),
+        Reference::Given { coarse, .. } => coarse.iter().map(|&p| local(p)).collect(),
         Reference::Box => bounding_rect(&fine),
     };
     let es = edges(&coarse);
@@ -234,6 +251,7 @@ pub fn capture_shaped(
             s.footprint = s.footprint.iter().map(|&p| local(p)).collect();
             s.facing = s.facing.map(|f| rotate(f, turn));
             s.insertion = s.insertion.map(local);
+            s.curve = s.curve.map(|(a, b)| (local(a), local(b)));
             s
         })
         .collect();
@@ -248,7 +266,10 @@ pub fn capture_shaped(
 
     let mut skipped = Skipped::default();
     let mut items: Vec<(BlueprintItem, Measured)> = Vec::new();
-    for s in sources {
+    for mut s in sources {
+        if let Some((a, b)) = s.curve {
+            lay_along(&mut s, a, b);
+        }
         if s.nested {
             skipped.nested += 1;
             continue;
@@ -314,6 +335,46 @@ pub(super) fn place_item(s: SourceItem, origin: Pt, coarse: &[Pt], es: &[Edge]) 
     let hu = pts.iter().map(|&p| dot(sub(p, c), f).abs()).fold(0.0, f64::max);
     let hv = pts.iter().map(|&p| dot(sub(p, c), v).abs()).fold(0.0, f64::max);
 
+    let (placement, ht, hn) = locate(c, f, hu, hv, coarse, es);
+    let class = if 2.0 * hu.min(hv) < WALL_DEVICE_MM {
+        ItemClass::WallDevice
+    } else {
+        ItemClass::Free
+    };
+    let line = s.curve.map(|(a, b)| {
+        let end = |p: Pt| locate(translate(p, origin), unit(sub(b, a)), 0.0, 0.0, coarse, es).0;
+        LineEnds { start: end(a), end: end(b), height_mm: s.line_height_mm }
+    });
+
+    (
+        BlueprintItem {
+            id: s.id,
+            family_name: s.family_name,
+            type_name: s.type_name,
+            category: s.category,
+            class,
+            excluded: false,
+            placement,
+            size_mm: [2.0 * hu, 2.0 * hv],
+            follows: None,
+            properties: s.properties,
+            type_properties: s.type_properties,
+            hosting: s.hosting,
+            kit: s.kit,
+            origin_mm,
+            mirrored: s.mirrored,
+            line,
+            height_mm: s.height_mm,
+        },
+        Measured { ht, hn, corners: box_corners(c, f, hu, hv), area: 4.0 * hu * hv },
+    )
+}
+
+/// Where a box centred at `c`, facing `f`, with half-extents `hu` along its facing and `hv` across it, lies against
+/// `coarse`'s edges: the recipe, plus the box's half-extent along the edge (`ht`) and across it (`hn`). A point is the
+/// box with no extent, which is how a line's ends are written.
+fn locate(c: Pt, f: Pt, hu: f64, hv: f64, coarse: &[Pt], es: &[Edge]) -> (Placement, f64, f64) {
+    let v = (-f.1, f.0);
     // The edge it lies beside: the projection falls within the edge and the item is on
     // the room side of it (a little slack for a device sitting on the wall line).
     let beside = |i: usize| {
@@ -349,42 +410,41 @@ pub(super) fn place_item(s: SourceItem, origin: Pt, coarse: &[Pt], es: &[Edge]) 
         AlongMode::Percent
     };
     let off_mode = if off - hn <= WALL_GAP_MM { OffMode::Fixed } else { OffMode::Percent };
-    let class = if 2.0 * hu.min(hv) < WALL_DEVICE_MM {
-        ItemClass::WallDevice
-    } else {
-        ItemClass::Free
+    let placement = Placement {
+        edge,
+        along_mm: along,
+        along_mode,
+        off_mm: off,
+        off_mode,
+        edge_len_mm: e.len,
+        depth_mm: depth,
+        facing_deg,
+        corner_anchored,
     };
-
-    (
-        BlueprintItem {
-            id: s.id,
-            family_name: s.family_name,
-            type_name: s.type_name,
-            category: s.category,
-            class,
-            excluded: false,
-            placement: Placement {
-                edge,
-                along_mm: along,
-                along_mode,
-                off_mm: off,
-                off_mode,
-                edge_len_mm: e.len,
-                depth_mm: depth,
-                facing_deg,
-                corner_anchored,
-            },
-            size_mm: [2.0 * hu, 2.0 * hv],
-            follows: None,
-            properties: s.properties,
-            type_properties: s.type_properties,
-            hosting: s.hosting,
-            kit: s.kit,
-            origin_mm,
-        },
-        Measured { ht, hn, corners: box_corners(c, f, hu, hv), area: 4.0 * hu * hv },
-    )
+    (placement, ht, hn)
 }
+
+/// A line based item has no footprint of its own, so give it a thin one along its line, facing along it, with its origin at
+/// the middle: the same record every other item is, whose size is its length and a hair's width. A footprint the export
+/// did measure is kept.
+fn lay_along(s: &mut SourceItem, a: Pt, b: Pt) {
+    let mid = ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0);
+    let d = sub(b, a);
+    let len = dot(d, d).sqrt();
+    if len < 1.0 {
+        return;
+    }
+    let f = unit(d);
+    s.facing = Some(f);
+    s.insertion = Some(mid);
+    if s.footprint.len() < 3 {
+        let (hu, hv) = (len / 2.0, LINE_WIDTH_MM / 2.0);
+        s.footprint = box_corners(mid, f, hu, hv).to_vec();
+    }
+}
+
+/// How wide the footprint drawn along a line based item is, mm: a line has none.
+pub const LINE_WIDTH_MM: f64 = 20.0;
 
 pub(super) fn segment_distance(c: Pt, e: &Edge) -> f64 {
     let t = dot(sub(c, e.a), e.t).clamp(0.0, e.len);
@@ -473,6 +533,10 @@ mod tests {
             nested: false,
             hosting: None,
             kit: None,
+            mirrored: None,
+            curve: None,
+            line_height_mm: None,
+            height_mm: None,
             properties: vec![],
             type_properties: vec![],
         }
@@ -502,6 +566,27 @@ mod tests {
         let p = &by_id(&c, "table").placement;
         assert_eq!(p.off_mode, OffMode::Percent, "1100 mm from every wall");
         assert!((p.depth_mm - 3000.0).abs() < 1.0 || (p.depth_mm - 4000.0).abs() < 1.0);
+    }
+
+    /// A line based item has no footprint: it is given a thin one along its line, and each end is a recipe of its own.
+    #[test]
+    fn test_a_line_based_item_is_laid_along_its_line_and_keeps_both_ends() {
+        let mut rail = item("rail", (0.0, 0.0), 1.0, 1.0, (0.0, 1.0));
+        rail.footprint.clear();
+        rail.curve = Some(((1000.0, 100.0), (3000.0, 100.0)));
+        let c = captured(&rect(4000.0, 3000.0), vec![rail]);
+        assert_eq!(c.skipped.no_footprint, 0, "a line is not an item with nothing to place");
+        let i = by_id(&c, "rail");
+        assert!((i.size_mm[0] - 2000.0).abs() < 1e-6, "as long as the line: {:?}", i.size_mm);
+        let line = i.line.as_ref().unwrap();
+        assert_eq!(line.start.along_mode, AlongMode::Percent);
+        assert!(line.end.along_mm > line.start.along_mm);
+        assert!(by_id(
+            &captured(&rect(4000.0, 3000.0), vec![item("a", (2000.0, 500.0), 800.0, 500.0, (0.0, 1.0))]),
+            "a"
+        )
+        .line
+        .is_none());
     }
 
     #[test]
@@ -675,5 +760,65 @@ mod tests {
         bed.insertion = Some((900.0, 1300.0));
         bed.facing = None;
         assert_eq!(None, capture(&ring, vec![bed]).unwrap().content.items[0].origin_mm);
+    }
+
+    /// A re-push of a blueprint a person reshaped keeps the reshape: the room, moved and turned, is still the blueprint's
+    /// source, so the new revision is captured against the outline the blueprint already has (six edges), in the
+    /// orientation it had, and every recipe comes out as it was.
+    #[test]
+    fn test_a_re_push_keeps_the_reshaped_outline_while_the_room_keeps_its_shape() {
+        let ring = vec![
+            (0.0, 0.0),
+            (6000.0, 0.0),
+            (6000.0, 5000.0),
+            (2750.0, 5000.0),
+            (2750.0, 4211.0),
+            (0.0, 4211.0),
+        ];
+        let items = |t: &dyn Fn(Pt) -> Pt, turn: f64| {
+            vec![
+                item("bed", t((3000.0, 600.0)), 1600.0, 1000.0, rotate((0.0, 1.0), turn)),
+                item("desk", t((5400.0, 4000.0)), 1000.0, 600.0, rotate((-1.0, 0.0), turn)),
+            ]
+        };
+        let like = capture_shaped(&ring, items(&|p| p, 0.0), Vec::new(), Reference::Room).unwrap().content;
+        assert_eq!(6, like.outline.coarse.len(), "the reshaped outline has six edges");
+
+        let move_and_turn = |p: Pt| {
+            let q = rotate(p, 30.0);
+            (q.0 + 12000.0, q.1 - 3000.0)
+        };
+        let moved: Vec<Pt> = ring.iter().map(|&p| move_and_turn(p)).collect();
+        let reference = reads::carried_reference(&like, &moved, &[]).expect("the room has the blueprint's shape");
+        let again = capture_shaped(&moved, items(&move_and_turn, 30.0), Vec::new(), reference)
+            .unwrap()
+            .content;
+
+        assert_eq!(like.outline.coarse.len(), again.outline.coarse.len());
+        for (a, b) in like.outline.coarse.iter().zip(&again.outline.coarse) {
+            assert!((a.x - b.x).abs() < 1e-3 && (a.y - b.y).abs() < 1e-3, "{a:?} against {b:?}");
+        }
+        for (a, b) in like.items.iter().zip(&again.items) {
+            assert_eq!((a.id.as_str(), a.placement.edge), (b.id.as_str(), b.placement.edge));
+            assert!((a.placement.along_mm - b.placement.along_mm).abs() < 1e-3, "{}", a.id);
+            assert!((a.placement.off_mm - b.placement.off_mm).abs() < 1e-3, "{}", a.id);
+        }
+    }
+
+    /// A room whose wall has moved is not the blueprint's source any more: nothing is carried, and the push starts from
+    /// the rectangle as a new blueprint does.
+    #[test]
+    fn test_a_re_push_of_a_changed_room_carries_nothing() {
+        let ring = vec![
+            (0.0, 0.0),
+            (6000.0, 0.0),
+            (6000.0, 5000.0),
+            (2750.0, 5000.0),
+            (2750.0, 4211.0),
+            (0.0, 4211.0),
+        ];
+        let like = capture_shaped(&ring, Vec::new(), Vec::new(), Reference::Room).unwrap().content;
+        let wider: Vec<Pt> = ring.iter().map(|&(x, y)| (if x > 5000.0 { x + 200.0 } else { x }, y)).collect();
+        assert!(reads::carried_reference(&like, &wider, &[]).is_none());
     }
 }

@@ -9,7 +9,8 @@ import type { SheetDrawing, ViewportInfo } from "../ui/sheet/types.js";
 import type { SheetRecord } from "../library/types.js";
 import { kindOf, previewOf } from "../ui/sheet/preview.js";
 import { aimed, boxExtent, headingOf, arrowLength, type Aims, type Vec } from "./camera.js";
-import { savedCentres, setKey, templateKey, type Centres } from "./saveBodies.js";
+import { nearestSheet, originsOf } from "../ui/sheet/canvas.js";
+import { savedCentres, setKey, templateKey, type Centres, type Relocated } from "./saveBodies.js";
 import type { RlsPlan, RlsSetPlan, SetSheetView, Task } from "./types.js";
 
 export interface TaskSheetPreview {
@@ -67,7 +68,7 @@ function setViewport(view: SetSheetView, plan: RlsSetPlan): ViewportInfo {
     vp_type: VP_TYPE[view.kind],
     bounding_box: { min_x: cx - w / 2, min_y: cy - h / 2, max_x: cx + w / 2, max_y: cy + h / 2 },
     centre_point: { x: cx, y: cy },
-    view: { view_scale: scale, marker_index: view.marker_index },
+    view: { view_scale: scale, marker_index: view.marker_index, ...((view.kind === "schedule" || view.kind === "elevation") && { room_number: plan.rooms.find((r) => r.room_id === view.room_id)?.number }) },
   } as ViewportInfo;
 }
 
@@ -173,25 +174,62 @@ export function fitToRoom(sheet: SheetRecord["sheet"], rls: RlsPlan | undefined,
 }
 
 /**
+ * Set views saved with a centre past their own sheet's edge, which the drawing shows on the sheet they are nearest to
+ * (`taskSheetPreviews`): the centre on that sheet and the sheet. Revit reads what is STORED, so until these are saved
+ * it would put them all on the sheet they were saved on, not where the page draws them.
+ */
+export function strandedViews(task: Task): { centres: Centres; to: Relocated } {
+  const centres = new Map<string, [number, number]>();
+  const to = new Map<string, number>();
+  const set = task.rls_set;
+  const size = set?.paper_mm ? { width_mm: set.paper_mm[0], height_mm: set.paper_mm[1] } : paperOf(set?.sheet_size ?? "");
+  if (!set || !size) return { centres, to };
+  const geoms = set.sheets.map(() => ({ width: size.width_mm, height: size.height_mm }));
+  const origins = originsOf(geoms);
+  set.sheets.forEach((s, from) =>
+    s.views.forEach((v, j) => {
+      const near = nearestSheet(geoms, (origins[from] ?? 0) + v.centre_mm[0], size.height_mm - v.centre_mm[1]) ?? from;
+      if (near === from) return;
+      centres.set(setKey(from, j), [v.centre_mm[0] + (origins[from] ?? 0) - (origins[near] ?? 0), v.centre_mm[1]]);
+      to.set(setKey(from, j), near);
+    }),
+  );
+  return { centres, to };
+}
+
+/**
  * The drawings for `task`, one per sheet it makes or copies, in order; empty when it has none. `draft` holds centres a
  * person has set and not saved; they go over the ones the task holds. A set's saved centres are in its views already.
  */
-export function taskSheetPreviews(task: Task, draft?: Centres, aims?: Aims): TaskSheetPreview[] {
+export function taskSheetPreviews(task: Task, draft?: Centres, aims?: Aims, to?: Relocated): TaskSheetPreview[] {
   const set = task.rls_set;
   if (set) {
     const size_mm = set.paper_mm ? { width_mm: set.paper_mm[0], height_mm: set.paper_mm[1] } : paperOf(set.sheet_size);
-    return set.sheets.map((s, i) => {
-      const keys = s.views.map((_, j) => setKey(i, j));
-      const sheet = {
-        view_ports: s.views.map((v, j) => {
-          const moved = draft?.get(keys[j]!);
-          return setViewport(moved ? { ...v, centre_mm: moved } : v, set);
-        }),
-      };
+    // A view is drawn on the sheet a person dragged it to; else on the sheet its centre is NEAREST to, which is its own
+    // unless it was saved with a centre past that sheet's edge (the drag before sheets could be crossed): Revit puts
+    // a viewport on the sheet its centre is closest to, so that is the sheet it is drawn on, and it is not past an edge.
+    const geoms = set.sheets.map(() => ({ width: size_mm?.width_mm ?? 0, height: size_mm?.height_mm ?? 0 }));
+    const origins = originsOf(geoms);
+    const placed = set.sheets.flatMap((s, from) =>
+      s.views.map((v, j) => {
+        const key = setKey(from, j);
+        const dragged = to?.get(key);
+        const centre = draft?.get(key) ?? v.centre_mm;
+        if (dragged !== undefined || !size_mm) return { v: draft?.has(key) ? { ...v, centre_mm: centre } : v, from, key, at: dragged ?? from };
+        const near = nearestSheet(geoms, (origins[from] ?? 0) + centre[0], size_mm.height_mm - centre[1]) ?? from;
+        // its centre on the sheet it is drawn on: the distance between the two sheets' corners
+        const shifted: [number, number] = [centre[0] + (origins[from] ?? 0) - (origins[near] ?? 0), centre[1]];
+        return { v: near === from && !draft?.has(key) ? v : { ...v, centre_mm: shifted }, from, key, at: near };
+      }),
+    );
+    return set.sheets.map((_, i) => {
+      const all = placed.filter((x) => x.at === i);
+      const own = [...all.filter((x) => x.from === i), ...all.filter((x) => x.from !== i)];
+      const sheet = { view_ports: own.map(({ v }) => setViewport(v, set)) };
       return {
         title: `Sheet ${i + 1} of ${set.sheets.length} (${set.sheet_size.toUpperCase()})`,
         record: size_mm ? { size_mm, sheet } : { sheet },
-        keys,
+        keys: own.map((x) => x.key),
       };
     });
   }
@@ -225,10 +263,10 @@ export interface SheetStatus {
   clipped: number;
 }
 
-export function sheetStatus(task: Task, draft?: Centres, aims?: Aims): SheetStatus {
+export function sheetStatus(task: Task, draft?: Centres, aims?: Aims, to?: Relocated): SheetStatus {
   let measured = 0;
   let clipped = 0;
-  for (const p of taskSheetPreviews(task, draft, aims)) {
+  for (const p of taskSheetPreviews(task, draft, aims, to)) {
     const preview = previewOf(p.record);
     if (!preview?.measured) continue;
     measured += 1;

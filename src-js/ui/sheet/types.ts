@@ -21,6 +21,8 @@ export interface ViewInfo {
   name?: string;
   /** Schedule: rows in the schedule. */
   total_number_of_rows?: number;
+  /** Schedule: the room it lists, shown under its label. */
+  room_number?: string;
   /** Elevation: which index of its marker the view is. */
   marker_index?: number | null;
   /** Elevation: the line in the model, mm; start to end runs to the viewer's right. */

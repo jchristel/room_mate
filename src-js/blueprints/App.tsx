@@ -15,14 +15,18 @@
 // Placing a blueprint in ANOTHER room is the server's resolver, behind the "Assign to rooms" button
 // (`Assign.tsx`); the rest of this page edits a blueprint in its own room.
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 
 import * as api from "./api.js";
 import { Assign } from "./Assign.js";
+import { leftText, movePlan } from "./approve.js";
+import { Compliance } from "./Compliance.js";
 import { Impact } from "./Impact.js";
 import { BlueprintList } from "./BlueprintList.js";
 import { Canvas } from "./Canvas.js";
+import { ItemTable } from "./ItemTable.js";
 import { persistSelection, seedProjectId } from "../ui/common.js";
+import { Resizer, usePanelWidth } from "../ui/Resizer.js";
 import { attentionReasons } from "./common.js";
 import { alignEdge, dominantAngle, rotatePoint } from "./boxEdit.js";
 import { sameItems } from "./draft.js";
@@ -51,7 +55,12 @@ export function App() {
   const [showTags, setShowTags] = useState(false);
   // What the tags say: the project's `[tags] ffe`, the setting the main viewer's FF&E tags use.
   const [tagFields, setTagFields] = useState<readonly string[]>(DEFAULT_TAG_FIELDS);
+  // the property whose value is an item's tag type code (the project's `tag_type_code`), for the item table
+  const [typeCodeProperty, setTypeCodeProperty] = useState<string | null>(null);
   const [showExcluded, setShowExcluded] = useState(true);
+  // The two side panels' widths: dragged by the handles, kept per browser, and the same on every view of this page.
+  const [leftW, setLeftW] = usePanelWidth("blueprints-left", 272, 160, 520);
+  const [rightW, setRightW] = usePanelWidth("blueprints-right", 336, 220, 720);
   // The box as edited: its outline and the doors written against it. Null is the revision's own.
   const [boxEdited, setBoxEdited] = useState<{ outline: Outline; doors: BlueprintDoor[] } | null>(null);
   const [boxColour, setBoxColour] = useState(api.DEFAULT_BOX_COLOUR);
@@ -59,6 +68,7 @@ export function App() {
   const [panel, setPanel] = useState<Panel>("none");
   const [assigning, setAssigning] = useState(false);
   const [updating, setUpdating] = useState(false);
+  const [comparing, setComparing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -117,6 +127,7 @@ export function App() {
     if (projectId) {
       void api.getTagFields(projectId).then(setTagFields);
       void api.getBoxColour(projectId).then(setBoxColour);
+      void api.getTypeCodeProperty(projectId).then(setTypeCodeProperty);
     }
   }, [projectId]);
 
@@ -180,6 +191,40 @@ export function App() {
     const r = await api.decidePending(projectId, blueprint.id, pendingId, blueprint.taken_at, true);
     const number = r.ok ? Math.max(...r.value.revisions.map((x) => x.number)) : undefined;
     return settle(r, "Accepted: it is the new current revision.", number);
+  };
+
+  /** Re-pin every assigned room that can take the viewed revision, queuing no task. The impact read says which can,
+   *  so the rule is the approve flow's own. */
+  const moveRooms = async () => {
+    if (!projectId || !blueprint) return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const [read, rows] = await Promise.all([api.impact(projectId, blueprint.id, { revision: viewing }), api.listAssignments(projectId)]);
+      const { move, leave } = movePlan(read.rooms, viewing);
+      const left = leave.length > 0 ? ` Left where they are: ${leftText(leave)}.` : "";
+      const rooms = `${move.length} room${move.length === 1 ? "" : "s"}`;
+      if (move.length === 0) return setNotice(`No room to move to r${viewing}.${left}`);
+      if (!window.confirm(`Move ${rooms} to r${viewing}? No task is queued and nothing changes in Revit.${left}`)) return;
+      const byId = new Map(rows.map((a) => [a.id, a] as const));
+      const failed: string[] = [];
+      for (const r of move) {
+        const a = byId.get(r.assignment_id);
+        const sent = a ? await api.repin(projectId, a, viewing) : null;
+        if (!sent?.ok) failed.push(`${r.room_name}: ${sent ? sent.error : "its assignment is gone"}`);
+      }
+      const done = move.length - failed.length;
+      const said = `Moved ${done} room${done === 1 ? "" : "s"} to r${viewing}.${left}`;
+      // The notice is hidden behind an error, so a failure says both.
+      if (failed.length > 0) setError(`${said} Not moved: ${failed.join("; ")}`);
+      else setNotice(said);
+      await refreshRows(projectId);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
   };
 
   const rename = async () => {
@@ -290,7 +335,9 @@ export function App() {
         </div>
       </header>
 
-      <div className="page">
+      <div className="page" style={{ "--left-w": `${leftW}px`, "--right-w": `${rightW}px` } as CSSProperties}>
+        <Resizer side="left" width={leftW} onChange={setLeftW} label="Resize the blueprint list" className="at-left" />
+        <Resizer side="right" width={rightW} onChange={setRightW} label="Resize the side panel" className="at-right" />
         <div className="left">
           <BlueprintList
             rows={rows}
@@ -308,7 +355,9 @@ export function App() {
           ) : null}
         </div>
 
-        {updating && projectId && blueprint ? (
+        {comparing && projectId && blueprint ? (
+          <Compliance project={projectId} blueprint={blueprint} onClose={() => setComparing(false)} />
+        ) : updating && projectId && blueprint ? (
           <Impact
             project={projectId}
             blueprint={blueprint}
@@ -351,6 +400,10 @@ export function App() {
                     }}
                     onSetCurrent={(n) => void setCurrent(n)}
                     onDecide={(id, accept) => void decide(id, accept)}
+                    onMoveRooms={() => void moveRooms()}
+                    moveBlocked={
+                      pendingView ? "Accept the pending revision first" : dirty ? "Save the changes first" : blueprint.in_use === false ? "A blueprint not in use takes no assignment" : null
+                    }
                   />
                   <div className="toolbar">
                     <strong>{blueprint.name}</strong>
@@ -373,13 +426,16 @@ export function App() {
                     >
                       Assign to rooms
                     </button>
+                    <button type="button" title="Every room this blueprint is assigned to, and how closely it matches" onClick={() => setComparing(true)}>
+                      Compare rooms
+                    </button>
                     <button
                       type="button"
                       disabled={dirty}
-                      title={dirty ? "Save the changes first" : "What this revision would change in the rooms it is assigned to, and approve it"}
+                      title={dirty ? "Save the changes first" : "What this revision would change in the rooms it is assigned to; approve it to update or populate them"}
                       onClick={() => setUpdating(true)}
                     >
-                      Update assigned rooms
+                      Update / populate assigned rooms
                     </button>
                     {dirty ? (
                       <span className="dirty">
@@ -441,6 +497,7 @@ export function App() {
                           },
                         })}
                   />
+                  <ItemTable items={items} selected={selected} onSelect={select} typeCodeProperty={typeCodeProperty} />
                 </>
               ) : (
                 <p className="hint empty">{rows?.length ? "Choose a blueprint on the left." : "Make a blueprint from a room, or import one."}</p>

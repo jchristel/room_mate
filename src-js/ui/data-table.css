@@ -1,0 +1,53 @@
+/* The table the viewer's rooms grid and the blueprints page's item table share: the bar above it, a scroll area, sticky
+   headers that sort on a click, a row of column filters, a hover and a selected row. A page adds only what is its own
+   (the rooms grid's source groups, the windowing spacers). */
+
+.dataBar {
+  flex: 0 0 auto; display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem;
+  padding: 0.3rem 1.25rem; font-size: 0.7rem; letter-spacing: 0.06em;
+  border-bottom: 1px solid var(--rule);
+}
+.dataBar label { cursor: pointer; }
+.dataBar .count { margin-left: auto; color: var(--accent); font-size: 0.66rem; }
+.dataBar button {
+  font-family: var(--mono); font-size: 0.66rem; background: var(--paper);
+  color: var(--ink); border: 1px solid var(--ink); padding: 0.15rem 0.4rem; cursor: pointer;
+}
+.dataBar button:disabled { opacity: 0.45; cursor: default; }
+
+/* The scroll container for both axes. */
+.dataScroll { flex: 1 1 auto; overflow: auto; min-height: 0; min-width: 0; }
+
+/* table-layout:fixed is load-bearing for the rooms grid's windowing: content-derived widths would jitter as rows swap in
+   and out, since only the visible slice is ever measured. */
+.dataTable { border-collapse: collapse; table-layout: fixed; font-size: 0.68rem; }
+.dataTable th, .dataTable td {
+  width: 8rem; max-width: 8rem; padding: 0.15rem 0.4rem; text-align: left;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  border-right: 1px solid var(--rule);
+}
+.dataTable td { border-bottom: 1px solid var(--rule); }
+.dataTable thead th {
+  position: sticky; background: var(--paper); z-index: 2;
+  font-weight: 600; text-transform: uppercase; font-size: 0.6rem;
+  letter-spacing: 0.06em; cursor: pointer; user-select: none;
+}
+.dataTable thead tr:first-child th { top: 0; }
+.dataTable thead th.sorted::after { content: " ▾"; color: var(--accent); }
+.dataTable thead th.sorted.asc::after { content: " ▴"; }
+.dataTable thead tr.filters th { cursor: default; font-weight: normal; text-transform: none; }
+.dataTable tbody tr { cursor: pointer; }
+.dataTable tbody tr:hover td { background: var(--fill); }
+/* The selected row, however it was selected: a tint AND a rule, because the tint alone is lost under the hover state and
+   the rule alone is lost among many columns of hairlines. A flagged cell keeps its own background. */
+.dataTable tbody tr.selected td { background: color-mix(in srgb, var(--accent) 16%, var(--paper)); }
+.dataTable tbody tr.selected td.err { background: color-mix(in srgb, var(--error) 45%, transparent); }
+.dataTable tbody tr.selected td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.dataTable td.err { color: var(--accent); font-weight: 600; background: color-mix(in srgb, var(--error) 45%, transparent); }
+.dataTable tr.spacer td { padding: 0; border: none; }
+.dataTable tr.excluded td { opacity: 0.5; }
+.dataTable thead tr.filters input {
+  font-family: var(--mono); font-size: 0.62rem; width: 100%;
+  background: var(--paper); color: var(--ink);
+  border: 1px solid var(--rule); padding: 0.1rem 0.2rem;
+}

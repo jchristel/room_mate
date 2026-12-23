@@ -44,6 +44,7 @@ const KIND_TEXT: Record<string, string> = {
   plain: "fits by shape",
   manual: "mapped by hand",
   framed: "box laid by hand in the main viewer",
+  congruent: "the same outline as the blueprint's room",
   mirror_image: "mirror image of the room",
   no_fit: "does not fit by shape",
   edge_count_differs: "different number of edges",
@@ -226,7 +227,19 @@ export function Assign({ project, blueprint, revision, tagFields, onClose }: Ass
     setError(null);
     setNotice(`Assigned r${revision} to ${room.name}.`);
     setNote("");
-    await refreshAssigned();
+    // Take the stored copy back: the server stamps each nudge with the recipe it was made against (`base`), and
+    // without it here the page would go on offering "Replace this room's assignment" for what it has just saved.
+    try {
+      const rows = await api.listAssignments(project);
+      setAssigned(rows);
+      const mine = rows.find((a) => a.room.room_id === room.id && a.blueprint_id === blueprint.id);
+      if (mine) {
+        setOverrides(mine.overrides ?? []);
+        setAdditions(mine.additions ?? []);
+      }
+    } catch (e) {
+      setError(message(e));
+    }
   };
 
   const remove = async (a: AssignmentRow) => {
@@ -340,7 +353,7 @@ export function Assign({ project, blueprint, revision, tagFields, onClose }: Ass
           <>
             <h3>Mapping</h3>
             <p className="sub">
-              {result.outline.coarse.length} room edges, {bpEdges} blueprint edges
+              {result.fit.kind === "congruent" ? result.outline.fine.length : result.outline.coarse.length} room edges, {bpEdges} blueprint edges
               {result.fit.cost !== null ? ` · shape cost ${result.fit.cost.toFixed(2)}` : ""}
             </p>
             <div className="actions">

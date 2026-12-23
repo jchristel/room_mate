@@ -113,6 +113,10 @@ pub fn reshape(content: &RevisionContent, target: Target) -> Result<RevisionCont
             nested: false,
             hosting: item.hosting.clone(),
             kit: item.kit.clone(),
+            mirrored: item.mirrored,
+            curve: None,
+            line_height_mm: None,
+            height_mm: None,
             properties: item.properties.clone(),
             type_properties: item.type_properties.clone(),
         };
@@ -193,6 +197,10 @@ mod tests {
             nested: false,
             hosting: None,
             kit: None,
+            mirrored: None,
+            curve: None,
+            line_height_mm: None,
+            height_mm: None,
             properties: Vec::new(),
             type_properties: Vec::new(),
         }

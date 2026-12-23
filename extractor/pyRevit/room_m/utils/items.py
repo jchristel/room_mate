@@ -93,9 +93,10 @@ def items_in_phase(doc, phase_name, categories):
     return allowed
 
 
-def item_facts(doc, phase_name, categories, identify_by="room"):
-    """`{item id: {"room", "owner_spaces", "category", "family_name", "host", "placement_type", "unique_id"}}` for every instance of
-    `categories` (duHast `get_item_facts`), with every id as the string the wire uses.
+def item_facts(doc, phase_name, categories, identify_by="room", progress_callback=None):
+    """`{item id: {"room", "owner_spaces", "category", "family_name", "host", "placement_type", "unique_id", "mirrored"}}` for every instance of
+    `categories` (duHast `get_item_facts`), with every id as the string the wire uses. `progress_callback` is duHast's
+    (`update(count, total, message=None)`), told how far the walk is.
 
     **ONE spatial reference, not two.** `identify_by` picks which: `"room"` (the default)
     reads `get_Room(phase)`, for a document that holds the rooms FF&E serves; `"space"`
@@ -118,9 +119,13 @@ def item_facts(doc, phase_name, categories, identify_by="room"):
     `unsupported_host` rather than guessing."""
     if identify_by not in ("room", "space"):
         raise ValueError("identify_by must be 'room' or 'space', got {!r}".format(identify_by))
+    # `mirrored` is duHast's too (2026-12-06), read with `.get` like the two above: absent means not known.
     phase = phase_by_name(doc, phase_name)
     facts = {}
-    for item_id, found in get_item_facts(doc, phase, categories, identify_by).items():
+    # Only passed when asked for: an older duHast's `get_item_facts` has no such argument (the caller falls back
+    # on that TypeError, `room_m.ffe_freshness.is_missing_progress`).
+    extra = {} if progress_callback is None else {"progress_callback": progress_callback}
+    for item_id, found in get_item_facts(doc, phase, categories, identify_by, **extra).items():
         reference = None if found["reference"] is None else str(found["reference"])
         host = found["host"]
         if host is not None:
@@ -133,5 +138,29 @@ def item_facts(doc, phase_name, categories, identify_by="room"):
             "host": host,
             "placement_type": found.get("placement_type"),
             "unique_id": found.get("unique_id"),
+            "mirrored": found.get("mirrored"),
         }
+    # A face or line based item's height is measured from where it IS against its ROOM's level. A line may have no
+    # `Elevation from Level` and no level at all, and a family placed on a face through the API reads 0.0 there while
+    # standing at the face's height (measured, Revit 2026). Only walked when such an item is in a room.
+    measured = [f for f in facts.values() if f["placement_type"] in ("CurveBased", "WorkPlaneBased") and f["room"]]
+    if measured:
+        elevations = room_level_elevations_mm(doc)
+        for f in measured:
+            f["room_level_z_mm"] = elevations.get(f["room"])
     return facts
+
+
+def room_level_elevations_mm(doc):
+    """`{room id: elevation of the room's level, mm}` against the project origin (`Level.ProjectElevation`, the datum the
+    export's points are in; `Level.Elevation` is a shared coordinate). A room whose level cannot be read is left out."""
+    from duHast.Revit.Rooms.rooms import get_all_placed_rooms
+    from room_m.utils.generic import element_id_str
+
+    out = {}
+    for room in get_all_placed_rooms(doc):
+        try:
+            out[element_id_str(room.Id)] = room.Level.ProjectElevation * 304.8
+        except Exception:
+            continue
+    return out

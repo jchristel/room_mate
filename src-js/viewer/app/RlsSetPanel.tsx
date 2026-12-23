@@ -2,20 +2,26 @@
 // bar lays the set's views out on sheets. The server says which views there are and how big each is on paper
 // (`previewSet`); every rule about where they go is `rlsSet.ts`, so this file draws and turns gestures into calls.
 //
-// Gestures: drag a view from the list onto a sheet; drag a view on a sheet to move it, onto another sheet to move it
-// there, or back onto the list to take it off. The list says what is waiting and what is left out.
+// Gestures (`SheetsCanvas`): drag a view from the list onto a sheet; click a view to select it (shift adds, a box drawn
+// round some selects them), drag the selection to move it, onto another sheet to move it there, or onto the list to
+// take it off. The sheets are a preview here: the align and grid tools are not offered (the Tasks page lays a task out). The list says what is waiting
+// and what is left out.
 
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useState } from "react";
+
+import { keyOf } from "../../ui/sheet/canvas.js";
+import { SheetsCanvas } from "../../ui/sheet/SheetsCanvas.js";
+import { applyMoves, canvasSheets, takeOff } from "../rlsCanvas.js";
 
 import {
   addSheet,
+  insideBorder,
   autoLayout,
   carryLayout,
   findingText,
   layoutFindings,
   leaveOut,
   MARGIN_MM,
-  PAPER_MM,
   place,
   placeAgain,
   portsOf,
@@ -24,7 +30,6 @@ import {
   saveBlocked,
   setTaskBody,
   sizeOfPaper,
-  unplace,
   unplaced,
   type Layout,
   type PaperSize,
@@ -36,23 +41,6 @@ import { makeRlsSetTask, previewSet, type LibrarySheet } from "./rlsData.js";
 import { patchZoneRls, setZoneRlsMode } from "./store.js";
 
 const SIZES: PaperSize[] = ["a0", "a1", "a2", "a3"];
-/** A drag moves a view only past this many paper mm, so a click to select it does not nudge it. */
-const DRAG_FROM_MM = 1;
-
-interface Drag {
-  port: string;
-  sheet: number;
-  /** Where in the view it was grabbed, from its top left corner, paper mm. */
-  grabX: number;
-  grabY: number;
-  /** Where the pointer went down, and where it is now, paper mm of the sheet it started on. */
-  startX: number;
-  startY: number;
-  x: number;
-  y: number;
-  moved: boolean;
-}
-
 export function RlsSetPanel({
   zoneId,
   tool,
@@ -74,7 +62,6 @@ export function RlsSetPanel({
   /** The paper size a person chose; null: the template's. */
   const [chosenSize, setChosenSize] = useState<PaperSize | null>(null);
   const [layout, setLayout] = useState<Layout | null>(null);
-  const [drag, setDrag] = useState<Drag | null>(null);
   /** The composer folded away, so the plan has the room to pick rooms on. */
   const [folded, setFolded] = useState(false);
 
@@ -130,19 +117,6 @@ export function RlsSetPanel({
     patchZoneRls(zoneId, { ...tool, roomIds: [] });
   };
   const others = (sheets ?? []).filter((s) => !preview?.suggestions.some((x) => x.sheet_id === s.id));
-
-  /** Drop at a client point: onto a sheet (the view's top left corner is the point less where it was grabbed), or
-   *  onto the list (taken off). Anywhere else, nothing changes. */
-  const dropAt = (port: string, from: number, clientX: number, clientY: number, grabX: number, grabY: number) => {
-    if (!layout) return;
-    const el = document.elementFromPoint(clientX, clientY);
-    // back onto the list: this copy comes off (a schedule on other sheets stays there)
-    if (el?.closest(".rlsPorts")) return setLayout(unplace(layout, port, from));
-    const svg = el?.closest("svg[data-sheet]") as SVGSVGElement | null;
-    if (!svg) return;
-    const at = toPaper(svg, clientX, clientY);
-    if (at) setLayout(place(layout, port, Number(svg.dataset.sheet), at.x - grabX, at.y - grabY, from));
-  };
 
   return (
     <>
@@ -297,29 +271,42 @@ export function RlsSetPanel({
               Sheets are {size.toUpperCase()} with a {MARGIN_MM} mm border, until the title block's drawable area is known. Sizes marked ~ are estimates: Revit decides them.
             </span>
           </div>
-          <div className="rlsSheets">
-            {layout.sheets.map((sheet, i) => (
-              <SheetBox
-                key={i}
-                index={i}
-                places={sheet}
-                byId={byId}
-                bigIds={bigIds}
-                size={size}
-                drag={drag}
-                onGrab={(d) => setDrag(d)}
-                onMove={(x, y) => setDrag((d) => (d ? { ...d, x, y, moved: d.moved || Math.hypot(x - d.startX, y - d.startY) > DRAG_FROM_MM } : d))}
-                onDrop={(clientX, clientY) => {
-                  if (drag?.moved) dropAt(drag.port, drag.sheet, clientX, clientY, drag.grabX, drag.grabY);
-                  setDrag(null);
-                }}
-                onListDrop={(port, x, y) => {
-                  const p = byId.get(port);
-                  if (p) setLayout(place(layout, port, i, x - p.w / 2, y - p.h / 2));
-                }}
-                onRemove={layout.sheets.length > 1 && sheet.length === 0 ? () => setLayout(removeSheet(layout, i)) : null}
-              />
-            ))}
+          <div className="rlsCanvasPane">
+            <SheetsCanvas
+              sheets={canvasSheets(layout, byId, size, bigIds)}
+              editable
+              alignTools={false}
+              crossSheet
+              fill
+              onMoves={(moves) => setLayout(applyMoves(layout, moves))}
+              onOutside={(keys, x, y) => {
+                // let go over the list of waiting views: they come off their sheets
+                if (!document.elementFromPoint(x, y)?.closest(".rlsPorts")) return false;
+                setLayout(takeOff(layout, keys));
+                return true;
+              }}
+              onExternalDrop={(data, sheet, x, y) => {
+                const port = data.getData("text/x-rls-port");
+                const v = byId.get(port);
+                if (!port || !v) return;
+                const top = insideBorder(size, x - v.w / 2, y - v.h / 2, v.w, v.h);
+                setLayout(place(layout, port, sheet, top.x, top.y));
+                return keyOf(sheet, port);
+              }}
+              toolsExtra={
+                layout.sheets.length > 1
+                  ? layout.sheets.flatMap((sheet, i) =>
+                      sheet.length === 0
+                        ? [
+                            <button key={`rm${i}`} type="button" className="chip" title="Remove this empty sheet" onClick={() => setLayout(removeSheet(layout, i))}>
+                              Remove sheet {i + 1}
+                            </button>,
+                          ]
+                        : [],
+                    )
+                  : null
+              }
+            />
           </div>
         </div>
       ) : null}
@@ -328,105 +315,3 @@ export function RlsSetPanel({
 }
 
 const portText = (p: Port) => `${p.label} · ${Math.round(p.w)} x ${Math.round(p.h)} mm${p.estimate ? " ~" : ""}`;
-
-/** A client point in a sheet's paper mm, or null when the browser cannot say. */
-function toPaper(svg: SVGSVGElement, clientX: number, clientY: number): { x: number; y: number } | null {
-  const ctm = svg.getScreenCTM();
-  if (!ctm) return null;
-  const p = new DOMPoint(clientX, clientY).matrixTransform(ctm.inverse());
-  return { x: p.x, y: p.y };
-}
-
-function SheetBox({
-  index,
-  places,
-  byId,
-  bigIds,
-  size,
-  drag,
-  onGrab,
-  onMove,
-  onDrop,
-  onListDrop,
-  onRemove,
-}: {
-  index: number;
-  places: Layout["sheets"][number];
-  byId: Map<string, Port>;
-  bigIds: ReadonlySet<string>;
-  size: PaperSize;
-  drag: Drag | null;
-  onGrab: (d: Drag) => void;
-  onMove: (x: number, y: number) => void;
-  onDrop: (clientX: number, clientY: number) => void;
-  onListDrop: (port: string, x: number, y: number) => void;
-  onRemove: (() => void) | null;
-}) {
-  const ref = useRef<SVGSVGElement>(null);
-  const [W, H] = PAPER_MM[size];
-  // A label shrinks to fit its view: a 1:25 elevation can be a few centimetres wide on an A1 sheet.
-  const fontSize = (p: Port) => Math.min(Math.max(W, H) / 70, p.h * 0.3, p.w / (p.label.length * 0.62));
-  const at = (e: { clientX: number; clientY: number }) => (ref.current ? toPaper(ref.current, e.clientX, e.clientY) : null);
-
-  const grab = (e: ReactPointerEvent<SVGGElement>, port: string, x: number, y: number) => {
-    const p = at(e);
-    if (!p) return;
-    (e.currentTarget as Element).setPointerCapture(e.pointerId);
-    onGrab({ port, sheet: index, grabX: p.x - x, grabY: p.y - y, startX: p.x, startY: p.y, x: p.x, y: p.y, moved: false });
-  };
-
-  return (
-    <figure className="preview rlsSheet">
-      <figcaption className="hint">
-        Sheet {index + 1}
-        {onRemove ? (
-          <button className="chip" onClick={onRemove}>
-            Remove
-          </button>
-        ) : null}
-      </figcaption>
-      <svg
-        ref={ref}
-        data-sheet={index}
-        viewBox={`-5 -5 ${W + 10} ${H + 10}`}
-        role="img"
-        aria-label={`Sheet ${index + 1}`}
-        onDragOver={(e) => e.preventDefault()}
-        onDrop={(e) => {
-          e.preventDefault();
-          const port = e.dataTransfer.getData("text/x-rls-port");
-          const p = at(e);
-          if (port && p) onListDrop(port, p.x, p.y);
-        }}
-      >
-        <rect className="paper" x={0} y={0} width={W} height={H} />
-        <rect className="margin" x={MARGIN_MM} y={MARGIN_MM} width={W - 2 * MARGIN_MM} height={H - 2 * MARGIN_MM} />
-        {places.map((pl) => {
-          const port = byId.get(pl.port);
-          if (!port) return null;
-          const dragging = drag?.port === pl.port && drag.sheet === index && drag.moved;
-          const x = dragging ? drag.x - drag.grabX : pl.x;
-          const y = dragging ? drag.y - drag.grabY : pl.y;
-          return (
-            <g
-              key={pl.port}
-              className={`port ${port.kind}${port.estimate ? " estimate" : ""}${dragging ? " dragging" : ""}${bigIds.has(pl.port) ? " tooBig" : ""}`}
-              onPointerDown={(e) => grab(e, pl.port, pl.x, pl.y)}
-              onPointerMove={(e) => {
-                const p = drag?.port === pl.port ? at(e) : null;
-                if (p) onMove(p.x, p.y);
-              }}
-              onPointerUp={(e) => drag?.port === pl.port && onDrop(e.clientX, e.clientY)}
-            >
-              <title>{portText(port)}</title>
-              <rect x={x} y={y} width={port.w} height={port.h} />
-              <text x={x + port.w / 2} y={y + port.h / 2} fontSize={fontSize(port)} textAnchor="middle" dominantBaseline="central">
-                {port.label}
-              </text>
-            </g>
-          );
-        })}
-      </svg>
-    </figure>
-  );
-}

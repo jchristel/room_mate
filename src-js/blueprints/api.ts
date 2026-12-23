@@ -7,6 +7,8 @@ import { send, projectBase as base, type Sent } from "../ui/api.js";
 
 export type { Sent };
 import { apiGet } from "../ui/common.js";
+import type { AuditView } from "./roomLooks.js";
+import type { RoomCompliance } from "../ui/compliance.js";
 import { DEFAULT_TAG_FIELDS, tagFieldsOf } from "./tagText.js";
 import type {
   Bundle,
@@ -19,6 +21,7 @@ import type {
   ItemOverride,
   Mapping,
   UpdateMode,
+  Made,
   Point,
   ProjectRow,
   ResolveResponse,
@@ -33,6 +36,13 @@ import type {
  *  be read gets the default, as the viewer does. */
 export const getTagFields = (project: string): Promise<readonly string[]> =>
   apiGet<unknown>(`/api/settings/resolve/${encodeURIComponent(project)}`).then(tagFieldsOf, () => DEFAULT_TAG_FIELDS);
+
+/** The property that holds an item's tag type code, `tag_type_code` in the project's settings; null when the project names none. */
+export const getTypeCodeProperty = (project: string): Promise<string | null> =>
+  apiGet<{ settings?: { tag_type_code?: unknown } }>(`/api/settings/resolve/${encodeURIComponent(project)}`).then(
+    (r) => (typeof r.settings?.tag_type_code === "string" && r.settings.tag_type_code.trim() ? r.settings.tag_type_code.trim() : null),
+    () => null,
+  );
 
 /** The colour the blueprint box is drawn in: `[appearance] blueprint_box`, else a blue. */
 export const DEFAULT_BOX_COLOUR = "#2563eb";
@@ -106,6 +116,10 @@ export const listAssignments = (project: string) => apiGet<AssignmentRow[]>(`${b
 export const assign = (project: string, blueprintId: string, revision: number, roomId: string, mapping: Mapping, note?: string, overrides: ItemOverride[] = [], additions: ItemAddition[] = [], modelId?: string) =>
   send<unknown>("POST", `${base(project)}/assignments`, { blueprint_id: blueprintId, revision, room_id: roomId, model_id: modelId, mapping, note, overrides, additions });
 
+/** Re-pin a room's assignment at another revision, sending its own mapping, note, nudges and additions again. */
+export const repin = (project: string, a: AssignmentRow, revision: number) =>
+  assign(project, a.blueprint_id, revision, a.room.room_id, a.mapping, a.note ?? undefined, a.overrides ?? [], a.additions ?? [], a.room.model_id);
+
 export const deleteAssignment = (project: string, id: string) =>
   send<null>("DELETE", `${base(project)}/assignments/${encodeURIComponent(id)}`, null);
 
@@ -126,11 +140,33 @@ export const impact = (project: string, id: string, target: { revision?: number;
   return apiGet<BlueprintImpact>(`${base(project)}/blueprints/${encodeURIComponent(id)}/impact?${q.toString()}`);
 };
 
-/** Queue an `update_room` task per assignment (the Tasks page's own request). */
-export const queueUpdates = (project: string, assignmentIds: string[], mode: UpdateMode, dryRun: boolean) =>
-  send<{ subject: string; room_name: string; refused?: string }[]>("POST", `${base(project)}/tasks`, {
+/** How closely each room assigned this blueprint matches it, least compliant first. A read: nothing is stored. */
+export const compliance = (project: string, blueprintId: string) =>
+  apiGet<RoomCompliance[]>(`${base(project)}/blueprint-compliance?blueprint=${encodeURIComponent(blueprintId)}`);
+
+/** One assigned room as a drawing needs it: the audit, the room's outline, the blueprint's places and every element. A read. */
+export const auditView = (project: string, assignmentId: string) =>
+  apiGet<AuditView>(`${base(project)}/assignments/${encodeURIComponent(assignmentId)}/audit-view`);
+
+/** Settle one deviation of an assigned room for that room only: keep a moved item's position, or leave out an item the room
+ *  no longer holds. Writes the room's item overrides; the server works the numbers out. */
+export const settle = (project: string, assignmentId: string, action: "keep" | "leave_out" | "undo", itemId: string) =>
+  send<unknown>("POST", `${base(project)}/assignments/${encodeURIComponent(assignmentId)}/deviation`, { action, item_id: itemId });
+
+/** Queue a `populate_room` task per assignment: the blueprint's items (and, asked for, its sheets) put in the room. */
+export const makePopulate = (
+  project: string,
+  assignmentIds: string[],
+  options: { overwrite_layout: boolean; create_rls: boolean; overwrite_rls: boolean },
+) => send<Made[]>("POST", `${base(project)}/tasks`, { kind: "populate_room", assignment_ids: assignmentIds, ...options });
+
+/** Queue an `update_room` task per assignment (the Tasks page's own request). `onlyItems` limits it to those layout items,
+ *  and names an item a person took out by hand to be added again. */
+export const queueUpdates = (project: string, assignmentIds: string[], mode: UpdateMode, dryRun: boolean, onlyItems: string[] = []) =>
+  send<Made[]>("POST", `${base(project)}/tasks`, {
     kind: "update_room",
     assignment_ids: assignmentIds,
     mode,
     dry_run: dryRun,
+    only_items: onlyItems,
   });

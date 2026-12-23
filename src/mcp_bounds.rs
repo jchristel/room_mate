@@ -125,6 +125,8 @@ pub const TOOL_KINDS: &[(&str, Kind)] = &[
     ("list_report_columns", Kind::Document),
     ("resolve_blueprint", Kind::Document),
     ("audit_assignment", Kind::Document),
+    ("audit_assignment_view", Kind::Document),
+    ("blueprint_compliance", Kind::Paged),
     ("diff_blueprint", Kind::Document),
     ("impact_blueprint", Kind::Document),
     ("resolve_project_settings", Kind::Document),
@@ -134,6 +136,7 @@ pub const TOOL_KINDS: &[(&str, Kind)] = &[
     ("preview_rls_set", Kind::Document),
     ("solve_blueprint", Kind::Document),
     ("get_blueprint_bundle", Kind::Document),
+    ("list_blueprint_parameters", Kind::Document),
     ("upload_reference", Kind::Document),
 ];
 

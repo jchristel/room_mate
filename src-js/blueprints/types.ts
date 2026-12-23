@@ -54,6 +54,10 @@ export interface BlueprintItem {
   /** Footprint in plan, mm: along the facing direction, then across it. */
   size_mm: [number, number];
   follows?: Follow | null;
+  /** How the family was hosted when captured (absent on a blueprint captured before it was recorded). */
+  hosting?: { placement_type?: string | null; host_kind?: string | null; face_hosted?: boolean } | null;
+  /** Height above the room's level, mm, where the capture measured one. */
+  height_mm?: number | null;
   properties: Property[];
   type_properties: Property[];
 }
@@ -151,7 +155,7 @@ export interface RoomRow {
 
 // --- Placing a blueprint in another room (the resolver's answer) and the assignments kept ---
 
-export type FitKind = "plain" | "mirror_image" | "no_fit" | "edge_count_differs" | "manual" | "framed";
+export type FitKind = "plain" | "mirror_image" | "no_fit" | "edge_count_differs" | "manual" | "framed" | "congruent";
 
 export interface Fit {
   kind: FitKind;
@@ -181,6 +185,10 @@ export interface Placed {
   rule: string;
   /** For a room's addition (`item_id` begins `add-`): the blueprint item it copies. */
   clone_of?: string;
+  /** Why a task leaves it out, when it does. */
+  unplaced?: { kind: string; why: string };
+  /** For a line based item: where its two ends land, in the same frame as `centre`. */
+  ends?: [Point, Point];
 }
 
 export type Finding =
@@ -296,11 +304,11 @@ export interface AssignOutcome {
 
 // --- What a revision would change in every assigned room (`service::blueprint_impact`): a dry run ---
 
-export type Action = "add" | "move" | "report";
+export type Action = "add" | "move" | "remove" | "report";
 
-export type RoomStatus = "error" | "room_gone" | "cannot_judge" | "needs_decision" | "changes" | "no_change";
+export type RoomStatus = "error" | "room_gone" | "model_changed" | "cannot_judge" | "needs_decision" | "changes" | "no_change";
 
-export type ChangeKind = "moved" | "type_changed" | "kit_changed" | "properties_changed" | "added" | "retired";
+export type ChangeKind = "moved" | "type_changed" | "kit_changed" | "mirror_changed" | "properties_changed" | "added" | "retired";
 
 export interface ItemDiff {
   item_id: string;
@@ -324,6 +332,10 @@ export interface PlanVerdict {
 export interface PlannedAction {
   action: Action;
   verdict: PlanVerdict;
+  /** On a remove: the item that takes its place (one replace, shown as one step). */
+  replaced_by?: string;
+  /** On an add: the element it replaces. */
+  replaces?: string;
 }
 
 export interface RoomImpact {
@@ -353,3 +365,10 @@ export interface BlueprintImpact {
 }
 
 export type UpdateMode = "items" | "locations";
+
+/** What happened to one room of a make-tasks request: the task made, or why not. */
+export interface Made {
+  subject: string;
+  room_name: string;
+  refused?: string;
+}

@@ -48,6 +48,7 @@ from room_m.utils.sheets import (
     sheets_of,
 )
 from room_m.exporters.sheets import read_sheets
+from room_m.blueprint_export_form import describe_items
 from room_m.post_blueprints import describe_outcome, explain_refusal, post_blueprint
 from room_m.post_sheets import describe_outcomes, post_sheets
 from room_m.post_tags import all_observations, post_observations
@@ -657,7 +658,73 @@ def _push_blueprint(project, selected_doc, room, name, chosen, return_value):
         return
     state = run_report.HELD if outcome.get("outcome") == "pending" else run_report.OK
     return_value.append_message(run_report.say("exported blueprint " + describe_outcome(name, outcome), state))
+    items_line = describe_items(outcome)
+    if items_line:
+        return_value.append_message(run_report.say(name + ": " + items_line, run_report.OK))
     _report_blueprint_tags(project, pushed, outcome, return_value)
+
+
+def _ffe_out_of_date(project, selected_doc, phase, plan, return_value, forms):
+    """Before a blueprint is pushed: compare what Revit holds in each chosen room with what the server's last FFE push
+    holds (`room_m.ffe_freshness`), and when they differ say "push the FFE first" and let the person decide. A blueprint is
+    built from that push, not from the model as it is now. Returns True to go on.
+
+    Reads every FF&E instance's room once (the slow half of an FFE push, a few seconds on a house). A check that
+    cannot be made (the server does not answer, or Revit cannot be read) says so and never stops the export."""
+    from duHast.Revit.Family.Export.to_data_item import DEFAULT_ITEM_CATEGORIES
+    from room_m import ffe_freshness
+    from room_m.post_common import fetch_text
+    from room_m.utils.items import item_facts
+
+    return_value.append_message("Checking the FFE push against the model: reading every FF&E instance's room, which takes a while on a large model.")
+    title = "Checking the FFE push against the model: {value} of {max_value} items"
+    with forms.ProgressBar(title=title, cancellable=False) as bar:
+        try:
+            try:
+                facts = item_facts(
+                    selected_doc, phase, DEFAULT_ITEM_CATEGORIES, progress_callback=ffe_freshness.BarProgress(bar))
+            except TypeError as e:
+                if not ffe_freshness.is_missing_progress(e):
+                    raise
+                # an older duHast cannot report progress: the walk is read without it and the bar stays where it is
+                return_value.append_message("This duHast cannot report progress; the check may take a moment.")
+                facts = item_facts(selected_doc, phase, DEFAULT_ITEM_CATEGORIES)
+            by_room = {}
+            for item_id, fact in facts.items():
+                if fact.get("room"):
+                    by_room.setdefault(str(fact["room"]), set()).add(item_id)
+        except Exception as e:
+            return_value.append_message(run_report.say(
+                "Could not compare the FFE with Revit ({}); the blueprint is built from the last FFE push.".format(e),
+                run_report.HELD))
+            return True
+        from room_m.utils.ffe_rows import nested_among, rows_of
+
+        model_id = model_name.model_id(selected_doc)
+        code_name = project.get("tag_type_code")
+        stale = []
+        gone, added, unexplained = [], [], 0
+        for room, name, chosen in plan:
+            ids = by_room.get(str(room["id"]), ())
+            state, found = ffe_freshness.check(
+                fetch_text, project["id"], model_id, room["id"], ids,
+                nested_of=lambda unheld: nested_among(selected_doc, unheld), code_name=code_name)
+            label = room.get("label") or room.get("name") or str(room["id"])
+            if state == "stale":
+                stale.extend(ffe_freshness.describe(label, found))
+                gone.extend((label, row) for row in found["gone"])
+                if found["added"]:
+                    added.extend((label, row) for row in rows_of(selected_doc, found["added_ids"], code_name))
+                    unexplained += found["added"]
+            elif state == "unknown":
+                return_value.append_message(run_report.say("{}: not compared: {}".format(label, found), run_report.HELD))
+    if not stale:
+        return True
+    for line in stale:
+        return_value.append_message(run_report.say(line, run_report.HELD))
+    from room_m import ffe_stale_window
+
+    return bool(ffe_stale_window.show(forms, gone, added, unexplained))
 
 
 @_finishing("blueprint export")
@@ -732,6 +799,10 @@ def blueprint_export_entry(doc, uiapp, output, forms):
         prefs.save_section("blueprints", blueprint_export_form.to_save(project, choice["filter"], choice["rule"]))
         return_value.append_message("Phase '{}'".format(choice["phase"]))
         plan = choice["plan"]
+        if not _ffe_out_of_date(project, selected_doc, choice["phase"], plan, return_value, forms):
+            return_value.append_message(run_report.say(
+                "Cancelled: push the FFE first, then export the blueprint again.", run_report.CANCELLED))
+            return return_value
 
         total = len(plan)
         done = 0
@@ -1048,6 +1119,9 @@ def _run_session(project, doc, model_id, claim, prompts, return_value):
         return_value.append_message("{} report(s) sent, {} failed or aborted".format(len(outcome["reports"]), len(not_done)))
     for line in not_done:
         _fail(return_value, line)
+    with_warnings = task_session.warned(outcome["reports"])
+    if with_warnings:
+        run_report.warned("{} completed with warnings".format(run_report.noun(with_warnings, "task")))
     return outcome
 
 

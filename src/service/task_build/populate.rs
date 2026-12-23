@@ -20,6 +20,10 @@ pub struct UpdateParams {
     /// Report the difference and write nothing: the default, for the reason given in the plan
     /// (decision 13).
     pub dry_run: bool,
+    /// Act on these layout items only. Empty: on every item the update finds. **Naming an item is how a person puts one back
+    /// that was taken out by hand** (`removed_by_hand`, Items mode): never done for an item that is not named, because
+    /// re-adding it silently would undo what looks like a decision.
+    pub only_items: Vec<String>,
 }
 
 /// The blueprint's sheets: the library sheets bound to it (plan decision 27), as they are now.
@@ -73,6 +77,7 @@ fn task_item(
     p: &super::super::blueprint_resolve::Placed,
     source: &super::super::blueprint_model::BlueprintItem,
     to_model: &ToModel,
+    ticked: &[roommate_shared::settings::FamilyParameters],
 ) -> TaskItem {
     let centre = to_model.point((p.centre.x, p.centre.y));
     let (facing_x, facing_y) = to_model.direction((p.facing.x, p.facing.y));
@@ -89,6 +94,28 @@ fn task_item(
         x_mm,
         y_mm,
         origin_mm: source.origin_mm,
+        host_face: super::super::hosted_face::host_face_of(
+            source.hosting.as_ref(),
+            &source.properties,
+            source.measured_height_mm(),
+        )
+        .or_else(|| super::super::hosted_face::line_host_face_of(source.hosting.as_ref(), source.measured_height_mm())),
+        unplaced: super::super::hosted_face::unplaced(
+            source.hosting.as_ref(),
+            &source.properties,
+            source.measured_height_mm(),
+        ),
+        line: p.ends.map(|[a, b]| {
+            let (start_x_mm, start_y_mm) = to_model.point((a.x, a.y));
+            let (end_x_mm, end_y_mm) = to_model.point((b.x, b.y));
+            crate::tasks::TaskLine { start_x_mm, start_y_mm, end_x_mm, end_y_mm }
+        }),
+        mirrored: source.mirrored,
+        parameters: super::super::blueprint_parameters::ticked_values(
+            &source.properties,
+            source.family_name.as_deref(),
+            ticked,
+        ),
         facing_x,
         facing_y,
         size_mm: p.size_mm,
@@ -105,13 +132,93 @@ fn task_item(
 
 /// The finding for items placed by the middle of their footprint because no origin offset is recorded for them.
 fn origin_finding(items: &[TaskItem]) -> Option<Value> {
-    let unknown = items.iter().filter(|i| i.origin_mm.is_none()).count();
+    // A removal places nothing, so where an origin would have gone is no question for it.
+    let unknown = items
+        .iter()
+        .filter(|i| i.origin_mm.is_none() && i.action != Some(ItemAction::Remove))
+        .count();
     (unknown > 0).then(|| {
         finding(
             "origin_unknown",
             format!(
                 "{unknown} item(s) are placed by the middle of their footprint because the blueprint does not record where each family's origin is: one whose origin is not its middle (a bed, a desk) lands off by that offset. Push the blueprint from Revit again"
             ),
+        )
+    })
+}
+
+/// The finding for ceiling items the room has no ceiling at the height of, and for the check not being possible. A ceiling item
+/// goes only on a ceiling at its recorded height (`service::hosted_face`), so the task says before it is applied which will be
+/// left out. Nothing is read when no item hangs from a ceiling.
+fn ceiling_finding(
+    state: &AppState,
+    project: &str,
+    room: &RoomRef,
+    items: &[TaskItem],
+) -> Result<Option<Value>, ServiceError> {
+    use super::super::hosted_face::{has_ceiling_at, room_ceiling_heights, FaceKind};
+    let hung: Vec<(&TaskItem, f64)> = items
+        .iter()
+        .filter_map(|i| i.host_face.filter(|f| f.kind == FaceKind::Ceiling).map(|f| (i, f.height_mm)))
+        .collect();
+    if hung.is_empty() {
+        return Ok(None);
+    }
+    let Some(heights) = room_ceiling_heights(state, project, room)? else {
+        return Ok(Some(finding(
+            "ceiling_unchecked",
+            format!(
+                "{} item(s) hang from a ceiling, and the project has no ceilings pushed to check the room against: each is placed only if the model has a ceiling at its height",
+                hung.len()
+            ),
+        )));
+    };
+    let missing: Vec<String> = hung
+        .iter()
+        .filter(|(_, h)| !has_ceiling_at(&heights, *h))
+        .map(|(i, h)| format!("{} at {h:.0} mm", i.family_name.as_deref().unwrap_or(&i.type_name)))
+        .collect();
+    Ok((!missing.is_empty()).then(|| {
+        let have = if heights.is_empty() {
+            "has no ceiling".to_string()
+        } else {
+            format!("has ceilings at {} mm", heights.iter().map(|h| format!("{h:.0}")).collect::<Vec<_>>().join(", "))
+        };
+        finding(
+            "no_ceiling_at_height",
+            format!(
+                "the room {have}, so {} ceiling item(s) will not be placed (an item goes only on a ceiling at its height, never the nearest): {}",
+                missing.len(),
+                missing.join("; ")
+            ),
+        )
+    }))
+}
+
+/// The finding for items whose handedness the blueprint does not record.
+fn mirror_finding(items: &[TaskItem]) -> Option<Value> {
+    let unknown = items
+        .iter()
+        .filter(|i| i.mirrored.is_none() && !matches!(i.action, Some(ItemAction::Move | ItemAction::Remove)))
+        .count();
+    (unknown > 0).then(|| {
+        finding(
+            "mirror_unknown",
+            format!(
+                "{unknown} item(s) are placed as their family comes because the blueprint does not record whether they were mirrored: a mirrored one can land in another room. Push the FF&E and the blueprint from Revit again"
+            ),
+        )
+    })
+}
+
+/// The finding for moved pairs that are also mirrored the other way: the update moves them and leaves that.
+fn moved_mirror_finding(verdicts: &[crate::service::blueprint_audit::Verdict]) -> Option<Value> {
+    use crate::service::blueprint_audit::VerdictKind;
+    let count = verdicts.iter().filter(|v| v.kind == VerdictKind::Moved && v.mirror_differs).count();
+    (count > 0).then(|| {
+        finding(
+            "mirror_not_fixed",
+            format!("{count} item(s) to be moved are mirrored the other way from the blueprint, which a move does not change"),
         )
     })
 }
@@ -162,6 +269,11 @@ pub fn populate_from_assignment(
     }
 
     let to_model = project_to_model(state, project, &room.model_id)?;
+    let ticked = state
+        .settings()
+        .settings_for(project)
+        .map(|b| b.blueprint_parameters.clone())
+        .unwrap_or_default();
     let items: Vec<TaskItem> = resolution
         .placements
         .iter()
@@ -169,11 +281,13 @@ pub fn populate_from_assignment(
             // A room's addition is a copy: its family and properties are the item it clones.
             let source_id = p.clone_of.as_deref().unwrap_or(&p.item_id);
             let source = revision.content.items.iter().find(|i| i.id == source_id)?;
-            Some(task_item(p, source, &to_model))
+            Some(task_item(p, source, &to_model, &ticked))
         })
         .collect();
     let mut findings: Vec<Value> = resolution.findings.iter().filter_map(|f| serde_json::to_value(f).ok()).collect();
     findings.extend(origin_finding(&items));
+    findings.extend(mirror_finding(&items));
+    findings.extend(ceiling_finding(state, project, &room, &items)?);
     if !to_model.is_identity() && to_model.degenerate {
         findings.push(finding(
             "frame_unknown",
@@ -214,11 +328,90 @@ pub fn populate_from_assignment(
 /// worked out HERE and not in the session. The room is audited (`blueprint_audit`: by code, then by place) and the task
 /// holds only what the audit found to do, each with its action: a `missing` item is an `add`, a `moved` element is a
 /// `move` of that element. In `Locations` mode only the moves. Everything else the audit found (an extra, a surplus, a
-/// foreign element, a different type, a different kit) is not acted on without a ledger of what Revit placed, and is
-/// a finding saying how many.
+/// foreign element, a different type, a different kit) is not acted on, and is a finding saying how many.
 ///
 /// Refused, naming why: a room the blueprint does not fit (nothing is placed to compare with), and a nudge held
 /// against a recipe the revision moved (a person decides it in the assign view first).
+enum Removal {
+    /// Not this kind of update's business.
+    Skip,
+    /// Wanted, but the server did not read where the element stood, so nothing is asked of the session.
+    Report,
+    Remove(Box<TaskItem>),
+}
+
+/// A retired element's removal. Items mode only, and only an element the record says a task placed, read where it stood at
+/// the last push: the session deletes it only if it is still there and still the same element.
+fn removal_of(
+    verdict: &crate::service::blueprint_audit::Verdict,
+    item_id: &str,
+    mode: UpdateMode,
+    to_model: &super::ToModel,
+) -> Removal {
+    if mode != UpdateMode::Items {
+        return Removal::Skip;
+    }
+    let (Some(element_id), Some(seen)) = (verdict.element_id.clone(), verdict.seen_mm) else {
+        return Removal::Report;
+    };
+    Removal::Remove(Box::new(removal_item(item_id, verdict, element_id, to_model.point(seen))))
+}
+
+/// What a removal carries: which element, where it stood when the server read it, and what it was called. **Nothing about
+/// a place to put it**: the item is no longer in the layout, so the task item is only a handle for the element.
+fn removal_item(
+    item_id: &str,
+    verdict: &crate::service::blueprint_audit::Verdict,
+    element_id: String,
+    seen: (f64, f64),
+) -> TaskItem {
+    TaskItem {
+        item_id: item_id.to_string(),
+        family_name: verdict.family_name.clone(),
+        type_name: verdict.type_name.clone(),
+        category: String::new(),
+        placement_type: crate::service::blueprint_model::ItemClass::Free,
+        host: None,
+        x_mm: seen.0,
+        y_mm: seen.1,
+        origin_mm: None,
+        host_face: None,
+        unplaced: None,
+        line: None,
+        mirrored: None,
+        parameters: Vec::new(),
+        facing_x: 1.0,
+        facing_y: 0.0,
+        size_mm: [0.0, 0.0],
+        properties: Vec::new(),
+        type_properties: Vec::new(),
+        action: Some(ItemAction::Remove),
+        element_id: Some(element_id),
+        unique_id: verdict.unique_id.clone(),
+        seen_x_mm: Some(seen.0),
+        seen_y_mm: Some(seen.1),
+        reach_mm: None,
+    }
+}
+
+/// What an update does about one verdict: `Ok(action)`, or `Err(true)` when it is only reported, `Err(false)` when it is
+/// nothing to do. An item a person removed by hand is added again only when this update was asked to.
+fn update_action(
+    kind: crate::service::blueprint_audit::VerdictKind,
+    item_id: &str,
+    params: &UpdateParams,
+) -> Result<ItemAction, bool> {
+    let items = params.mode == UpdateMode::Items;
+    use crate::service::blueprint_audit::VerdictKind as K;
+    match kind {
+        K::Missing if items => Ok(ItemAction::Add),
+        K::RemovedByHand if items && params.only_items.iter().any(|i| i == item_id) => Ok(ItemAction::Add),
+        K::Moved => Ok(ItemAction::Move),
+        K::Missing | K::InPlace | K::PresentByCode | K::NoCode | K::UnsupportedHost => Err(false),
+        _ => Err(true),
+    }
+}
+
 pub fn update_from_assignment(
     state: &AppState,
     projects_dir: &std::path::Path,
@@ -254,8 +447,7 @@ pub fn update_from_assignment(
     }
 
     let to_model = project_to_model(state, project, &assignment.room.model_id)?;
-    let mut acted = 0usize;
-    let mut reported = 0usize;
+    let (mut acted, mut reported) = (0usize, 0usize);
     let mut items = Vec::new();
     for verdict in &audited.audit.verdicts {
         let Some(item_id) = verdict.item_id.as_deref() else {
@@ -264,13 +456,23 @@ pub fn update_from_assignment(
             }
             continue;
         };
-        let action = match verdict.kind {
-            VerdictKind::Missing if params.mode == UpdateMode::Items => ItemAction::Add,
-            VerdictKind::Moved => ItemAction::Move,
-            VerdictKind::Missing | VerdictKind::InPlace | VerdictKind::PresentByCode => continue,
-            VerdictKind::NoCode | VerdictKind::UnsupportedHost => continue,
-            _ => {
-                reported += 1;
+        // A one-item update (`only_items`) leaves everything else the audit found for a later one.
+        if !params.only_items.is_empty() && !params.only_items.iter().any(|i| i == item_id) {
+            continue;
+        }
+        if verdict.kind == VerdictKind::Retired {
+            let removal = removal_of(verdict, item_id, params.mode, &to_model);
+            reported += usize::from(matches!(removal, Removal::Report));
+            if let Removal::Remove(item) = removal {
+                items.push(*item);
+                acted += 1;
+            }
+            continue;
+        }
+        let action = match update_action(verdict.kind, item_id, params) {
+            Ok(action) => action,
+            Err(is_report) => {
+                reported += usize::from(is_report);
                 continue;
             }
         };
@@ -295,7 +497,7 @@ pub fn update_from_assignment(
                 // Nothing to compare with, so the old rule: a pair made by place within the near tolerance of its place;
                 // a pair made by count has no limit (the count named it and the `UniqueId` still guards it).
                 item.reach_mm = match verdict.paired_by {
-                    Some(PairedBy::Count) => None,
+                    Some(PairedBy::Count | PairedBy::Ledger | PairedBy::SourceId) => None,
                     None => Some(audited.audit.near_tolerance_mm),
                 };
             }
@@ -304,18 +506,21 @@ pub fn update_from_assignment(
         items.push(item);
     }
     new.items = items;
-    new.findings.retain(|f| f.get("kind").and_then(Value::as_str) != Some("origin_unknown"));
+    new.findings
+        .retain(|f| !matches!(f.get("kind").and_then(Value::as_str), Some("origin_unknown" | "mirror_unknown")));
     new.findings.extend(origin_finding(&new.items));
+    new.findings.extend(mirror_finding(&new.items));
+    new.findings.extend(moved_mirror_finding(&audited.audit.verdicts));
     if reported > 0 {
         new.findings.push(finding(
             "not_acted_on",
             format!(
-                "{reported} thing(s) differ in ways this update does not act on (extra, surplus or foreign elements, a different type or kit): they need a record of what Revit placed"
+                "{reported} thing(s) differ in ways this update does not act on (extra, surplus or foreign elements, a different type, kit or mirroring): they need a record of what Revit placed"
             ),
         ));
     }
     if acted == 0 {
-        return refuse("the room already looks like the blueprint: there is nothing to add or move");
+        return refuse("the room already looks like the blueprint: there is nothing to add, move or remove");
     }
     new.kind = TaskKind::UpdateRoom;
     new.update_mode = Some(params.mode);
@@ -326,6 +531,26 @@ pub fn update_from_assignment(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn params(only: &[&str], mode: UpdateMode) -> UpdateParams {
+        UpdateParams {
+            phase: String::new(),
+            mode,
+            dry_run: false,
+            only_items: only.iter().map(|s| s.to_string()).collect(),
+        }
+    }
+
+    /// What a person took out by hand is put back only when the update names that item, and only in Items mode.
+    #[test]
+    fn an_item_removed_by_hand_is_added_only_when_named() {
+        use crate::service::blueprint_audit::VerdictKind::{Moved, RemovedByHand};
+        assert_eq!(Err(true), update_action(RemovedByHand, "a", &params(&[], UpdateMode::Items)));
+        assert_eq!(Err(true), update_action(RemovedByHand, "a", &params(&["b"], UpdateMode::Items)));
+        assert_eq!(Ok(ItemAction::Add), update_action(RemovedByHand, "a", &params(&["a"], UpdateMode::Items)));
+        assert_eq!(Err(true), update_action(RemovedByHand, "a", &params(&["a"], UpdateMode::Locations)));
+        assert_eq!(Ok(ItemAction::Move), update_action(Moved, "a", &params(&[], UpdateMode::Locations)));
+    }
 
     fn item_at(x: f64, y: f64, facing: (f64, f64), origin: Option<[f64; 2]>) -> TaskItem {
         TaskItem {
@@ -338,6 +563,11 @@ mod tests {
             x_mm: x,
             y_mm: y,
             origin_mm: origin,
+            mirrored: None,
+            host_face: None,
+            unplaced: None,
+            line: None,
+            parameters: vec![],
             facing_x: facing.0,
             facing_y: facing.1,
             size_mm: [1000.0, 500.0],

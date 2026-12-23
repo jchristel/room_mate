@@ -111,6 +111,8 @@
      reflows the plans, NOT an absolutely-positioned overlay inside
      `.zone-canvas` — that was how `.validation-panel`/`.areas-panel` worked, and
      getting them out of there was the point of the bottom-region work. */
+  /* The look of a panel's head, headings and rows is `ui/inspector.css` (class `insp-panel`), shared with the
+     blueprints page's room view. What is here is the viewer's own: its width and what only it has. */
   #inspector {
     width: 22rem;
     max-width: 40vw;          /* never let the panel crowd out the plan */
@@ -121,13 +123,6 @@
     font-size: 0.7rem;
   }
   #inspector.hidden { display: none; }
-  #inspector .insp-head {
-    position: sticky; top: 0; background: var(--paper);
-    border-bottom: 1px solid var(--ink);
-    padding: 0.5rem 0.7rem;
-  }
-  #inspector .insp-title { font-weight: 600; letter-spacing: 0.06em; word-break: break-word; }
-  #inspector .insp-sub { color: var(--accent); font-size: 0.64rem; letter-spacing: 0.06em; margin-top: 0.15rem; }
   #inspector .insp-controls { display: flex; flex-wrap: wrap; gap: 0.35rem 0.6rem; align-items: center; margin-top: 0.45rem; }
   #inspector .insp-controls input[type="search"] {
     flex: 1 1 7rem; min-width: 0;
@@ -137,31 +132,16 @@
   }
   #inspector .insp-controls label { display: flex; align-items: center; gap: 0.25rem; font-size: 0.64rem; white-space: nowrap; }
   #inspector .insp-count { color: var(--accent); font-size: 0.62rem; letter-spacing: 0.06em; }
-  #inspector h4 {
-    margin: 0; padding: 0.4rem 0.7rem 0.2rem;
-    font-size: 0.62rem; letter-spacing: 0.14em; text-transform: uppercase;
-    color: var(--accent);
-  }
   /* Model vs reference-source data stay visually distinct: STRATEGY-SOURCES
      keeps every reference source a separate sub-object with its own
      lifecycle, and band 2 already tints its columns as a block. The
      inspector must not be the place that blurs it. `.src-reference` is
      shared by every joined source (dRofus, or any other), not just dRofus. */
-  #inspector .insp-rows.src-reference { background: var(--reference-tint, rgba(0, 0, 0, 0.03)); }
-  #inspector .insp-row {
-    display: grid; grid-template-columns: 45% 1fr; gap: 0.4rem;
-    padding: 0.18rem 0.7rem; align-items: start;
-  }
-  #inspector .insp-row:nth-child(odd) { background: rgba(0, 0, 0, 0.02); }
-  #inspector .insp-k { color: var(--accent); word-break: break-word; }
-  #inspector .insp-v { word-break: break-word; white-space: pre-wrap; }
   /* `insp-empty`, NOT a bare `empty`: the zone's no-data overlay owns `.empty`
      globally as `position: absolute; inset: 0`. A row carrying that class picked
      the positioning up, and with no positioned ancestor it resolved against the
      viewport — an invisible full-page shield over the plans that swallowed every
      click, drag and wheel. */
-  #inspector .insp-v.insp-empty { opacity: 0.45; font-style: italic; }
-  #inspector .insp-note { padding: 0.3rem 0.7rem 0.6rem; opacity: 0.6; font-style: italic; }
   /* A contents row that moves the selection to the element it names. ONLY the
      "in this room" rows carry it: every other row in this panel is a value, and
      making a value look clickable is a worse lie than making a link look plain.
@@ -221,11 +201,19 @@
     gap: 0.4rem; padding: 0.4rem 0.6rem;
     border-bottom: 1px solid var(--ink);
   }
+  /* Drawn like the menu buttons beside it (`.layer-menu > button.ctl`): a native select keeps its rounded
+     system look on macOS even with a border set, so the appearance is switched off and a chevron drawn. The
+     open list is still the system's, which CSS cannot restyle. */
   .zone-toolbar select.picker {
-    font-family: var(--mono); font-size: 0.72rem;
-    background: var(--paper); color: var(--ink);
-    border: 1px solid var(--ink); padding: 0.2rem 0.4rem;
+    font-family: var(--mono); font-size: 0.7rem;
+    background-color: var(--paper); color: var(--ink);
+    border: 1px solid var(--ink); border-radius: 0; padding: 0.2rem 1.4rem 0.2rem 0.4rem;
+    -webkit-appearance: none; appearance: none; cursor: pointer;
+    background-image: linear-gradient(45deg, transparent 50%, var(--ink) 50%), linear-gradient(135deg, var(--ink) 50%, transparent 50%);
+    background-position: calc(100% - 0.7rem) 55%, calc(100% - 0.45rem) 55%;
+    background-size: 0.3rem 0.3rem; background-repeat: no-repeat;
   }
+  .zone-toolbar select.picker:hover { background-color: var(--fill); }
   .zone-toolbar select.picker.hidden { display: none; }
   .zone-toolbar button.validation-toggle {
     font-family: var(--mono); font-size: 0.72rem;
@@ -674,15 +662,34 @@
   .routeBar .routeSlot.empty { opacity: 0.55; }
   .routeBar .routeSlot.empty.next { opacity: 1; color: var(--accent); font-weight: 600; }
   .routeBar .routeLevel { opacity: 0.65; }
-  .routeBar .routeResult { color: var(--accent); font-weight: 600; }
-  .routeBar .routeNotice { color: var(--ink); background: var(--fill); padding: 0.1rem 0.4rem; }
+  .routeBar .routeResult, .auditPanel .routeResult { color: var(--accent); font-weight: 600; }
+  .routeBar .routeNotice, .auditPanel .routeNotice { color: var(--ink); background: var(--fill); padding: 0.1rem 0.4rem; }
   .routeBar .routeMatches { display: inline-flex; flex-wrap: wrap; gap: 0.25rem; align-items: baseline; }
-  .routeBar button.chip, .routeBar button.link {
+  .routeBar button.chip, .routeBar button.link, .auditPanel button.chip, .auditPanel button.link {
     font-family: var(--mono); font-size: 0.68rem; cursor: pointer;
     background: var(--paper); color: var(--ink); border: 1px solid var(--rule); padding: 0.05rem 0.35rem;
   }
-  .routeBar button.link { border: none; color: var(--accent); background: none; padding: 0 0.2rem; }
-  .routeBar button.chip:hover { background: var(--fill); }
+  .routeBar button.link, .auditPanel button.link { border: none; color: var(--accent); background: none; padding: 0 0.2rem; }
+  .routeBar button.chip:hover, .auditPanel button.chip:hover { background: var(--fill); }
+  /* The room audit, under the blueprint bar: the bar's own type size and chips, so it reads as part of it (it had no rules at
+     all and showed at the page's 16px). Scrolls inside itself, so a long room does not push the plan off the page. */
+  .auditPanel { font-size: 0.7rem; padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--rule); background: var(--paper);
+                max-height: 40vh; overflow-y: auto; display: flex; flex-direction: column; gap: 0.3rem; }
+  .auditPanel .auditHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.7rem; }
+  /* The summary line is three spans with nothing between them in the markup, which ran together ("roomcode: ItemCodein place"). */
+  .auditPanel .auditSummary { display: flex; flex-wrap: wrap; gap: 0 0.7rem; }
+  .auditPanel .meta { opacity: 0.7; }
+  .auditPanel .auditUpdate { color: var(--accent); }
+  .auditPanel details.auditGroup > summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.6rem; }
+  .auditPanel .auditCount { border: 1px solid var(--rule); padding: 0 0.3rem; }
+  .auditPanel .auditSays { opacity: 0.7; }
+  .auditPanel table.auditRows { border-collapse: collapse; width: 100%; margin: 0.2rem 0 0.3rem; }
+  .auditPanel table.auditRows th { text-align: left; font-weight: 600; letter-spacing: 0.06em; padding: 0.15rem 0.4rem;
+                                   border-bottom: 1px solid var(--ink); white-space: nowrap; }
+  .auditPanel table.auditRows td { padding: 0.15rem 0.4rem; border-bottom: 1px solid var(--rule); vertical-align: baseline; }
+  .auditPanel table.auditRows tr.clickable { cursor: pointer; }
+  .auditPanel table.auditRows tr.clickable:hover { background: var(--fill); }
+  .auditPanel table.auditRows tr.selected { background: var(--fill); box-shadow: inset 2px 0 0 var(--accent); }
   .routeBar input.widthInput { min-width: 0; width: 9.5rem; }
   .routeBar .savedRoutes { flex-basis: 100%; }
   .routeBar .savedRoute { display: inline-flex; align-items: center; gap: 0.15rem; }
@@ -716,7 +723,7 @@
      never takes a click, which belongs to the room pick. */
   .bp-room { fill: none; stroke: var(--accent); stroke-width: 3; vector-effect: non-scaling-stroke; pointer-events: none; }
   .bp-box { fill: #2563eb; fill-opacity: 0.06; stroke: #2563eb; stroke-width: 2; vector-effect: non-scaling-stroke; pointer-events: none; }
-  /* The RLS tool: the rooms picked, ringed; and the sheet preview (the library page's drawing). */
+  /* The RLS tool: the rooms picked, ringed; and the sheet preview, a thumbnail (the tasks page has the full drawing). */
   .rls-room { fill: var(--accent); fill-opacity: 0.18; stroke: var(--accent); stroke-width: 3; vector-effect: non-scaling-stroke; pointer-events: none; }
   .rls-green, .rls-yellow, .rls-red, .rls-override, .rls-unsolved, .rls-faded { stroke-width: 1.5; vector-effect: non-scaling-stroke; pointer-events: none; }
   .rls-green { fill: #1a9850; fill-opacity: 0.4; stroke: #1a9850; }
@@ -728,27 +735,14 @@
   .rls-focus { stroke: var(--ink); stroke-width: 3; }
   .rlsBar .rlsRooms { display: inline-flex; flex-wrap: wrap; gap: 0.25rem; align-items: baseline; }
   .rlsPreview { padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--rule); background: var(--paper); }
-  .preview { margin: 0; max-width: 26rem; }
-  .preview svg { width: 100%; height: auto; display: block; background: var(--paper); }
-  .preview .paper { fill: none; stroke: var(--ink); stroke-width: 0.8; }
-  .preview .port rect { stroke-width: 0.6; stroke: var(--ink); fill-opacity: 0.35; }
-  .preview .port text { fill: var(--ink); font-family: var(--mono); pointer-events: none; }
-  .preview .port.plan rect, .preview .key.plan::before { fill: var(--accent); background: var(--accent); }
-  .preview .port.elevation rect, .preview .key.elevation::before { fill: var(--ink); background: var(--ink); }
-  .preview .port.three_d rect, .preview .key.three_d::before { fill: var(--ok); background: var(--ok); }
-  .preview .port.schedule rect, .preview .key.schedule::before { fill: var(--rule); background: var(--rule); }
-  .preview .port.other rect, .preview .key.other::before { fill: var(--fill-hover); background: var(--fill-hover); }
-  .preview .elevation-line line { stroke: var(--danger); stroke-width: 1.2; }
-  .preview .elevation-line text { fill: var(--danger); font-family: var(--mono); pointer-events: none; }
-  .preview .key { margin-right: 0.8rem; }
-  .preview .key::before { content: ""; display: inline-block; width: 0.7em; height: 0.7em; margin-right: 0.3em; opacity: 0.6; }
+  .rlsPreview .preview { max-width: 15rem; }
   /* The set composer: the views waiting on the left, the sheets side by side on the right, scrolling sideways. */
   .rlsFindings { margin: 0; padding: 0.2rem 0.5rem 0.2rem 1.5rem; border-bottom: 1px solid var(--rule); background: var(--paper); font-size: 0.85em; }
   .rlsFindings .refused { color: var(--danger); }
   .rlsOffsets { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--rule); background: var(--paper); font-size: 0.85em; }
   .rlsOffsets ul { flex-basis: 100%; margin: 0; padding: 0; list-style: none; max-height: 8rem; overflow-y: auto; }
   .rlsOffsets li { display: flex; gap: 0.5rem; justify-content: space-between; max-width: 34rem; padding: 0.1rem 0; }
-  .rlsComposer { display: flex; gap: 0.5rem; padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--rule); background: var(--paper); max-height: 32vh; }
+  .rlsComposer { display: flex; gap: 0.5rem; padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--rule); background: var(--paper); height: 32vh; }
   .rlsPorts { display: flex; flex-direction: column; gap: 0.2rem; width: 15rem; flex: none; overflow-y: auto; font-size: 0.85em; }
   .rlsPort { display: flex; justify-content: space-between; align-items: center; gap: 0.3rem; padding: 0.1rem 0.3rem;
              border: 1px solid var(--rule); border-left-width: 4px; cursor: grab; }
@@ -757,24 +751,15 @@
   .rlsPort.three_d { border-left-color: var(--ok); }
   .rlsPort.out { opacity: 0.55; cursor: default; }
   .rlsPort.again { border-style: dashed; }
-  .rlsSheets { display: flex; gap: 0.5rem; overflow-x: auto; flex: 1; align-items: flex-start; }
-  .rlsSheet { flex: none; width: 24rem; max-width: none; }
-  .rlsSheet figcaption { display: flex; gap: 0.5rem; align-items: center; }
-  .rlsSheet .margin { fill: none; stroke: var(--rule); stroke-width: 0.5; stroke-dasharray: 4 3; }
-  .rlsSheet .port { cursor: move; touch-action: none; }
-  .rlsSheet .port.estimate rect { stroke-dasharray: 3 2; }
-  .rlsSheet .port.dragging rect { fill-opacity: 0.6; }
-  .rlsSheet .port.tooBig rect { stroke: var(--danger); stroke-width: 2.5; }
+  /* The sheets are ONE drawing (ui/sheet/SheetsCanvas, with its own canvas.css); this is the box it fills. */
+  .rlsCanvasPane { display: flex; flex: 1; min-width: 0; min-height: 0; }
   .rlsPort.tooBig { border-color: var(--danger); color: var(--danger); }
   /* The plan folded away (RLS set, "Plan"): the zone is the bar, the findings and the composer, which takes what is
      left. Each sheet is as TALL as the composer and as wide as its paper makes it (the SVG's viewBox gives the
      width), side by side, scrolling sideways. The canvas stays mounted, so the plan comes back as it was. */
   .zone.plan-collapsed { display: flex; flex-direction: column; }
   .zone.plan-collapsed .zone-canvas { display: none; }
-  .zone.plan-collapsed .rlsComposer { flex: 1; min-height: 0; max-height: none; }
-  .zone.plan-collapsed .rlsSheets { align-items: stretch; min-height: 0; }
-  .zone.plan-collapsed .rlsSheet { width: auto; height: 100%; display: flex; flex-direction: column; margin: 0; }
-  .zone.plan-collapsed .rlsSheet svg { flex: 1; min-height: 0; height: 100%; width: auto; align-self: flex-start; }
+  .zone.plan-collapsed .rlsComposer { flex: 1; min-height: 0; height: auto; }
   /* A handle is a short line with a wide, round, non-scaling stroke: a dot that stays one size on screen. */
   .bp-handle { stroke: var(--accent); stroke-width: 13px; stroke-linecap: round; vector-effect: non-scaling-stroke;
                pointer-events: stroke; cursor: grab; touch-action: none; }
@@ -787,6 +772,9 @@
   .bp-item line { stroke: var(--accent); stroke-width: 1.4; vector-effect: non-scaling-stroke; }
   .bp-item.wall polygon { fill-opacity: 0.35; }
   .bp-item.flagged polygon { stroke: #d64545; fill: #d64545; fill-opacity: 0.22; }
+  /* An item a task leaves out: amber and solid, so it reads against the dashed blue ghosts and the red of a finding. */
+  .bp-item.unplaced polygon { stroke: #d98a00; fill: #d98a00; fill-opacity: 0.35; stroke-dasharray: none; stroke-width: 2.2; }
+  .bp-item.unplaced line { stroke: #d98a00; }
   .routeBar a.chip { text-decoration: none; color: inherit; }
   /* Saved routes: one colour each, on a paper halo so crossing routes stay legible. */
   .saved-route-halo { fill: none; stroke: var(--paper); stroke-width: 7; vector-effect: non-scaling-stroke;
@@ -819,17 +807,6 @@
      the grid purely "whatever is left over". */
   #gridBand { flex: 1 1 0; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
   #gridBand.hidden { display: none; }
-  #gridBar {
-    flex: 0 0 auto; display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem;
-    padding: 0.3rem 1.25rem; font-size: 0.7rem; letter-spacing: 0.06em;
-    border-bottom: 1px solid var(--rule);
-  }
-  #gridBar label { cursor: pointer; }
-  #gridBar .count { margin-left: auto; color: var(--accent); font-size: 0.66rem; }
-  #gridBar button {
-    font-family: var(--mono); font-size: 0.66rem; background: var(--paper);
-    color: var(--ink); border: 1px solid var(--ink); padding: 0.15rem 0.4rem; cursor: pointer;
-  }
   /* The collapse toggle reads as the bar's label, not a button — matching the
      band-1 blocks' ▾/▸ heads rather than the Clear/Download controls beside it. */
   #gridBar button.grid-collapse {
@@ -841,27 +818,8 @@
      and the band stops flex-filling, so band 1 (or, via the region shrinking
      to its strips, the plans) reclaims the space. */
   #gridBand.collapsed { flex: 0 0 auto; }
-  #gridBand.collapsed #gridScroll,
+  #gridBand.collapsed .dataScroll,
   #gridBand.collapsed #gridEmpty { display: none; }
-  /* The scroll container for BOTH axes: rows scroll vertically (windowed —
-     only the visible slice is in the DOM), columns horizontally when model +
-     dRofus are shown together. */
-  #gridScroll { flex: 1 1 auto; overflow: auto; min-height: 0; min-width: 0; }
-  /* table-layout:fixed is load-bearing for windowing: content-derived widths
-     would jitter as rows swap in and out, since only the visible slice is
-     ever measured. */
-  #gridTable { border-collapse: collapse; table-layout: fixed; font-size: 0.68rem; }
-  #gridTable th, #gridTable td {
-    width: 8rem; max-width: 8rem; padding: 0.15rem 0.4rem; text-align: left;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    border-right: 1px solid var(--rule);
-  }
-  #gridTable td { border-bottom: 1px solid var(--rule); }
-  #gridTable thead th {
-    position: sticky; background: var(--paper); z-index: 2;
-    font-weight: 600; text-transform: uppercase; font-size: 0.6rem;
-    letter-spacing: 0.06em; cursor: pointer; user-select: none;
-  }
   /* Two header rows: the source group spans its columns, names sit beneath.
      The group label is pinned to the left of the *scroll viewport* rather
      than centred in its span — a span 48 columns wide centres its label
@@ -875,32 +833,11 @@
   /* Reference-source columns (dRofus, or any other configured source)
      tinted as a block, so the "separate sub-object, never merged" boundary
      is visible rather than implied. */
-  #gridTable .src-reference { background: color-mix(in srgb, var(--accent) 7%, var(--paper)); }
+  .dataTable .src-reference { background: color-mix(in srgb, var(--accent) 7%, var(--paper)); }
   /* A reference-source column with no Revit counterpart in row 2 of the CSV
      (only known for dRofus -- see detectReferenceSources): shown, visibly
      distinguished, never hidden (see field coverage). */
   #gridTable thead th.unmapped { font-style: italic; opacity: 0.75; }
-  #gridTable thead th.sorted::after { content: " ▾"; color: var(--accent); }
-  #gridTable thead th.sorted.asc::after { content: " ▴"; }
-  #gridTable tbody tr { cursor: pointer; }
-  #gridTable tbody tr:hover td { background: var(--fill); }
-  /* The selected room's row, however it was selected -- a row click or a click
-     on the plan. A tint AND a rule, because the tint alone is lost under the
-     hover state and the rule alone is lost among 40 columns of hairlines. The
-     error cell keeps its own background: a flagged cell in a selected row is
-     still the thing worth looking at. */
-  #gridTable tbody tr.selected td { background: color-mix(in srgb, var(--accent) 16%, var(--paper)); }
-  #gridTable tbody tr.selected td.err { background: color-mix(in srgb, var(--error) 45%, transparent); }
-  #gridTable tbody tr.selected td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
-  /* A cell the QA report disagrees on, marked in place — the (room, field)
-     address compute_validation already produces IS a (row, column) here. */
-  #gridTable td.err { color: var(--accent); font-weight: 600; background: color-mix(in srgb, var(--error) 45%, transparent); }
-  #gridTable tr.spacer td { padding: 0; border: none; }
-  #gridFilters input {
-    font-family: var(--mono); font-size: 0.62rem; width: 100%;
-    background: var(--paper); color: var(--ink);
-    border: 1px solid var(--rule); padding: 0.1rem 0.2rem;
-  }
   #gridEmpty { padding: 0.6rem 1.25rem; font-size: 0.7rem; opacity: 0.6; }
 
   /* React mounts into `#root`, so the PAGE GRID has to live there: <body> now

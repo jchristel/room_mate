@@ -1,0 +1,19 @@
+/* How a selected thing is described, once: a head (title, a sub-line in the accent colour), small upper-case section
+   headings and key/value rows. The viewer's inspector and the blueprints page's room view both carry `insp-panel`, so a
+   panel reads the same on either page (before this the room view had its own plainer look). Layout (width, where it
+   sits) stays with the page. */
+.insp-panel { background: var(--paper); font-size: 0.7rem; }
+.insp-panel .insp-head { position: sticky; top: 0; background: var(--paper); border-bottom: 1px solid var(--ink); padding: 0.5rem 0.7rem; }
+.insp-panel .insp-title { font-weight: 600; letter-spacing: 0.06em; word-break: break-word; }
+.insp-panel .insp-sub { color: var(--accent); font-size: 0.64rem; letter-spacing: 0.06em; margin-top: 0.15rem; }
+.insp-panel h4 { margin: 0; padding: 0.4rem 0.7rem 0.2rem; font-size: 0.62rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); }
+/* Model vs reference-source data stay visually distinct (STRATEGY-SOURCES): `.src-reference` is shared by every joined source. */
+.insp-panel .insp-rows.src-reference { background: var(--reference-tint, rgba(0, 0, 0, 0.03)); }
+.insp-panel .insp-row { display: grid; grid-template-columns: 45% 1fr; gap: 0.4rem; padding: 0.18rem 0.7rem; align-items: start; }
+.insp-panel .insp-row:nth-child(odd) { background: rgba(0, 0, 0, 0.02); }
+.insp-panel .insp-k { color: var(--accent); word-break: break-word; }
+.insp-panel .insp-v { word-break: break-word; white-space: pre-wrap; }
+/* `insp-empty`, NOT a bare `empty`: the viewer's zone no-data overlay owns `.empty` as `position: absolute; inset: 0`, and a row
+   carrying that class once became an invisible full-page shield. */
+.insp-panel .insp-v.insp-empty { opacity: 0.45; font-style: italic; }
+.insp-panel .insp-note { padding: 0.3rem 0.7rem 0.6rem; opacity: 0.6; font-style: italic; }

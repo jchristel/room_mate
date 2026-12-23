@@ -61,6 +61,39 @@ def room_rule(head=(20.0, 10.0), vp="floor plan"):
     }
 
 
+class HostedFaces(unittest.TestCase):
+    def test_a_line_needs_all_four_numbers_and_a_length(self):
+        line = {"start_x_mm": 0, "start_y_mm": 0, "end_x_mm": 200, "end_y_mm": 0}
+        self.assertEqual(((0.0, 0.0), (200.0, 0.0)), g.line_ends({"line": line}))
+        self.assertIsNone(g.line_ends({}))
+        self.assertIsNone(g.line_ends({"line": {"start_x_mm": 0}}))
+        self.assertIsNone(g.line_ends({"line": dict(line, end_x_mm=0)}))
+
+    def test_a_ceiling_or_floor_face_is_read_from_the_task(self):
+        self.assertEqual(("ceiling", 2700.0), g.face_plan({"host_face": {"kind": "ceiling", "height_mm": 2700}}))
+        self.assertEqual(("floor", 0.0), g.face_plan({"host_face": {"kind": "floor", "height_mm": "0.0"}}))
+        self.assertEqual(("level", 0.0), g.face_plan({"host_face": {"kind": "level", "height_mm": 0}}))
+        self.assertEqual(("wall", 1100.0), g.face_plan({"host_face": {"kind": "wall", "height_mm": 1100}}))
+
+    def test_anything_else_is_not_a_face_and_no_height_is_guessed(self):
+        for face in (None, "ceiling", {}, {"kind": "roof", "height_mm": 1}, {"kind": "ceiling"},
+                     {"kind": "ceiling", "height_mm": "x"}, {"kind": "ceiling", "height_mm": float("nan")}):
+            self.assertIsNone(g.face_plan({"host_face": face}), face)
+        self.assertIsNone(g.face_plan({}))
+
+    def test_an_item_the_server_leaves_out_says_why_and_any_other_says_nothing(self):
+        self.assertEqual("it is a line based family", g.unplaced_reason({"unplaced": {"kind": "line_based", "why": "it is a line based family"}}))
+        self.assertEqual("line_based", g.unplaced_reason({"unplaced": {"kind": "line_based"}}))
+        self.assertIsNotNone(g.unplaced_reason({"unplaced": {}}))
+        self.assertIsNone(g.unplaced_reason({}))
+        self.assertIsNone(g.unplaced_reason({"unplaced": None}))
+
+    def test_the_direction_is_the_facing_and_an_item_with_none_runs_along_x(self):
+        self.assertEqual((0.0, -1.0), g.face_direction({"facing_x": 0.0, "facing_y": -1.0}))
+        self.assertEqual((1.0, 0.0), g.face_direction({}))
+        self.assertEqual((1.0, 0.0), g.face_direction({"facing_x": 0.0, "facing_y": 0.0}))
+
+
 class RoomTags(unittest.TestCase):
     def test_a_room_rule_is_the_rooms_by_viewport_type_alone(self):
         rules = [room_rule(), room_rule(vp="elevation"), rule()]
@@ -225,6 +258,37 @@ class MarkerSlots(unittest.TestCase):
 
     def test_a_view_between_the_quarters_has_no_slot_on_a_marker_of_four(self):
         self.assertEqual(self.slots([0, 5], [self.WEST, (0.707, -0.707)], 4), [0, 5])
+
+
+class Mirroring(unittest.TestCase):
+    def test_only_a_stated_difference_asks_for_a_mirror(self):
+        self.assertTrue(g.wants_mirror({"mirrored": True}, False))
+        self.assertTrue(g.wants_mirror({"mirrored": False}, True))
+        self.assertFalse(g.wants_mirror({"mirrored": True}, True))
+        self.assertFalse(g.wants_mirror({}, True))
+        self.assertFalse(g.wants_mirror({"mirrored": None}, False))
+
+
+class CopiedParameters(unittest.TestCase):
+    def test_only_a_named_value_is_written_in_the_order_listed(self):
+        item = {"parameters": [
+            {"name": "WIDTH_BVN", "value": "1182.0"},
+            {"name": "", "value": "x"},
+            {"name": "Mark", "value": None},
+            {"name": "Note", "value": "  "},
+            "not a record",
+            {"name": "Void_Width", "value": 930},
+        ]}
+        self.assertEqual([("WIDTH_BVN", "1182.0"), ("Void_Width", "930")], g.parameters_to_write(item))
+
+    def test_a_yes_no_value_is_a_number_and_anything_else_is_not(self):
+        self.assertEqual(1, g.yes_no_value("Yes"))
+        self.assertEqual(0, g.yes_no_value(" no "))
+        self.assertIsNone(g.yes_no_value("1182.0"))
+
+    def test_an_item_without_parameters_writes_nothing(self):
+        self.assertEqual([], g.parameters_to_write({}))
+        self.assertEqual([], g.parameters_to_write({"parameters": None}))
 
 
 class PlacementHeight(unittest.TestCase):

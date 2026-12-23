@@ -36,14 +36,16 @@ def contribution(facts):
 class ItemFactsOnTheWire(unittest.TestCase):
     def test_placement_type_and_unique_id_ride_the_item(self):
         facts = {"room": "9", "category": "Furniture", "family_name": "Bed", "host": None,
-                 "placement_type": "OneLevelBased", "unique_id": "abc-0001"}
+                 "placement_type": "OneLevelBased", "unique_id": "abc-0001", "mirrored": False}
         out = post_ffe.translate_item(export_item(), contribution(facts))
         self.assertEqual("OneLevelBased", out["placement_type"])
         self.assertEqual("abc-0001", out["unique_id"])
+        self.assertIs(False, out["mirrored"])
 
     def test_an_older_duhast_leaves_both_absent_rather_than_guessing(self):
         facts = {"room": "9", "category": "Furniture", "family_name": "Bed", "host": None}
         out = post_ffe.translate_item(export_item(), contribution(facts))
+        self.assertIsNone(out["mirrored"])
         self.assertIsNone(out["placement_type"])
         self.assertIsNone(out["unique_id"])
 
@@ -51,6 +53,37 @@ class ItemFactsOnTheWire(unittest.TestCase):
         out = post_ffe.translate_item(export_item(), {"facts": {}})
         self.assertIsNone(out["placement_type"])
         self.assertIsNone(out["unique_id"])
+
+
+class LineBasedCurve(unittest.TestCase):
+    def test_both_ends_ride_the_item_in_feet(self):
+        item = export_item()
+        item["location_curve"] = {"start_point": {"x": 304.8, "y": 0.0, "z": 5.0}, "end_point": {"x": 609.6, "y": 304.8, "z": 5.0}}
+        out = post_ffe.translate_item(item, {"facts": {}})
+        self.assertEqual({"start": {"x": 1.0, "y": 0.0}, "end": {"x": 2.0, "y": 1.0}, "height_mm": None}, out["curve"])
+
+    def test_the_height_is_above_the_rooms_level_and_a_sloping_line_has_none(self):
+        item = export_item()
+        item["location_curve"] = {"start_point": {"x": 0.0, "y": 0.0, "z": 3100.0}, "end_point": {"x": 304.8, "y": 0.0, "z": 3100.0}}
+        facts = contribution({"room": "9", "room_level_z_mm": 3000.0})
+        self.assertEqual(100.0, post_ffe.translate_item(item, facts)["curve"]["height_mm"])
+        item["location_curve"]["end_point"]["z"] = 3200.0
+        self.assertIsNone(post_ffe.translate_item(item, facts)["curve"]["height_mm"])
+
+    def test_a_point_item_has_none_and_half_a_curve_is_none(self):
+        self.assertIsNone(post_ffe.translate_item(export_item(), {"facts": {}})["curve"])
+        item = export_item()
+        item["location_curve"] = {"start_point": {"x": 1.0, "y": 2.0}}
+        self.assertIsNone(post_ffe.translate_item(item, {"facts": {}})["curve"])
+
+
+class MeasuredHeight(unittest.TestCase):
+    def test_the_height_is_where_the_item_is_above_its_rooms_level(self):
+        item = export_item()
+        item["location_point"]["translation_coord"]["z"] = 6115.0
+        out = post_ffe.translate_item(item, contribution({"room": "9", "room_level_z_mm": 3395.0}))
+        self.assertEqual(2720.0, out["height_mm"])
+        self.assertIsNone(post_ffe.translate_item(item, contribution({"room": "9"}))["height_mm"])
 
 
 class ItemFactsReading(unittest.TestCase):
@@ -67,14 +100,17 @@ class ItemFactsReading(unittest.TestCase):
         from room_m.utils import items
 
         with mock.patch.object(items, "phase_by_name", lambda doc, name: object()), \
+                mock.patch.object(items, "room_level_elevations_mm", lambda doc: {"9": 3395.0}), \
                 mock.patch.object(items, "get_item_facts", lambda doc, phase, categories, identify_by: found):
             return items.item_facts(None, "New Construction", [])
 
     def test_both_are_passed_through_as_strings(self):
         facts = self.run_with({101: {"reference": 9, "category": "Furniture", "family_name": "Bed", "host": None,
-                                     "placement_type": "WorkPlaneBased", "unique_id": "u-101"}})
+                                     "placement_type": "WorkPlaneBased", "unique_id": "u-101", "mirrored": True}})
         self.assertEqual("WorkPlaneBased", facts["101"]["placement_type"])
         self.assertEqual("u-101", facts["101"]["unique_id"])
+        self.assertEqual(3395.0, facts["101"]["room_level_z_mm"], "a face based item in a room gets its room's level")
+        self.assertIs(True, facts["101"]["mirrored"])
 
     def test_a_duhast_without_them_gives_none_not_a_key_error(self):
         facts = self.run_with({101: {"reference": 9, "category": "Furniture", "family_name": "Bed", "host": None}})

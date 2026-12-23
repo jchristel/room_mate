@@ -17,7 +17,7 @@ warnings; pure, tested on CPython in `extractor/tests`) and its transport (`post
 is written (`tasks_entry`, below): `apply_run` is the sequence (claim, check, ask once, report aborts before any work,
 write and report each task, report any stranded one failed; tested with fakes), `apply_facts` answers the planner from
 Revit, `apply_write` writes one task per `TransactionGroup` so a failed task leaves no trace, `apply_geometry` is the
-pure arithmetic. **Of the item-placing half (`apply_*`), only `update_room` has run for real in Revit** (move and add, below); a populate task has not. The sheet handler has run (below). The `update_room` kind is built on the server, the tasks page and the plug-in (items or
+pure arithmetic. **Of the item-placing half (`apply_*`), `update_room` (move and add, below) and a populate task into an empty room have run in Revit** (the populate run, and what it got wrong, under "Applying a task"). The sheet handler has run (below). The `update_room` kind is built on the server, the tasks page and the plug-in (items or
 locations only, a dry run unless turned off, made from an assignment, no sheets or tags). **The SERVER compares and the session checks**:
 `update_from_assignment` audits the room (`blueprint_audit`) and the task holds only what it found to do, per item (`TaskItem::action`): `add` a `missing` item,
 or `move` the element a `moved` verdict names (`element_id`, `unique_id`, `reach_mm` = the audit's near tolerance). Nothing else is acted on without a ledger
@@ -28,6 +28,7 @@ model, and a failed check is a note, never a guess at another element. A dry run
 leaves an empty list out of a task, so the page reads a task back with its lists filled in. Plan decisions 21 to 26.
 
 - **A populate or update task's phase is its room's model's, never typed** (`tasks_api::model_phase_of`, `AppState::model_phase`): a phase that disagrees with the project would make the session read and write another phase's content, and an overwrite deletes it. A request that still sends one is accepted and ignored; a model with no phase on the server is a row saying so.
+- **Overwrite the room's layout (`overwrite_layout`) is run in Revit (2026-12-14, House A WC 01.11).** Off, a populate task aborts on a room that has content in the phase and changes nothing. On, it deletes the room's FF&E content in the phase (`_clear_room`, no dry run: the delete happens as the task runs), then places the blueprint's items; the push after read 15 of 15 `in_place`.
 - **A task item's `x_mm`/`y_mm` is where the family's ORIGIN goes, never the middle of its footprint** (2026-11-29, found when a dry run measured a bed 427 mm from its place where the audit said 1,246). The resolver and the audit work in the MIDDLE of the footprint (what a recipe was captured from); Revit places and moves the ORIGIN, and for a bed or a desk they are a metre apart, so placing the origin on the middle put the item off by that offset (a socket, whose origin is its middle, hid it). `BlueprintItem::origin_mm` (captured: origin minus middle, in the item's own frame, along its facing then to its left) turns the middle into the origin (`task_build::origin_point`); a blueprint captured before it has none, so its items are placed by the middle and the task says `origin_unknown` (push the blueprint again). A MOVE prefers the audited element's own measured offset (`Verdict::origin_mm`) and carries where the server read its origin (`seen_x_mm`, `seen_y_mm`): the session moves it only if it is still within `SEEN_TOLERANCE_MM` of that, which replaces the old distance reach. The session moves the origin and turns about the new origin, so the footprint's middle ends on the item's middle. **A move is confirmed in Revit** (2026-11-29, House A); a NEW item placed by its origin landed exactly in plan (2026-12-05).
 - **A task is a record, unlike an assignment.** It holds the resolver's placements, the sheet layouts
   and the findings as they were when it was made, so what Revit writes cannot change underneath it. The
@@ -53,8 +54,151 @@ leaves an empty list out of a task, so the page reads a task back with its lists
 ## Applying a task: what the button does and leaves out
 
 - **A family not in the model is loaded from `ROOMMATE_FAMILY_LIBRARY`** (a folder of `<family>.rfa`), else it is a
-  warning. Items are placed on the room's level with the facing's rotation; wall-hosted ones go on the nearest wall
-  within 450 mm; face and work plane based ones are reported, not placed. Instance and type parameters are not applied.
+  warning. Items are placed on the room's level with the facing's rotation; (this line is the first version: since 2026-12-05 face based items are placed, and since 2026-12-20 a HOST based family, one that needs a wall or ceiling, is
+  reported and not placed: only face based families are supported, whatever their face belongs to). Instance and type parameters are not applied.
+- **The first populate run** (2026-12-06, House A WC 01.11, 15 items): 13 placed, each at the original's point and facing, 2 work-plane
+  families refused. Only 6 hosts were read back in the room. (a) Seven were put by Revit in the hall, the pantry or no room: the
+  washbasin's nested trap came out on the other side of its origin, so that original is taken to be mirrored or flipped, which nothing
+  exports; for the others that is unconfirmed. (b) The wall finishes came in at the family's default width (1140 for 1182 and 2002 mm),
+  one reading as `moved` by half the difference. Do not run an update on a room in that state: the strays are `missing` to the audit
+  and would be added again, and an overwrite would not clear them.
+- **After writing, the room of every instance placed or moved is asked** (`apply_write._check_rooms`, words in `room_m/placed_check.py`,
+  duHast `get_room_or_space_id`, as the FF&E push asks it); one not in the task's room is a warning with its element id. Run in Revit only with nothing to
+  report (2026-12-06): the warning itself has not been seen.
+- **A mirrored original is reproduced by mirroring the copy, and nothing else is needed** (measured 2026-12-06, Revit 2026,
+  `scripts/probe_mirroring.py`, result in `scripts/fixtures/room-mirroring-probe.json`). In WC 01.11 the 7 originals with
+  `Mirrored` set are the 7 the populate run lost; each came back to its room, position, height, flags, nested parts and
+  calculation point with `MirrorElements` in place (plane through its point, normal the copy's `BasisY`) and the family X axis
+  turned back to the original's. The 6 unmirrored ones were right as placed, and mirroring some of them moved them out. Flips
+  do not do it: most of these families cannot flip. The transform's axes do not show a mirror, so only `FamilyInstance.Mirrored`
+  can. 54 of 642 FF&E hosts in the model are mirrored. Not tried: a mirrored instance with `HandFlipped` instead of
+  `FacingFlipped` (2 in the model), and one flipped both ways without being mirrored (1). **Built since**: the push sends `mirrored`, the blueprint and the
+  task item keep it, `apply_write._set_mirrored` mirrors a level-based instance, and the audit reports a difference
+  (`blueprints.md`). It needs a new FF&E push and a new blueprint capture; until then it is unknown, and a task says so
+  (`mirror_unknown`).
+- **The second populate run** (2026-12-06, same room, `WC` revision 3, 7 of 15 items mirrored): 13 placed, 2 work-plane
+  refused, none outside the room. The audit of the next push: 9 `in_place`, 4 `moved` (the wall finishes, 21 and 431 mm,
+  default width again), 2 `unsupported_host`, none missing or `mirror_differs`. The switch is `in_place` at exactly the 5 mm
+  tolerance: its origin is where the task asked and its outline's centre sits 5 mm off the captured one; cause not looked into.
+  Instance parameters ticked per family are copied onto each new instance (`apply_write._set_parameters`, through duHast
+  `set_parameter_without_transaction_wrapper_by_name`, which reads a length in the project's display units as the export wrote it;
+  a Yes/No is set as 1 or 0): run in Revit 2026-12-06 (a width parameter); **a Yes/No run in Revit 2026-12-14** (House A WC 01.11, the FIJO-129.13 cupboard: the blueprint stores the values as the text `0`/`1`, not `Yes`/`No`, so the write goes through duHast's integer setter, `int("1")`; a task asking Right Hinge 1 and Handle 0 gave a new instance with Right checked and Handle unchecked, both opposite to the family's defaults; a formula-driven parameter, Left Hinge, is read only and warns, so do not tick one; the first add-back left Right Hinge at its default with no warning, unexplained and not reproduced in two further runs), see `blueprints.md`.
+  A run with warned tasks now ends "completed WITH WARNINGS" (`report.warned`), not "no problems"; that line is not run in Revit.
+- **An item task reports the elements it wrote** (2026-12-07; **run in Revit 2026-12-09**, a populate of House A WC 01.11 reported 15 adds): `apply_write._record` collects `{item_id,
+  element_id, unique_id, op}` and `TaskWriter` puts them on the verdict only after the transaction group is assimilated, so a rolled
+  back or dry run task reports none. The server keeps them on the attempt and reads its ledger from there (`tasks::ledger`).
+- **Work plane based items (face hosted), not built** (looked at 2026-12-06). House A has 106 of 642 hosts: 30 on a ceiling face, 20 roof,
+  about 24 another family's face (mixers on a wall finish), 16 stair, 12 floor, 2 level; **none on a wall and none on a reference plane**,
+  and no `duHast` function places one in a project (its face based creator uses `FamilyCreate`, family documents only). Decided with the
+  owner: a horizontal face at the SAME reduced level as a model level is meant to be on that level, so it is placed on the level's plane and
+  no floor or ceiling element is looked for; only a face at another height looks for the element's face. Wall faces were covered by adding a face based family to a wall of WC 01.11 for the probe (House A had no family on one; the ENS mixer
+  `HYTP_120` is one since 2026-12-20). `scripts/probe_hosted_faces.py`
+  reads every work plane based instance and tries five ways to put a copy on a face, rolled back. **First run** (2026-12-06, Revit 2026,
+  `scripts/fixtures/room-hosted-faces-probe.json`, 198 instances, 31 loaded work plane families): `NewFamilyInstance(reference, point,
+  direction, symbol)` with the ORIGINAL'S OWN face reproduces a copy exactly (0 mm, X axis dot 1.0, same host, right room) on a face of a
+  wall finish family and on a WALL; searching the same wall's geometry for the matching face also reproduced it exactly. Floors: 8 of 12
+  are at a level's height to the millimetre and 4 are not (-325, -500, +1300 mm), so the level rule covers two thirds; no ceiling is at a
+  level (102). Walls hold 5 instances in this model (3 wall lights, a linear light, a basin mixer). **Not measured**: the drain and the
+  diffuser (not in WC 01.11, a populate refused them), so the level plane and floor and ceiling face ways have no trial; the search of a
+  wall FINISH's geometry found no face; and the wall side search found nothing because it filtered on the instance's level (fixed).
+  **Second run** (same day, 29 hosts: the room's and one per family and host kind): (1) the original's own face and a search of the same
+  host's geometry reproduce a copy exactly on ceilings (6 of 6), walls (3 of 3), a wall finish (1 of 3), casework and roofs. (2) **The
+  level plane reproduces a floor hosted item exactly** (the drain, an amplifier: host becomes the Level, 0 mm, right room), while a
+  search of floor elements for the same item found a face 70 and 85 mm LOWER, which supports the level rule. (3) **A search by nearest
+  height alone is wrong**: it put a ceiling item on a floor 2967 mm below, a roof item 3663 mm below, a hatch 1100 mm and a skimmer
+  1300 mm below, a floor-underside light on the floor's top face (wrong room); a search must be limited to the host's own kind, the
+  face's direction (top or bottom) and a height tolerance, and place nothing where none holds. (4) The nearest WALL side face reproduces
+  a wall hosted item exactly (3 of 3); for an item on a wall FINISH it finds the wall 15 mm behind it, which moves it 15 mm and changes
+  its host. (5) Of 3 mixers on a finish only 1 found the finish's face again (the others' only face with the right normal is 15 mm from
+  the point); not explained. (6) Items hosted on a Level (2) have no face and were not tried on the level plane; a ruled (curved) face
+  reproduces with its X axis reversed.
+  **Server side built (not yet placed by the plug-in)**: `service::hosted_face` derives, at read time and from what every blueprint with
+  hosting already records (WorkPlaneBased, face hosted, host category Ceilings or Floors, and `Elevation from Level`), the face an item
+  hangs on; `TaskItem.host_face` carries it. A ceiling item follows an EXACT height (1 mm): the populate task's finding
+  `no_ceiling_at_height` names the items the room has no ceiling at the height of (the room's own ceilings, `height_offset`, covering at
+  least 5% of the room: House A's grazes are 0.1 to 0.3%, its smallest real one 11%), and `ceiling_unchecked` says the project has no
+  ceilings pushed. The plug-in places them (`TaskWriter._place_on_face`, duHast `family_instance_place_on_face`): a ceiling item on a
+  ceiling at exactly its height, a floor item on a level's plane when its height is a level's, else on a floor's top face at that
+  height, and says why when there is none; heights are above the room's level (`level_z_ft`), the direction is the item's facing.
+  **Run in Revit 2026-12-06** (WC 01.11 on House A, populate task, 15 of 15 placed): the floor drain went on the level plane (the
+  next FF&E push says host `Levels`, in room 01.11) and the diffuser on the 2700 mm ceiling over the room (host `Ceilings` 2570597), each
+  at the task's x and y to the millimetre and its facing. The heights were not read back (the audit does not judge height). **Not
+  run**: a ceiling item with no ceiling at its height (the plug-in's refusal and the task's `no_ceiling_at_height` finding), a floor
+  item off a level, the audit of these (both still read `unsupported_host`, `face_hosted`). Mirroring a face based item is not done (said).
+  **The audit judges them** (`blueprint_audit::supported`): a work plane family on a ceiling's underside, a floor's top or a level's
+  plane is judged by plan point like a level based one (a level's plane reads face hosted, which is how a floor item placed on one is
+  matched with its original on a floor). On House A's WC the drain went from `unsupported_host` to `in_place`; the diffuser reads
+  `no_code` because its TYPE has no `ItemCode`, a modelling matter. Any other face (roof, stairs, another family) is still
+  `unsupported_host`; a wall's is judged since 2026-12-20. Height is not judged.
+  **A work plane family on a WALL's face** (a shower head; decided with the owner 2026-12-20: face based families are supported, whatever the
+  face belongs to, but not another family's face, and wall based or ceiling based host methods are a different thing). **Run in Revit 2026-12-20**: a populate task added the shower mixer `HYTP_120` (blueprint ENS, item 4855672) to ENS 01.04 on a wall face, and the user confirmed the placement exact; the next push read it `in_place`, 0 mm and 0 degrees, paired by ledger.
+  Built as `FaceKind::Wall` (host `Walls`, face hosted, a height as for any face), and the plug-in's `wall_face.find_wall_face_into_room`
+  takes, of the wall side faces within 100 mm of the item's point, the nearest vertical one that looks into the room
+  (`Room.IsPointInRoom` 150 mm in front of it), because the SIDE is not captured; the family's X axis is turned to run along that face
+  (`direction_in_plane`). The earlier probe (2026-12-06) had reproduced a wall face exactly with the original's own face. The audit judges
+  such an item since 2026-12-20 (`blueprint_audit::supported`, wall added). **Run in Revit 2026-12-23 into another room**: an `update_room` task (not a dry run, blueprint ENS revision 4) into a new room, `Test Room 1.Test`, made 21 items and Revit reported "21 of 21 step(s) done", all `add`, no failures; one item is hosted on a wall (`Basic Wall : L12d - 105mm WALL LINING FC`) and the room has no ceiling, so the ceiling diffuser was left out and the task said so (`no_ceiling_at_height`). The re-pushed FF&E audited, on the live server, 21 `in_place` (all 21 elements, the wall mixer `HYTP_120` and both floor drains `HYDR-002` among them, 0 mm and 0 degrees, `paired_by: ledger`), 1 `no_code` (the diffuser grille) and 1 `unsupported_host`: the layout item `HYTP-007`, hosted on a face of a Generic Models family, which is correctly not judged. The first audit of this run, through the MCP tool, called the three hosted elements `unsupported_host` / `face_hosted`; that was a STALE `mcp` process (started 2026-12-05, before wall and level faces were judged), not a gap in the rule: `supported` accepts a `WorkPlaneBased` item on `Walls`, `Ceilings`, `Floors` or `Levels` faces. The MCP binary is a separate process, so restart it (`/mcp`) after any change to the audit before trusting it.
+  **A work plane family on a Level** (a tap, a floor box) is derived as `level` and placed on that level's plane at its height; no
+  floor is searched for. Not run in Revit. **What a task does not place**, with the reason, is worked out in one place
+  (`hosted_face::unplaced`) and rides on `TaskItem.unplaced` (the plug-in reports the words and places nothing) and on the resolver's
+  `Placed.unplaced` (the viewer's Blueprint tool marks them, a checkbox that shows only when a room has any): two level based, line
+  based, a family on another family's face, a roof, stairs, any host based family (`OneLevelBasedHosted`: needs a wall or ceiling to host it, `NotPlaced::HostBased`; **not supported, decided 2026-12-22**, so the refusal is the end state and no nearest-wall or nearest-ceiling path is planned; the audit flags it `unsupported_host` and the plug-in refuses it in `_place_item`. House A holds 5 of 641 FF&E items, three ceiling fans, a bulkhead and a generic model. Doors and windows are their own entities and not placed by a task), a ceiling or floor item with no readable height, and no host. A blueprint that recorded no hosting
+  is never flagged (cannot be told). On House A only BED 01's ceiling fan is flagged. **Of interest next**: line based families (3 on
+  House A; a blueprint stores recipes against edges and a line has two ends, so it needs a design first) and (done 2026-12-20, below) a wall's face. The highlight is in the viewer's tool only, not the blueprints page; it was driven headless 2026-12-06 (BED 01 in 01.06: 38 items
+  drawn, none marked until ticked, the fan marked after, its reason in the tooltip). The viewer starts on LEVEL 02, which has no rooms:
+  the overlay draws only on the room's storey. **Line based, the plan**: the export already has the curve's two ends
+  (`location_curve`) but the server's `Item` keeps only the midpoint; each end can be a `Placement` against the room's edges, as a point
+  item is, so the resolver places two points and the plug-in places by curve. Not built; House A's 3 are exterior shade flashings, so
+  it wants a test family (a rail) in a room first.
+  **Step 1 built (2026-12-06):** the extractor sends `curve {start, end}` (feet, plan; both ends or none) on a line based item and the server's
+  `Item.curve` keeps it, beside the midpoint `insertion_point`; nothing reads it yet. Next: capture each end as a `Placement`, resolve two points,
+  place by curve in the plug-in (`NewFamilyInstance(Curve, symbol, level, structuralType)`). A snapshot pushed before this has no curve.
+  **Steps 1 and 2 built (2026-12-06):** capture lays a line based item along its line (a thin footprint, facing along it, origin at the middle,
+  so it is a wall device if thin) and writes `BlueprintItem.line {start, end}`, each a `Placement` with no extent; `placement` stays the middle.
+  The resolver puts each end by its own recipe and carries it by what moved the item from its own recipe (a follower, a nudge, a turn), and
+  `Placed.ends` carries the two points. The viewer's ghost already draws the thin box along the line. Not built: `TaskItem` carrying the ends
+  and the plug-in placing by curve, which needs a rail in a room in Revit; `LineBased` is still refused until then. Not run against a real line item.
+  **The line's height and face (2026-12-07).** A line on a floor's face (House A's test family in WC 01.11) has no `Elevation from Level` and
+  level id -1, so the extractor sends `curve.height_mm`: the curve's z above its ROOM's `Level.ProjectElevation` (None for a sloping line or no
+  room). It is captured on `LineEnds::height_mm` and `hosted_face::line_host_face_of` gives the line the same face rule as a point item: a floor
+  face at a level's height is that level's plane (decided by the user). Not run in Revit. A server or extension older than this drops the
+  curve silently: the first two test pushes had none, for one reason each.
+  **Placement by line built (2026-12-07):** `TaskItem.line` carries the two ends in the model's frame; a `CurveBased` item on a floor,
+  ceiling or level with a height is no longer `unplaced`, and `apply_write._place_line` finds the face as `_place_on_face` does and calls
+  `NewFamilyInstance(reference, Line, symbol)` (in the plug-in, not duHast). Populate only: an update task and the audit do not handle a
+  line (no point location). A line is not mirrored. The ends scale by their own recipes, so a line stretches with the room. **Not run in
+  Revit.** The 2026-12-07 push of House A had both ends and capture took the line (196 mm, matching its `Length`).
+  **First run (2026-12-07): 15 of 16, the line refused** on the level's plane: `NewFamilyInstance(level.GetPlaneReference(), line, symbol)`
+  raised "does not coincide with the input face", though that reference takes a point item. `scripts/probe_line_placement.py` tries the
+  candidate calls (rolled back); the plug-in is to be changed to whichever it shows works.
+  **Probe result** (`scripts/fixtures/room-line-placement-probe.json`): the level's plane and a sketch plane on the level are both refused with
+  the line at the plane's own height; `NewFamilyInstance(curve, symbol, level, NonStructural)` makes it with `Work Plane = Level : LEVEL 01`
+  and exact ends, and the floor top face works too. `_place_line` now uses the curve and level call on a level.
+  **Run in Revit (2026-12-07): 16 of 16 into WC 01.11**, and the re-pushed line's ends are the task's to under 0.1 mm, the same length and
+  facing as the original, `Work Plane = Level : LEVEL 01`. A line made this way reports `face_hosted: false` with host Levels, which
+  `face_kind` reads as a level either way. Not run: a line off a level (floor or ceiling face through the task), into another room.
+  **Audit and update (built 2026-12-07, not run in Revit).** The audit judges a `CurveBased` item on a floor, ceiling or level, pairs by the
+  middle and judges in place by the WORSE END (`Layout::ends`, `Element::ends`), so a line of the wrong length is `moved`. An update adds a
+  missing line as a populate does and moves one by setting `Location.Curve` (same element, its own height); `live_items` gives a line its
+  ends and middle. `assemble_items` now places `Item.curve` into the project frame: it did not, so a line in a model with a frame offset
+  was captured in the wrong place. A line with no type code is `no_code` like any item.
+  **A face item's height is measured, not read (2026-12-07).** A family placed on a face through the API reads `Elevation from Level` 0.0
+  while standing at the face's height (the hosted faces probe showed it: copies at the original's z with 0.0 where it read 2720), so a
+  blueprint captured from a task's own copy put the House A grille on no ceiling. The extractor sends `height_mm` (the item's point above its
+  room's level) for face and line based items; it wins over the property, which stays the fallback for older captures. Anything else that
+  reads `Elevation from Level` of a task placed face item still sees 0.0.
+  **Run in Revit (2026-12-07):** the task placed grille pushed `height_mm` 2700 with the parameter still 0.0, and blueprint revision 6
+  carries it. Testing stopped there by decision. **Never run in Revit:** an update task moving or adding a line (a dry run was queued, not
+  run), a line on a floor or ceiling face off a level, and a line into a room other than its own. House A's WC revision 6 was captured with
+  the line still moved (280 mm), not as first drawn (196 mm).
+  **Why a face copy read 0, and the fix (2026-12-07).** `scripts/probe_face_elevation.py`: all 15 hand placed grilles have `Level` and
+  `Schedule Level`, every API made one had neither. Setting `Schedule Level` (writable) after `NewFamilyInstance(reference, point,
+  direction, symbol)` gives `Elevation from Level` 2700 and `Level` LEVEL 01, same point and face. Not it: setting the elevation (read only),
+  a nudge, a copy; the host element overloads put it at z 0, unhosted and upside down. `apply_write._set_schedule_level` does it for
+  `WorkPlaneBased` and `CurveBased` with the room's level, through duHast's `set_schedule_level_without_transaction_wrapper` (PR #141,
+  `extractor/duhast.lock` at `83be0b93`). **Run through a task (2026-12-13, House A WC 01.11, a ceiling grille put back by an update):** the pushed element had `Schedule Level` LEVEL 01, `Elevation from Level` 2700.0 and its room straight away, before any save or reopen. Floor, level and line cases still not measured. The
+  measured `height_mm` stays: copies made before this still read 0.
+  The MCP server is its own process: one started before this change drops `host_face` when it reads a task, so `get_task` through it
+  does not show the field the stored task has. Walls are not derived: a side cannot be read from the category, and capture would have to record the normal.
 - **Sheets, viewports and tags are not made by this button.** A `create_rls` task goes to the sheet handler of the Tasks button
   (below), which numbers, names and sizes everything from the model's RLS settings and the task's `rls` plan. A populate task
   that still asks for sheets (`create_rls` on it) is warned about (`task_plan.SHEETS_ELSEWHERE`) and places its items only. The
@@ -77,6 +221,7 @@ target model's frame, mm. The Tasks button's sheet handler reads it (`room_m/rls
 - **A marker's position is read from its view pointers, not from `Location`.** Revit gives an `ElevationMarker` no point: its `Location` is the bare `Location` class and it has no bounding box outside a plan view, so `marker_location` was always null. duHast (`elevation.get_marker_centre_from_pointers`) takes each view's pointer (a dependent element of category `OST_Viewers`, which Revit names "Views"; the one with the largest id below the view's), its bounding box in a plan view, and fits the lines through those centres along the view directions: the circle's centre, measured in Revit. The elevation lines' own middles are NOT the marker (a line can be cropped off-centre: 280 mm out on the Rumpus sheet). A marker with one view answers none. **A sheet exported without it** (an old push, or a one-view marker) falls back on the server (`rls_plan::marker_from_view_axes`): where the views' axes cross through the middles of their lines, which is approximate, and for one view the middle of that line.
 - **A marker is placed once, from its lowest-numbered view**, so its views share one point; placing it from each view's own
   wall would give four different markers in a room that scaled unevenly.
+- **Populate and update tasks are made on the blueprints page, in "Update / populate assigned rooms"** (2026-12-23: `blueprints/Impact.tsx`; a short-lived separate "Populate / update rooms" button was folded into it the same day, because populating is a form of updating). The ticked rooms are re-pinned to the viewed revision, then "What to do" decides the task: update (mode, dry run, as before) or populate (overwrite layout, create sheets, overwrite sheets), posted to `POST /projects/{id}/tasks`. The Tasks page has no make panel: it lists, reads, resends, dismisses and lays out sheet viewports. Driven headless on a copied store (a populate queued for Test Room; a room with a task already queued was refused with its reason). Room layout sheet tasks are made in the viewer's RLS tool.
 - **A person can move a viewport on a queued task's sheet** (`POST .../tasks/{id}/viewports`, `tasks::move_viewports`, the tasks page's drag): a
   create-RLS task keeps `rls.viewport_moves`, the TEMPLATE viewport's id and its centre in paper mm from the bottom left, y up (a set's own frame), which
   REPLACES the list (`[]` puts every viewport back); a set task's views are edited in place (`set_moves`: sheet and view index), since the layout IS the
@@ -184,7 +329,7 @@ checked before anything is made, then one transaction group per task (`duHast...
   by family: of 514 House A blueprint items 459 record both, 53 only the elevation, 2 neither; 57 are off their level), with a warning
   where it ends up elsewhere. A blueprint records no height of its own and the audit judges none. **Run in Revit** (2026-12-05) for a
   table set to 300 through `Offset from Host` and a chair at 0 with only `Elevation from Level`; **a non-zero height on a family with only
-  the elevation, and the wall-hosted path, have not been run**. The level elevation duHast puts in the rooms export has not been checked against this.
+  the elevation, **; the wall-hosted path no longer exists. The level elevation duHast puts in the rooms export has not been checked against this.
 - **An elevation's crop box is bottom-aligned with THIS room's floor** (the room's level elevation plus its Base Offset, `ROOM_LOWER_OFFSET`),
   **unless the task says to ignore the offset** (`ignore_base_offset`, then the level; `apply_geometry.elevation_bottom_ft`). A person chooses
   per room when the task is made: the viewer's RLS tool flags every picked room with a "Base Offset" and honours it unless told otherwise, and
@@ -258,7 +403,8 @@ checked before anything is made, then one transaction group per task (`duHast...
   (`RlsToolState.planCollapsed`, `planHidden`: set mode with rooms only, so a save brings the plan back) and each sheet takes the
   composer's height. That needed `#root` at the viewport height: at `100%` it sized to its content, which only filled the screen
   while the plan canvas held its size. One view, one sheet, EXCEPT a schedule, which may be
-  placed whole on several sheets, once on each ("Place again"; decided 2026-11-14: repeated, never split). A paper
+  placed whole on several sheets, once on each ("Place again"; decided 2026-11-14: repeated, never split). **The sheets are ONE drawing, and the same code on both pages** (`ui/sheet/SheetsCanvas.tsx` with `canvas.ts` and `canvas.css`, 2026-12-20; the viewer's set composer (`rlsCanvas.ts` translates the layout) and the tasks page's sheet previews (`SheetsPreview`) are both it, each saying what its boxes are and what a move means; before, each sheet was its own SVG and a drag across two lost the pointer in Safari). The sheets stand side by side as fixed outlines, never selected or moved; a view is on the sheet its middle ends up on, and a drop whose middle is off every sheet changes nothing. A pointer is converted from the element's screen box and its `viewBox` (`align.pointInViewBox`), never `getScreenCTM`, which Safari answers wrongly for an outer SVG. Click selects (shift or Ctrl/Cmd adds, a box drawn round some selects them), a drag moves the whole selection, a drop on the list takes it off; the drag is followed on the window, text selection is off while it lasts, and a copy of the grabbed view follows the pointer once it leaves the drawing. **A dropped view is pulled inside the border** (`insideBorder`, a group by its bounding box) unless it is too big for it. **Align** (left, centre, right, top, middle, bottom: `ui/sheet/align.ts`) works on positions ON EACH VIEW'S OWN SHEET, so views of different sheets line up on the same distance from their paper's corner; **Grid** (off, 5, 10, 25, 50 mm, from the paper's corner) snaps the grabbed view and the rest keep their distance. **The tools are one column to the right of the sheets, which does not scroll with them** (align, grid, **zoom**: +, −, Fit, or Ctrl/Cmd + wheel; the scroll area pans). **The tasks page has the same selection, align, grid and zoom on every queued `create_rls` and `create_rls_set` task**, **and a set's viewport can be dragged onto another sheet there** (`crossSheet: "nearest"`: it goes to the sheet its centre is nearest to; the "past the sheet's edge" warning then says whether it is whole on that one; saved as `set_moves[].to_sheet`, `tasks::edits`, which refuses to leave a sheet empty UNLESS the same request names it in `remove_sheets` (the tasks page's "Remove sheet N" chip appears once a sheet has no views, "Keep sheet N" undoes it, and Save positions takes it off; a sheet with views, a missing one or the last is refused); **the set task as a whole has run in Revit (2026-12-20, confirmed in its entirety: sheets, views, content and locations, views saved onto a second sheet included)**. A view SAVED with a centre past its sheet's edge (the old composer's) is drawn on the nearest sheet but Revit reads what is stored, so `strandedViews` offers those to Save positions (the banner says so) and the task page does not count them as saved until then; a schedule box in the PREVIEW shows its room number under its label, which is only a drawing in room_mate, not something sent to Revit); a template's (`create_rls`) viewports stay on their own sheet. **The viewer's sheet preview is a thumbnail** (2026-12-20: `SheetPreview compact`, about 15rem wide, no tools or caption, so the plan keeps its room; the full drawing with its tools is the tasks page's). A press is NOT `preventDefault`ed on `pointerdown` (that suppresses the `mousedown` whose cancel stops Safari starting a text selection, which cancels the pointer stream), and the page's text selection is switched off while a gesture lasts. Browser-driven in Chromium and WebKit, and the drag checked by hand in Safari itself (2026-12-20). A paper
+  **The viewer's set composer has no alignment tools** (2026-12-20, it is a preview; the Tasks page lays a task out): its align buttons and snap grid are off (`SheetsCanvas` `alignTools={false}`; the Tasks page keeps them); a box still moves by drag and a view still comes from the list (driven in a browser 2026-12-22 on House A: no align buttons and no grid, a drag to a second sheet, a drop from the list, and "Remove sheet" on an empty one all work, no page errors; the elevation boxes there carry the room name and number in their label, and the second-line room number is the Tasks page's). **A schedule's and an elevation's box carries its room's number** as a second line under its label (`PreviewBox.sub`, from `view.room_number`, set by `sheetPreviews.setViewport` for a task's set; the preview only, Revit is not told). Driven on the Tasks page in headless WebKit.
   change moves nothing; what no longer fits is a finding. **A view too big for the paper at all** (the plan of a large set at
   1:50) is its own finding (`too_big`), red and first, whether placed or waiting, naming the smallest A size that holds it or saying none does. The drawable area is the sheet less `MARGIN_MM` until the title block's is known.
   **How many slots a marker has is its elevation mark family's** (eight on House A, four on a real project, whose set failed at slot 4). A task's
@@ -297,7 +443,7 @@ checked before anything is made, then one transaction group per task (`duHast...
 - **The Revit calls live in duHast** (PR in the duHast repo): `Family/family_symbol_lookup`, `Views/views_names`, `viewports_create`,
   `schedules_create`, `elevation_marker`, `Annotation/independent_tags_create`, `Rooms/room_tags_create` and `Common/transaction.in_transaction_group`,
   plus fixes to `sheets_create` (unicode text, activate the title block), `plan_view_create` and `elevation_view_create` (optional phase, the crop went to
-  the plan view). **`extractor/duhast.lock` is at `b8abb062`** (2026-11-28: duHast release `v1.0.7+net8` plus PR #137, line-based instances exported as items at their curve's midpoint with `location_curve`, and PR #138, `get_item_facts` returning the family's `FamilyPlacementType` and the instance's `UniqueId`; it carries PR #116, `views_crop.rotate_view_crop` and a turned 3D section box), which has all of these and `Family/family_instance_create.place_a_line_based_detail_family_instance_in_view` for the 2D grid; `-DuHastPath` is for a duHast newer still.
+  the plan view). **`extractor/duhast.lock` is at `9fbde999`** (2026-12-06, PR #139: `get_item_facts` returns `mirrored`, and `mirror_instance_without_transaction_wrapper`; before it `b8abb062`, 2026-11-28: duHast release `v1.0.7+net8` plus PR #137, line-based instances exported as items at their curve's midpoint with `location_curve`, and PR #138, `get_item_facts` returning the family's `FamilyPlacementType` and the instance's `UniqueId`; it carries PR #116, `views_crop.rotate_view_crop` and a turned 3D section box), which has all of these and `Family/family_instance_create.place_a_line_based_detail_family_instance_in_view` for the 2D grid; `-DuHastPath` is for a duHast newer still.
 
 ## RLS settings: kept in the model, edited in a window
 

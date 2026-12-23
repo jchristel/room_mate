@@ -1,0 +1,35 @@
+{
+  "level_elevation_mm": 113195.00000000001,
+  "level_project_elevation_mm": 3395.0000000000005,
+  "placement_type": "CurveBased",
+  "trials": [
+    {
+      "error": "Family cannot be placed on this line as it does not coincide with the input face.\r\nParameter name: multiple",
+      "way": "on_level_plane_reference"
+    },
+    {
+      "error": "Family cannot be placed on this line as it does not coincide with the input face.\r\nParameter name: multiple",
+      "plane_origin_mm": [0.0, 0.0, 3395.0000000000005],
+      "way": "on_sketch_plane"
+    },
+    {
+      "made": {
+        "end_mm": [9101.1090000000004, 8486.0, 3395.0000000000005],
+        "host_category": "Levels",
+        "parameters": {"Length": "196", "Level": null, "Offset from Host": "0", "Work Plane": "Level : LEVEL 01"},
+        "start_mm": [8962.4950000000008, 8624.6139999999996, 3395.0000000000005]
+      },
+      "way": "by_curve_and_level"
+    },
+    {
+      "face_z_mm": 3395.0000000000005,
+      "made": {
+        "end_mm": [9101.1090000000004, 8486.0, 3395.0000000000005],
+        "host_category": "Floors",
+        "parameters": {"Length": "196", "Level": null, "Offset from Host": "0", "Work Plane": "Floor : FL-401_PORCELANE TILE FLOOR FINISH"},
+        "start_mm": [8962.4950000000008, 8624.6139999999996, 3395.0000000000005]
+      },
+      "way": "on_floor_face"
+    }
+  ]
+}

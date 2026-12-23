@@ -67,6 +67,39 @@ pub struct ProjectSettingsResponse {
     pub findings: Vec<SettingFinding>,
 }
 
+/// The instance parameters the project's blueprints carry, family by family: what the settings page offers to tick
+/// (`Settings::blueprint_parameters`). Read from every blueprint's current revision; nothing is stored.
+#[derive(Debug, Default, Serialize, Deserialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../src-js/settings/generated/")]
+pub struct BlueprintParametersResponse {
+    pub families: Vec<BlueprintParameterFamily>,
+    /// Items with no family name recorded: they cannot be ticked for, so they are counted and left out.
+    pub items_without_family: u32,
+}
+
+/// One family's items in the blueprints, and the instance parameters they carry.
+#[derive(Debug, Serialize, Deserialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../src-js/settings/generated/")]
+pub struct BlueprintParameterFamily {
+    pub family: String,
+    /// How many blueprint items are of this family.
+    pub items: u32,
+    pub parameters: Vec<BlueprintParameterUse>,
+}
+
+/// One instance parameter of a family.
+#[derive(Debug, Serialize, Deserialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../src-js/settings/generated/")]
+pub struct BlueprintParameterUse {
+    pub name: String,
+    /// How many of the family's items carry it.
+    pub items: u32,
+    /// How many different values those items give it: more than one is a parameter that varies between items.
+    pub values: u32,
+    /// The first readable value, to tell parameters apart by.
+    pub example: String,
+}
+
 /// One setting that names a property nothing in the project's latest data carries.
 ///
 /// **A finding, never an error**: the project still loads and draws, and the name just

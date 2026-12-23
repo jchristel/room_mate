@@ -15,6 +15,8 @@
 // Generated imports are extensionless, matching what ts-rs emits.
 
 export type { Settings } from "./generated/Settings";
+export type { FamilyParameters } from "./generated/FamilyParameters";
+export type { BlueprintParametersResponse } from "./generated/BlueprintParametersResponse";
 export type { Sources } from "./generated/Sources";
 export type { ReferenceSourceConfig } from "./generated/ReferenceSourceConfig";
 export type { ReferenceEntity } from "./generated/ReferenceEntity";

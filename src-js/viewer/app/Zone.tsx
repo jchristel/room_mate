@@ -37,6 +37,9 @@ import { loadAreas } from "./areasData.js";
 import { watchRoomTasks } from "./taskData.js";
 import { TASKS_PLAN, TASK_STATE_COLOUR, TASK_STATE_LABEL, taskColourForRoom } from "../taskStatus.js";
 import { NO_DATA_COLOUR } from "../colour.js";
+import { COMPLIANCE_PLAN, complianceColourForRoom } from "../compliance.js";
+import { BANDS, EMPTY_COLOUR, NO_SCORE_COLOUR } from "../../ui/compliance.js";
+import { watchRoomCompliance } from "./complianceData.js";
 import { BLUEPRINT_PLAN, DOCUMENTS_KEY, SHEETS_PLAN, documentColourForRoom, isDocumentsPlan } from "../roomDocuments.js";
 import { watchRoomDocuments } from "./documentData.js";
 import { tierNames } from "../areas.js";
@@ -78,6 +81,7 @@ export function Zone({ zone }: { zone: ZoneRow }) {
     tagSettings,
     roomTasks,
     roomDocuments,
+    roomCompliance,
   } = useViewer();
   // This zone's own visibility, since C1 — see `ZoneRow.layers`.
   const { layers, showRooms, showLabels, spacesModel, ffeModelsOff } = zone;
@@ -132,9 +136,12 @@ export function Zone({ zone }: { zone: ZoneRow }) {
     () => (reachResult ? layerFor(reachResult, levelId, reachOpacity, zone.showReachTags) : null),
     [reachResult, levelId, reachOpacity, zone.showReachTags],
   );
+  // Not while there are no levels yet: until a payload lands every level resolves to null, and writing that back would
+  // erase the level a remembered view (`remember.ts`) just restored.
+  const haveLevels = levels.length > 0;
   useEffect(() => {
-    if (levelId !== zone.levelId) setZoneLevel(zone.id, levelId);
-  }, [levelId, zone.id, zone.levelId]);
+    if (haveLevels && levelId !== zone.levelId) setZoneLevel(zone.id, levelId);
+  }, [haveLevels, levelId, zone.id, zone.levelId]);
 
   // MEMOISED, and it is not a micro-optimisation: this array is the paint
   // effect's dependency, so recomputing it on every render would tear down and
@@ -146,10 +153,12 @@ export function Zone({ zone }: { zone: ZoneRow }) {
   const levelName = levels.find((l) => l.id === levelId)?.name ?? levelId ?? "";
   const byTasks = zone.colourPlan === TASKS_PLAN;
   const byDocuments = isDocumentsPlan(zone.colourPlan) ? zone.colourPlan : null;
-  const plan = byTasks || byDocuments ? null : (colourPlans.find((p) => p.name === zone.colourPlan) ?? null);
+  const byCompliance = zone.colourPlan === COMPLIANCE_PLAN;
+  const plan = byTasks || byDocuments || byCompliance ? null : (colourPlans.find((p) => p.name === zone.colourPlan) ?? null);
   // Read the tasks only while this zone colours by them.
   useEffect(() => (byTasks ? watchRoomTasks() : undefined), [byTasks]);
   useEffect(() => (byDocuments ? watchRoomDocuments() : undefined), [byDocuments]);
+  useEffect(() => (byCompliance ? watchRoomCompliance() : undefined), [byCompliance]);
   // Which joined sources this payload carries. A plan names a field as
   // `<source>.<field>` and the lookup binds the prefix only against this list, so
   // leaving it out colours every room "no data" without an error.
@@ -220,6 +229,7 @@ export function Zone({ zone }: { zone: ZoneRow }) {
           showErrors,
           ...(plan && ctx ? { colourFor: (room: Room) => colourForRoom(room, plan, ctx, sources) } : {}),
           ...(byTasks && roomTasks ? { colourFor: (room: Room) => taskColourForRoom(room, roomTasks) } : {}),
+          ...(byCompliance && roomCompliance ? { colourFor: (room: Room) => complianceColourForRoom(room, roomCompliance) } : {}),
           ...(byDocuments && roomDocuments
             ? { colourFor: (room: Room) => documentColourForRoom(room, byDocuments, roomDocuments) }
             : {}),
@@ -265,7 +275,7 @@ export function Zone({ zone }: { zone: ZoneRow }) {
     // The GL context is created asynchronously; painting before it exists draws
     // nothing and looks exactly like a broken payload.
     void renderer.ready.then(draw);
-  }, [payload, levelId, rooms, layers, reachLayer, showRooms, showLabels, appearance, spacesModel, ffeModelsOff, layersRevision, plan, byTasks, roomTasks, byDocuments, roomDocuments, sources, errorRooms, showErrors, zone.tags, tagSettings]);
+  }, [payload, levelId, rooms, layers, reachLayer, showRooms, showLabels, appearance, spacesModel, ffeModelsOff, layersRevision, plan, byTasks, roomTasks, byDocuments, roomDocuments, byCompliance, roomCompliance, sources, errorRooms, showErrors, zone.tags, tagSettings]);
 
   // Search is applied to what is ALREADY drawn -- never by re-rendering. A
   // search can match thousands of rooms, and a keystroke must not re-upload a
@@ -319,6 +329,20 @@ export function Zone({ zone }: { zone: ZoneRow }) {
             on every level switch. Indeterminate on purpose -- the server's
             time before the first byte has no size to measure against. */}
         {loading ? <div className="zone-loading" role="progressbar" aria-label="Loading data" /> : null}
+        {/* First on the toolbar (2026-12-23): the storey is the choice every other control is read against. */}
+        <select
+          className={`picker levelSelect${levels.length > 1 ? "" : " hidden"}`}
+          value={levelId ?? ""}
+          onChange={(e) => setZoneLevel(zone.id, e.target.value)}
+        >
+          {payload
+            ? pickerOrder(levels).map((l) => (
+                <option key={l.id} value={l.id}>
+                  {levelLabel(payload, l)}
+                </option>
+              ))
+            : null}
+        </select>
         <LayerMenu zone={zone} />
         <SelectionFilter zone={zone} />
         {/* Per zone, because it is presentation: two zones on one level under
@@ -333,6 +357,7 @@ export function Zone({ zone }: { zone: ZoneRow }) {
           <option value={TASKS_PLAN}>{TASKS_PLAN}</option>
           <option value={SHEETS_PLAN}>{SHEETS_PLAN}</option>
           <option value={BLUEPRINT_PLAN}>{BLUEPRINT_PLAN}</option>
+          <option value={COMPLIANCE_PLAN}>{COMPLIANCE_PLAN}</option>
           {colourPlans.map((p) => (
             <option key={p.name} value={p.name}>
               {p.name}
@@ -351,6 +376,28 @@ export function Zone({ zone }: { zone: ZoneRow }) {
             </span>
           </span>
         ) : null}
+        {byCompliance ? (
+          <span className="taskKey" aria-label="Blueprint compliance colours" title="Share of the blueprint's items that are right; a moved item counts half">
+            {BANDS.map((b) => (
+              <span key={b.label} className="taskKeyItem">
+                <i style={{ background: b.colour }} />
+                {b.label}
+              </span>
+            ))}
+            <span className="taskKeyItem">
+              <i style={{ background: EMPTY_COLOUR }} />
+              Empty
+            </span>
+            <span className="taskKeyItem">
+              <i style={{ background: NO_SCORE_COLOUR }} />
+              Does not fit
+            </span>
+            <span className="taskKeyItem">
+              <i style={{ background: NO_DATA_COLOUR }} />
+              No blueprint
+            </span>
+          </span>
+        ) : null}
         {byTasks ? (
           <span className="taskKey" aria-label="Room task colours">
             {(Object.keys(TASK_STATE_COLOUR) as (keyof typeof TASK_STATE_COLOUR)[]).map((k) => (
@@ -361,19 +408,6 @@ export function Zone({ zone }: { zone: ZoneRow }) {
             ))}
           </span>
         ) : null}
-        <select
-          className={`picker levelSelect${levels.length > 1 ? "" : " hidden"}`}
-          value={levelId ?? ""}
-          onChange={(e) => setZoneLevel(zone.id, e.target.value)}
-        >
-          {payload
-            ? pickerOrder(levels).map((l) => (
-                <option key={l.id} value={l.id}>
-                  {levelLabel(payload, l)}
-                </option>
-              ))
-            : null}
-        </select>
         {/* The zone's own layers decide what each file draws; the menu only
             asks which levels. */}
         <ExportMenu zone={zone} levels={levels} plan={plan} errorRooms={errorRooms} />

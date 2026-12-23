@@ -8,13 +8,19 @@
 export type VerdictKind =
   | "in_place"
   | "kit_differs"
+  | "mirror_differs"
+  | "parameters_differ"
   | "moved"
   | "present_by_code"
   | "missing"
+  | "removed_by_hand"
+  | "moved_out"
+  | "not_yet_seen"
   | "extra"
   | "surplus"
   | "foreign"
   | "substituted"
+  | "retired"
   | "no_code"
   | "unsupported_host";
 
@@ -36,9 +42,13 @@ export interface Verdict {
   side?: "layout" | "room";
   unsupported?: string;
   kit?: "same" | "differs" | "unknown";
+  /** The pair is mirrored one way in the blueprint and the other in the room; set on a moved pair too. */
+  mirror_differs?: boolean;
+  /** Ticked instance parameters whose value differs between the blueprint and the room, by name; set on a moved pair too. */
+  parameters_differ?: string[];
   kit_diff?: { missing: KitPart[]; extra: KitPart[] };
   /** Set when the pair is further apart than the near tolerance and was made because each side has only one of the code. */
-  paired_by?: "count";
+  paired_by?: "count" | "ledger" | "source_id";
 }
 
 export interface AssignmentAudit {
@@ -49,7 +59,7 @@ export interface AssignmentAudit {
   room_name: string;
   fit: string;
   type_code_parameter: string;
-  state: "empty" | "untracked" | "cannot_judge";
+  state: "empty" | "untracked" | "tracked" | "mixed" | "cannot_judge";
   place_tolerance_mm: number;
   near_tolerance_mm: number;
   turn_tolerance_deg: number;
@@ -61,8 +71,8 @@ export interface AssignmentAudit {
   verdicts: Verdict[];
 }
 
-/** What the update task does about a verdict: nothing is removed, retyped or replaced without a ledger. */
-export type Action = "adds it" | "moves it" | "reported only";
+/** What the update task does about a verdict: nothing is removed, retyped or replaced. */
+export type Action = "adds it" | "moves it" | "removes it (items update)" | "reported only";
 
 interface Copy {
   title: string;
@@ -74,11 +84,17 @@ interface Copy {
 export const KIND_ORDER: readonly VerdictKind[] = [
   "moved",
   "missing",
+  "retired",
+  "removed_by_hand",
+  "moved_out",
+  "not_yet_seen",
   "extra",
   "surplus",
   "foreign",
   "substituted",
   "kit_differs",
+  "mirror_differs",
+  "parameters_differ",
   "present_by_code",
   "no_code",
   "unsupported_host",
@@ -88,6 +104,26 @@ export const KIND_ORDER: readonly VerdictKind[] = [
 export const COPY: Record<VerdictKind, Copy> = {
   moved: { title: "Moved", says: "The right item, near its place but not in it (or facing another way).", action: "moves it" },
   missing: { title: "Missing", says: "A blueprint item that nothing in the room is.", action: "adds it" },
+  removed_by_hand: {
+    title: "Removed by hand",
+    says: "A RoomMate task placed it and it is no longer in the model. An update leaves it out. To stop the blueprint asking for it, leave the item out of this room in the assign view.",
+    action: "reported only",
+  },
+  moved_out: {
+    title: "Moved to another room",
+    says: "A RoomMate task placed it and it is now in another room. An update leaves it where it is and does not place another.",
+    action: "reported only",
+  },
+  not_yet_seen: {
+    title: "Not seen yet",
+    says: "A RoomMate task placed it after the last FF&E push, so the room as read cannot say whether it is there. Push the FF&E again; an update now would be wrong either way.",
+    action: "reported only",
+  },
+  retired: {
+    title: "Retired",
+    says: "A RoomMate task placed it for an item the blueprint no longer has, or that this room now leaves out. Only elements a task placed are ever removed.",
+    action: "removes it (items update)",
+  },
   extra: {
     title: "Extra",
     says: "The right type, but too far from every blueprint item of that type to be one of them.",
@@ -97,6 +133,8 @@ export const COPY: Record<VerdictKind, Copy> = {
   foreign: { title: "Not the blueprint's", says: "A type the blueprint does not have at all.", action: "reported only" },
   substituted: { title: "Substituted", says: "Something else stands where a blueprint item should.", action: "reported only" },
   kit_differs: { title: "Parts differ", says: "Right place, but the family brings different nested parts.", action: "reported only" },
+  parameters_differ: { title: "Parameter values differ", says: "Right place, but a ticked instance parameter has another value than the blueprint's. Fitted values are a person's, so nothing says which is right.", action: "reported only" },
+  mirror_differs: { title: "Mirrored the other way", says: "Right place, but mirrored when the blueprint item is not, or the reverse.", action: "reported only" },
   present_by_code: {
     title: "Present, place unknown",
     says: "The right type is in the room, but the blueprint does not fit the room, so its place cannot be judged.",
@@ -129,7 +167,11 @@ export function note(v: Verdict): string {
     if (v.kit_diff.missing.length) parts.push(`lacks ${v.kit_diff.missing.map(name).join(", ")}`);
     if (v.kit_diff.extra.length) parts.push(`also has ${v.kit_diff.extra.map(name).join(", ")}`);
   }
+  if (v.mirror_differs && v.kind !== "mirror_differs") parts.push("mirrored the other way, which a move does not change");
+  if (v.parameters_differ?.length) parts.push(`${v.parameters_differ.join(", ")} ${v.parameters_differ.length === 1 ? "differs" : "differ"}${v.kind === "moved" ? ", which a move does not change" : ""}`);
   if (v.kind === "in_place" && v.kit === "unknown") parts.push("parts not compared");
+  if (v.paired_by === "ledger") parts.push("placed by a RoomMate task");
+  if (v.paired_by === "source_id") parts.push("paired by its Revit id: this room is the one the blueprint was captured from");
   if (v.paired_by === "count") parts.push("paired by type only: the one of its type on each side, so an inference");
   return parts.filter(Boolean).join("; ");
 }
@@ -161,7 +203,10 @@ export function groups(audit: AssignmentAudit): Group[] {
 const STATE: Record<AssignmentAudit["state"], string> = {
   empty: "The room holds nothing, so every blueprint item is missing.",
   untracked:
-    "Nothing records what a RoomMate task placed, so each verdict is an inference from type code and place, not a proof.",
+    "No element here is on record as placed by a RoomMate task, so each verdict is an inference from type code and place, not a proof.",
+  tracked: "A RoomMate task placed everything in this room, so each pair is known from its record.",
+  mixed:
+    "A RoomMate task placed some of this room's items. The rest are matched by type code and place, which is an inference.",
   cannot_judge: "The blueprint does not fit this room, so there are no expected places: only which types are present.",
 };
 
@@ -173,7 +218,8 @@ export function updateLine(audit: AssignmentAudit): string {
   const moves = audit.counts.moved ?? 0;
   const adds = audit.counts.missing ?? 0;
   if (audit.state === "cannot_judge") return "An update would be refused: the blueprint does not fit this room.";
-  if (moves + adds === 0) return "An update would be refused: the room already looks like the blueprint.";
-  const said = [adds ? `add ${adds}` : "", moves ? `move ${moves}` : ""].filter(Boolean).join(" and ");
+  const removes = audit.counts.retired ?? 0;
+  if (moves + adds + removes === 0) return "An update would be refused: the room already looks like the blueprint.";
+  const said = [adds ? `add ${adds}` : "", moves ? `move ${moves}` : "", removes ? `remove ${removes}` : ""].filter(Boolean).join(" and ");
   return `An update would ${said}, and only report the rest.`;
 }

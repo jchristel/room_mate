@@ -208,7 +208,7 @@ export function TaskDetail({ task, busy, onDismiss, onResend, onMoveViewports, o
             <tbody>
               {t.items.map((i) => (
                 <tr key={i.item_id}>
-                  {t.kind === "update_room" ? <td>{i.action === "move" ? `move element ${i.element_id ?? "?"}` : "add"}</td> : null}
+                  {t.kind === "update_room" ? <td>{i.action === "move" ? `move element ${i.element_id ?? "?"}` : i.action === "remove" ? `remove element ${i.element_id ?? "?"}` : "add"}</td> : null}
                   <td>{i.family_name ?? "—"}</td>
                   <td>{i.type_name}</td>
                   <td>{i.placement_type === "wall_device" ? "wall device" : "free"}</td>

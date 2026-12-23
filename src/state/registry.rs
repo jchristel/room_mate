@@ -118,6 +118,9 @@ pub struct ProjectSettings {
 
     /// How the room-state audit judges place, nearness and turn. Read by `service::blueprint_audit`.
     pub blueprint_audit: roommate_shared::settings::BlueprintAuditPolicy,
+
+    /// The instance parameters ticked per family. Read by `service::blueprint_audit` and `service::task_build`.
+    pub blueprint_parameters: Vec<roommate_shared::settings::FamilyParameters>,
 }
 
 /// One immutable snapshot of every project's settings. Swapped wholesale

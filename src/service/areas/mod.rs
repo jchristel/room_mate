@@ -1318,6 +1318,7 @@ mod tests {
                 hierarchy_exclusions: exclusions,
                 routing: Default::default(),
                 blueprint_audit: Default::default(),
+                blueprint_parameters: Default::default(),
             }
         }
 

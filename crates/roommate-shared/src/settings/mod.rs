@@ -213,6 +213,11 @@ pub struct Settings {
     #[serde(default)]
     pub blueprint_audit: BlueprintAuditPolicy,
 
+    /// The instance parameters blueprint tasks write and the audit compares, per family (see `FamilyParameters`).
+    /// Empty by default: nothing is copied unless a person ticks it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub blueprint_parameters: Vec<FamilyParameters>,
+
     /// Ordered classification tiers, outermost first. Empty if the section is
     /// omitted (a project with no classification defined).
     #[serde(default)]
@@ -716,6 +721,35 @@ entity = \"spaces\"
     #[test]
     fn test_components_are_excluded_by_default() {
         assert_eq!(FfePolicy::default().nested_components, NestedComponents::Exclude);
+    }
+
+    /// Nothing is ticked by default and nothing is written for it; a ticked family round-trips, is matched by its exact
+    /// name, and a blank name or a family listed twice is refused at load.
+    #[test]
+    fn test_blueprint_parameters_are_empty_by_default_round_trip_and_refuse_nonsense() {
+        let none: Settings = toml::from_str("project_id = \"p1\"\n").expect("parses");
+        assert!(none.blueprint_parameters.is_empty());
+        assert!(!toml::to_string(&none).unwrap().contains("blueprint_parameters"));
+
+        let text = "project_id = \"p1\"\n[[blueprint_parameters]]\nfamily = \"WLWA\"\nparameters = [\"WIDTH_BVN\"]\n";
+        let ticked: Settings = toml::from_str(text).expect("parses");
+        assert!(validate_family_parameters(&ticked.blueprint_parameters).is_ok());
+        let again: Settings = toml::from_str(&toml::to_string(&ticked).unwrap()).unwrap();
+        assert_eq!(again.blueprint_parameters, ticked.blueprint_parameters);
+        assert_eq!(ticked_parameters(&ticked.blueprint_parameters, Some("WLWA")), ["WIDTH_BVN".to_string()]);
+        assert!(
+            ticked_parameters(&ticked.blueprint_parameters, Some("wlwa")).is_empty(),
+            "names are case sensitive"
+        );
+        assert!(ticked_parameters(&ticked.blueprint_parameters, None).is_empty());
+
+        let entry = |family: &str, names: &[&str]| FamilyParameters {
+            family: family.to_string(),
+            parameters: names.iter().map(|n| n.to_string()).collect(),
+        };
+        assert!(validate_family_parameters(&[entry(" ", &["x"])]).is_err());
+        assert!(validate_family_parameters(&[entry("A", &["x"]), entry("A", &["y"])]).is_err());
+        assert!(validate_family_parameters(&[entry("A", &[" "])]).is_err());
     }
 
     /// The audit's three numbers are the author's decided defaults, are written into a project file, and a

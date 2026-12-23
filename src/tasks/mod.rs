@@ -40,13 +40,17 @@ use crate::state::is_path_safe_component;
 use crate::tag_rules::TaskRule;
 
 mod edits;
+mod ledger;
 mod store;
 pub use edits::*;
+pub use ledger::*;
 pub use store::*;
 
 pub const SCHEMA_VERSION: u32 = 1;
 const MAX_TASKS_PER_PROJECT: usize = 50_000;
 const MAX_MESSAGES: usize = 200;
+/// More elements than a room holds; past it a report is not describing one task.
+const MAX_PLACED: usize = 5_000;
 const MAX_MESSAGE_CHARS: usize = 2_000;
 
 static SAVE_LOCK: Mutex<()> = Mutex::new(());
@@ -75,6 +79,9 @@ pub enum ItemAction {
     Add,
     /// The right element is near its place: move it (and turn it) to the item's.
     Move,
+    /// An element a task placed for an item the layout no longer has: delete it. Only ever for an element the ledger
+    /// says a task placed, and only in `UpdateMode::Items`.
+    Remove,
 }
 
 /// What an update changes in a room that already holds the blueprint's items.
@@ -125,6 +132,15 @@ pub struct BlueprintRef {
     pub revision: u32,
 }
 
+/// Where a line based item runs from and to, millimetres, in the target model's frame (see `TaskItem::line`).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct TaskLine {
+    pub start_x_mm: f64,
+    pub start_y_mm: f64,
+    pub end_x_mm: f64,
+    pub end_y_mm: f64,
+}
+
 /// One family instance to place, in the target model's own frame.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TaskItem {
@@ -148,6 +164,26 @@ pub struct TaskItem {
     /// left), millimetres, that `x_mm` and `y_mm` already include. Absent: not recorded, and they are the middle.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin_mm: Option<[f64; 2]>,
+    /// For an item hung on the underside of a ceiling or the top of a floor: which, and how high above its level (derived
+    /// from the blueprint's hosting, `service::hosted_face`). A ceiling item is placed only on a ceiling at that height. Absent:
+    /// not such an item.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host_face: Option<crate::service::hosted_face::HostFace>,
+    /// Why this item is not placed, when no task places it (`service::hosted_face::unplaced`): the plug-in reports the reason and
+    /// places nothing. Absent: it is placed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unplaced: Option<crate::service::hosted_face::Unplaced>,
+    /// A line based item's two ends, in the target model's frame: it is placed along this line, on the face `host_face`
+    /// names, and `x_mm`/`y_mm` is only its middle. Absent for every other item.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub line: Option<TaskLine>,
+    /// Whether the instance is to be mirrored, as the blueprint item was captured. Absent: not recorded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mirrored: Option<bool>,
+    /// The instance parameters the project ticked for this family (`Settings::blueprint_parameters`), with the value each had
+    /// in the blueprint: written to the new instance as they are, in whatever room. Only those the item carried readable.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub parameters: Vec<Property>,
     /// Unit vector of the item's facing, in the same frame.
     pub facing_x: f64,
     pub facing_y: f64,
@@ -178,6 +214,30 @@ pub struct TaskItem {
     pub reach_mm: Option<f64>,
 }
 
+/// What a task did to one element.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PlacedOp {
+    /// A new instance: the task made it.
+    Add,
+    /// An instance that was already there, moved. A move proves nothing about who made it.
+    Move,
+    /// An instance the task deleted: the ledger forgets it.
+    Remove,
+}
+
+/// An element a session wrote for a task item: what the ledger (`ledger`) is read from.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlacedElement {
+    /// The blueprint item (`TaskItem::item_id`).
+    pub item_id: String,
+    pub element_id: String,
+    /// Revit's identity for the instance; absent only when the session could not read it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unique_id: Option<String>,
+    pub op: PlacedOp,
+}
+
 /// One go at a task by a Revit session.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Attempt {
@@ -192,6 +252,10 @@ pub struct Attempt {
     /// makes none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sheets: Vec<String>,
+    /// The elements the session wrote. Empty unless the attempt completed (a failed one is rolled back), and on a
+    /// plug-in that predates it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub placed: Vec<PlacedElement>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -346,6 +410,9 @@ pub struct Report {
     /// The numbers of the sheets made (`Attempt::sheets`).
     #[serde(default)]
     pub sheets: Vec<String>,
+    /// The elements written (`Attempt::placed`).
+    #[serde(default)]
+    pub placed: Vec<PlacedElement>,
 }
 
 /// What reporting did with one task.
@@ -422,6 +489,26 @@ mod tests {
             status,
             messages: vec!["done".to_string()],
             sheets: vec![],
+            placed: vec![],
+        }
+    }
+
+    #[test]
+    fn test_what_a_session_placed_is_kept_only_when_the_attempt_completed() {
+        let dir = temp_dir("placed");
+        let element = PlacedElement {
+            item_id: "i".to_string(),
+            element_id: "1".to_string(),
+            unique_id: Some("u".to_string()),
+            op: PlacedOp::Add,
+        };
+        for (room, status, kept) in [("r1", TaskState::Completed, 1), ("r2", TaskState::Failed, 0)] {
+            let id = create(&dir, "p", new_task("m", room)).unwrap().id;
+            claim(&dir, "p", "m", &[]).unwrap();
+            let mut sent = report_of(&id, status);
+            sent.placed = vec![element.clone()];
+            report(&dir, "p", vec![sent]).unwrap();
+            assert_eq!(kept, load(&dir, "p", &id).unwrap().attempts[0].placed.len());
         }
     }
 
@@ -637,6 +724,7 @@ mod tests {
             ViewportMoves {
                 moves: Some(vec![ViewportMove { view_id: 7, centre_mm: [100.0, 50.0] }]),
                 set_moves: vec![],
+                ..Default::default()
             },
         )
         .unwrap();
@@ -649,8 +737,13 @@ mod tests {
         // a request that leaves `moves` out keeps them, and an empty list puts every viewport back
         let kept = move_viewports(&dir, "p", &made.id, ViewportMoves::default()).unwrap();
         assert_eq!(kept.rls.unwrap().viewport_moves.len(), 1);
-        let cleared =
-            move_viewports(&dir, "p", &made.id, ViewportMoves { moves: Some(vec![]), set_moves: vec![] }).unwrap();
+        let cleared = move_viewports(
+            &dir,
+            "p",
+            &made.id,
+            ViewportMoves { moves: Some(vec![]), set_moves: vec![], ..Default::default() },
+        )
+        .unwrap();
         assert!(cleared.rls.unwrap().viewport_moves.is_empty());
         // not a place on a sheet, and the same viewport twice
         for bad_moves in [
@@ -661,13 +754,122 @@ mod tests {
                 ViewportMove { view_id: 7, centre_mm: [2.0, 2.0] },
             ],
         ] {
-            let r = move_viewports(&dir, "p", &made.id, ViewportMoves { moves: Some(bad_moves), set_moves: vec![] });
+            let r = move_viewports(
+                &dir,
+                "p",
+                &made.id,
+                ViewportMoves { moves: Some(bad_moves), set_moves: vec![], ..Default::default() },
+            );
             assert!(matches!(r, Err(TaskError::Invalid(_))));
         }
         // a task a session holds is not edited under it
         claim(&dir, "p", "m1", &[]).unwrap();
-        let r = move_viewports(&dir, "p", &made.id, ViewportMoves { moves: Some(vec![]), set_moves: vec![] });
+        let r = move_viewports(
+            &dir,
+            "p",
+            &made.id,
+            ViewportMoves { moves: Some(vec![]), set_moves: vec![], ..Default::default() },
+        );
         assert!(matches!(r, Err(TaskError::Conflict(_))));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn test_a_set_sheet_emptied_by_moves_can_be_removed_and_only_then() {
+        use crate::service::rls_set_task::{SetSheet, SetSheetView, SetViewKind};
+        let view = |i: i64| SetSheetView {
+            kind: SetViewKind::Elevation,
+            room_id: None,
+            marker_index: Some(i),
+            centre_mm: [1.0, 1.0],
+            size_mm: [10.0, 10.0],
+        };
+        let dir = temp_dir("remove-set-sheet");
+        let mut t = set_task("m1", &["a"]);
+        t.rls_set.as_mut().unwrap().sheets = vec![
+            SetSheet { views: vec![view(0)] },
+            SetSheet { views: vec![view(1)] },
+            SetSheet { views: vec![view(2)] },
+        ];
+        let made = create(&dir, "p", t).unwrap();
+        let mv = SetMove { sheet: 1, view: 0, centre_mm: [5.0, 5.0], to_sheet: Some(0) };
+        // a sheet with views is not removed, nor one that does not exist, nor the last
+        for remove in [vec![2], vec![9], vec![0, 1, 2]] {
+            let r = move_viewports(&dir, "p", &made.id, ViewportMoves { remove_sheets: remove, ..Default::default() });
+            assert!(matches!(r, Err(TaskError::Invalid(_))));
+        }
+        // emptied by the move, left in the set: refused; named: gone, and the sheet after it is now sheet 2
+        let r = move_viewports(&dir, "p", &made.id, ViewportMoves { set_moves: vec![mv], ..Default::default() });
+        assert!(matches!(r, Err(TaskError::Invalid(_))));
+        let done = move_viewports(
+            &dir,
+            "p",
+            &made.id,
+            ViewportMoves { set_moves: vec![mv], remove_sheets: vec![1], ..Default::default() },
+        )
+        .unwrap();
+        let sheets = done.rls_set.unwrap().sheets;
+        assert_eq!(sheets.len(), 2);
+        assert_eq!(sheets[0].views.len(), 2);
+        assert_eq!(sheets[1].views[0].marker_index, Some(2));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn test_a_set_view_dragged_onto_another_sheet_moves_there() {
+        use crate::service::rls_set_task::{SetSheet, SetSheetView, SetViewKind};
+        let view = |i: f64| SetSheetView {
+            kind: SetViewKind::Elevation,
+            room_id: None,
+            marker_index: Some(i as i64),
+            centre_mm: [i, i],
+            size_mm: [10.0, 10.0],
+        };
+        let dir = temp_dir("move-set-sheet");
+        let mut t = set_task("m1", &["a"]);
+        t.rls_set.as_mut().unwrap().sheets = vec![
+            SetSheet { views: vec![view(0.0), view(1.0), view(2.0)] },
+            SetSheet { views: vec![view(3.0)] },
+        ];
+        let made = create(&dir, "p", t).unwrap();
+        let mv = |sheet, view, to_sheet, c: f64| SetMove { sheet, view, centre_mm: [c, c], to_sheet };
+        // views 0 and 2 of sheet 0 go to sheet 1 (indices are as stored, whatever order they are sent in)
+        let moved = move_viewports(
+            &dir,
+            "p",
+            &made.id,
+            ViewportMoves {
+                moves: None,
+                set_moves: vec![mv(0, 2, Some(1), 50.0), mv(0, 0, Some(1), 60.0), mv(1, 0, None, 70.0)],
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let sheets = &moved.rls_set.unwrap().sheets;
+        let marks = |i: usize| {
+            sheets[i]
+                .views
+                .iter()
+                .map(|v| (v.marker_index.unwrap(), v.centre_mm[0]))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(marks(0), vec![(1, 1.0)]);
+        assert_eq!(marks(1), vec![(3, 70.0), (0, 60.0), (2, 50.0)]);
+        // a sheet may not be emptied, and there is no sheet 5
+        let r = move_viewports(
+            &dir,
+            "p",
+            &made.id,
+            ViewportMoves { moves: None, set_moves: vec![mv(0, 0, Some(1), 5.0)], ..Default::default() },
+        );
+        assert!(matches!(r, Err(TaskError::Invalid(_))));
+        let r = move_viewports(
+            &dir,
+            "p",
+            &made.id,
+            ViewportMoves { moves: None, set_moves: vec![mv(1, 0, Some(5), 5.0)], ..Default::default() },
+        );
+        assert!(matches!(r, Err(TaskError::Invalid(_))));
         std::fs::remove_dir_all(&dir).ok();
     }
 
@@ -675,7 +877,12 @@ mod tests {
     fn test_a_kind_with_no_sheet_refuses_viewport_moves() {
         let dir = temp_dir("move-kind");
         let made = create(&dir, "p", new_task("m1", "r1")).unwrap();
-        let r = move_viewports(&dir, "p", &made.id, ViewportMoves { moves: Some(vec![]), set_moves: vec![] });
+        let r = move_viewports(
+            &dir,
+            "p",
+            &made.id,
+            ViewportMoves { moves: Some(vec![]), set_moves: vec![], ..Default::default() },
+        );
         assert!(matches!(r, Err(TaskError::Invalid(_))));
         std::fs::remove_dir_all(&dir).ok();
     }

@@ -35,13 +35,14 @@ use tower_http::{
 };
 
 use roommate::assignments_api::{
-    http_assign, http_assign_many, http_audit_assignment, http_blueprint_diff, http_blueprint_impact,
-    http_delete_assignment, http_list_assignments, http_solve_blueprint,
+    http_assign, http_assign_many, http_audit_assignment, http_audit_view, http_blueprint_compliance,
+    http_blueprint_diff, http_blueprint_impact, http_delete_assignment, http_deviation, http_list_assignments,
+    http_solve_blueprint,
 };
 use roommate::blueprints_api::{
     http_accept_pending, http_add_revision, http_capture_blueprint, http_create_blueprint, http_get_blueprint,
-    http_list_blueprints, http_push_from_revit, http_push_revision, http_reject_pending, http_reshape_blueprint,
-    http_resolve_blueprint, http_update_blueprint,
+    http_get_blueprint_parameters, http_list_blueprints, http_push_from_revit, http_push_revision, http_reject_pending,
+    http_reshape_blueprint, http_resolve_blueprint, http_update_blueprint,
 };
 use roommate::bootstrap::build_state;
 use roommate::connections_api::{http_get_connections, http_put_connections};
@@ -152,6 +153,7 @@ fn authored_routes() -> Router<roommate::state::Shared> {
         // Blueprints: a room and its FF&E as recipes against the room's edges. Their own
         // endpoint, one file each, append-only revisions. `capture` is a read: it
         // stores nothing. See `blueprints`.
+        .route("/projects/{id}/blueprint-parameters", get(http_get_blueprint_parameters))
         .route(
             "/projects/{id}/blueprints",
             get(http_list_blueprints)
@@ -196,6 +198,9 @@ fn authored_routes() -> Router<roommate::state::Shared> {
         .route("/projects/{id}/assignments", get(http_list_assignments).post(http_assign))
         .route("/projects/{id}/assignments/{assignment}", delete(http_delete_assignment))
         .route("/projects/{id}/assignments/{assignment}/audit", get(http_audit_assignment))
+        .route("/projects/{id}/assignments/{assignment}/audit-view", get(http_audit_view))
+        .route("/projects/{id}/assignments/{assignment}/deviation", post(http_deviation))
+        .route("/projects/{id}/blueprint-compliance", get(http_blueprint_compliance))
         .route("/projects/{id}/assignments/many", post(http_assign_many))
         // Room tasks: work for a Revit session. See `tasks`. `roomtasks` is the session's side
         // (a POST, because asking marks the tasks in progress); `tasks` is the person's.

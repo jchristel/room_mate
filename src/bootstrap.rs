@@ -216,6 +216,7 @@ pub fn load_project_bundle(path: &Path, store: &dyn SnapshotStore) -> anyhow::Re
         hierarchy_exclusions: settings.hierarchy_exclusions,
         routing: settings.routing,
         blueprint_audit: settings.blueprint_audit,
+        blueprint_parameters: settings.blueprint_parameters,
     };
     Ok((settings.project_id, settings.is_default, bundle))
 }

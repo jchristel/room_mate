@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { previewOf } from "../ui/sheet/preview.js";
 import { aimed, boxExtent, headingOf } from "./camera.js";
 import { aimsBody, movesBody } from "./saveBodies.js";
-import { fitToRoom, sheetStatus, paperOf, taskSheetPreviews } from "./sheetPreviews.js";
+import { fitToRoom, sheetStatus, paperOf, strandedViews, taskSheetPreviews } from "./sheetPreviews.js";
 import type { Task } from "./types.js";
 
 const base = (over: Partial<Task>): Task =>
@@ -322,5 +322,50 @@ describe("moving viewports", () => {
     });
     expect(movesBody(set, new Map([["set:0:0", [120, 90] as [number, number]]]))).toEqual({ set_moves: [{ sheet: 0, view: 0, centre_mm: [120, 90] }] });
     expect(taskSheetPreviews(set, new Map([["set:0:0", [120, 90] as [number, number]]]))[0]!.record.sheet.view_ports![0]!.centre_point).toEqual({ x: 120, y: 90 });
+  });
+
+  it("draws a set viewport dragged onto another sheet there, and saves the sheet it went to", () => {
+    const view = { kind: "elevation" as const, centre_mm: [100, 100] as [number, number], size_mm: [50, 50] as [number, number] };
+    const set = base({
+      kind: "create_rls_set",
+      rls_set: { sheet_size: "a3", lead_room: "1", rooms: [], sheets: [{ views: [view, { ...view, centre_mm: [200, 100] as [number, number] }] }, { views: [view] }] },
+    });
+    const draft = new Map([["set:0:1", [60, 50] as [number, number]]]);
+    const onto = new Map([["set:0:1", 1]]);
+    const [first, second] = taskSheetPreviews(set, draft, undefined, onto);
+    expect(first!.keys).toEqual(["set:0:0"]);
+    expect(second!.keys).toEqual(["set:1:0", "set:0:1"]);
+    expect(second!.record.sheet.view_ports![1]!.centre_point).toEqual({ x: 60, y: 50 });
+    expect(movesBody(set, draft, onto)).toEqual({ set_moves: [{ sheet: 0, view: 1, centre_mm: [60, 50], to_sheet: 1 }] });
+    // a drop back on its own sheet is a plain move
+    expect(movesBody(set, draft, new Map([["set:0:1", 0]]))).toEqual({ set_moves: [{ sheet: 0, view: 1, centre_mm: [60, 50] }] });
+  });
+
+  it("draws a set viewport saved with its centre past its sheet's edge on the sheet its centre is nearest to", () => {
+    const view = { kind: "elevation" as const, centre_mm: [100, 100] as [number, number], size_mm: [50, 50] as [number, number] };
+    // A3 is 420 wide: a centre at x 560 on sheet 1 is 140 into the gap and sheet 2's paper starts 60 further on, so it is nearest sheet 2
+    const set = base({
+      kind: "create_rls_set",
+      rls_set: { sheet_size: "a3", lead_room: "1", rooms: [], sheets: [{ views: [view, { ...view, centre_mm: [470, 100] as [number, number] }] }, { views: [view] }] },
+    });
+    const [first, second] = taskSheetPreviews(set);
+    expect(first!.keys).toEqual(["set:0:0"]);
+    expect(second!.keys).toEqual(["set:1:0", "set:0:1"]);
+    // 470 on sheet 1 is 470 - (420 + 60) = -10 on sheet 2, which is not whole on it; 10 mm past its left edge
+    expect(second!.record.sheet.view_ports![1]!.centre_point).toEqual({ x: -10, y: 100 });
+    expect(sheetStatus(set).clipped).toBe(1);
+    // a schedule box carries its room's number to the drawing, for a second line under its label
+    const sched = taskSheetPreviews(base({ kind: "create_rls_set", rls_set: { sheet_size: "a3", lead_room: "1", rooms: [{ room_id: "7", number: "00.07", name: "HALL" }], sheets: [{ views: [{ kind: "schedule", room_id: "7", centre_mm: [100, 100], size_mm: [50, 50] }] }] } }))[0]!;
+    expect(previewOf(sched.record)!.boxes[0]!.sub).toBe("00.07");
+    // an elevation box carries it the same way
+    const elev = taskSheetPreviews(base({ kind: "create_rls_set", rls_set: { sheet_size: "a3", lead_room: "1", rooms: [{ room_id: "7", number: "00.07", name: "HALL" }], sheets: [{ views: [{ kind: "elevation", room_id: "7", marker_index: 0, centre_mm: [100, 100], size_mm: [50, 50] }] }] } }))[0]!;
+    expect(previewOf(elev.record)!.boxes[0]!.sub).toBe("00.07");
+    // Revit reads what is stored, so the view drawn on sheet 2 is offered for saving there, at the centre drawn
+    const { centres, to } = strandedViews(set);
+    expect([...centres]).toEqual([["set:0:1", [-10, 100]]]);
+    expect([...to]).toEqual([["set:0:1", 1]]);
+    // a sheet may be taken off with the moves, and alone
+    expect(movesBody(set, new Map(), new Map(), [1])).toEqual({ set_moves: [], remove_sheets: [1] });
+    expect(movesBody(set, centres, to)).toEqual({ set_moves: [{ sheet: 0, view: 1, centre_mm: [-10, 100], to_sheet: 1 }] });
   });
 });

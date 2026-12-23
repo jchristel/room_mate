@@ -340,6 +340,46 @@ pub struct BlueprintAuditPolicy {
     pub turn_tolerance_deg: f64,
 }
 
+/// The instance parameters of one family that blueprint tasks write and the audit compares.
+///
+/// **Copied as captured, in every room** (decided 2026-12-06): a value that should follow a room's shape, a wall finish's
+/// width, is right only in a room the size of the source, and a person fits it afterwards. Per family because it is the
+/// exception: nothing is ticked by default, and a name ticked for one family says nothing about another's.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../src-js/settings/generated/")]
+pub struct FamilyParameters {
+    /// The family's name, as an item records it.
+    pub family: String,
+    /// The instance parameters to copy, by the name an item's properties carry.
+    #[serde(default)]
+    pub parameters: Vec<String>,
+}
+
+/// The parameters ticked for `family`, or none. A name is matched as written: Revit's family names are case sensitive.
+pub fn ticked_parameters<'a>(all: &'a [FamilyParameters], family: Option<&str>) -> &'a [String] {
+    family
+        .and_then(|f| all.iter().find(|p| p.family == f))
+        .map_or(&[], |p| p.parameters.as_slice())
+}
+
+/// Startup-loud, like the other policies: a blank name could never match, and two entries for one family would make
+/// which one wins a matter of order.
+pub fn validate_family_parameters(all: &[FamilyParameters]) -> anyhow::Result<()> {
+    let mut seen = std::collections::HashSet::new();
+    for entry in all {
+        if entry.family.trim().is_empty() {
+            anyhow::bail!("[[blueprint_parameters]] has an entry with no family name");
+        }
+        if !seen.insert(entry.family.as_str()) {
+            anyhow::bail!("[[blueprint_parameters]] lists family '{}' twice", entry.family);
+        }
+        if entry.parameters.iter().any(|p| p.trim().is_empty()) {
+            anyhow::bail!("[[blueprint_parameters]] family '{}' has a blank parameter name", entry.family);
+        }
+    }
+    Ok(())
+}
+
 impl Default for BlueprintAuditPolicy {
     fn default() -> Self {
         Self {
