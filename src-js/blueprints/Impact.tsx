@@ -39,6 +39,11 @@ export function Impact({ project, blueprint, target, onAccept, onDone, onClose }
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [mode, setMode] = useState<UpdateMode>("items");
   const [dryRun, setDryRun] = useState(true);
+  // Populating is a form of updating: the same ticked rooms, the same re-pin, a different task.
+  const [action, setAction] = useState<"update" | "populate">("update");
+  const [overwriteLayout, setOverwriteLayout] = useState(false);
+  const [createRls, setCreateRls] = useState(false);
+  const [overwriteRls, setOverwriteRls] = useState(false);
   const [busy, setBusy] = useState(false);
   const [lines, setLines] = useState<string[]>([]);
 
@@ -97,10 +102,14 @@ export function Impact({ project, blueprint, target, onAccept, onDone, onClose }
       else queued.push(r.assignment_id);
     }
     if (queued.length > 0) {
-      const made = await api.queueUpdates(project, queued, mode, dryRun);
-      if (!made.ok) out.push(`The update tasks were not queued: ${made.error}`);
+      const populate = action === "populate";
+      const made = populate
+        ? await api.makePopulate(project, queued, { overwrite_layout: overwriteLayout, create_rls: createRls, overwrite_rls: overwriteRls })
+        : await api.queueUpdates(project, queued, mode, dryRun);
+      if (!made.ok) out.push(`The ${action} tasks were not queued: ${made.error}`);
       else
-        for (const m of made.value) out.push(m.refused ? `${m.room_name}: ${m.refused}` : `${m.room_name}: ${dryRun ? "dry-run " : ""}update task queued.`);
+        for (const m of made.value)
+          out.push(m.refused ? `${m.room_name}: ${m.refused}` : `${m.room_name}: ${!populate && dryRun ? "dry-run " : ""}${action} task queued.`);
     }
     setLines(out);
     setPicked(new Set());
@@ -191,21 +200,46 @@ export function Impact({ project, blueprint, target, onAccept, onDone, onClose }
 
           <h3>Approve</h3>
           <label className="stack">
-            What to update
-            <select value={mode} onChange={(e) => setMode(e.target.value as UpdateMode)}>
-              {(Object.keys(MODE_TEXT) as UpdateMode[]).map((m) => (
-                <option key={m} value={m}>
-                  {MODE_TEXT[m]}
-                </option>
-              ))}
+            What to do
+            <select value={action} onChange={(e) => setAction(e.target.value as "update" | "populate")}>
+              <option value="update">Update: bring the rooms in line with this revision</option>
+              <option value="populate">Populate: put this revision's items in the rooms</option>
             </select>
           </label>
-          <label>
-            <input type="checkbox" checked={dryRun} onChange={(e) => setDryRun(e.target.checked)} /> Dry run: the task reports what it would change and writes nothing
-          </label>
+          {action === "update" ? (
+            <>
+              <label className="stack">
+                What to update
+                <select value={mode} onChange={(e) => setMode(e.target.value as UpdateMode)}>
+                  {(Object.keys(MODE_TEXT) as UpdateMode[]).map((m) => (
+                    <option key={m} value={m}>
+                      {MODE_TEXT[m]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <input type="checkbox" checked={dryRun} onChange={(e) => setDryRun(e.target.checked)} /> Dry run: the task reports what it would change and writes nothing
+              </label>
+            </>
+          ) : (
+            <>
+              <label>
+                <input type="checkbox" checked={overwriteLayout} onChange={(e) => setOverwriteLayout(e.target.checked)} /> Overwrite the room's existing layout (deletes its content in the phase; off, the task aborts if the room has any)
+              </label>
+              <label>
+                <input type="checkbox" checked={createRls} onChange={(e) => setCreateRls(e.target.checked)} /> Create the room layout sheets from the blueprint
+              </label>
+              {createRls ? (
+                <label>
+                  <input type="checkbox" checked={overwriteRls} onChange={(e) => setOverwriteRls(e.target.checked)} /> Overwrite sheets that already exist (off, they are skipped with a warning)
+                </label>
+              ) : null}
+            </>
+          )}
           <div className="actions">
             <button type="button" disabled={!ready} onClick={() => void approve()}>
-              {pending ? "Accept the revision and update" : "Update"} {picked.size} room{picked.size === 1 ? "" : "s"}
+              {pending ? `Accept the revision and ${action}` : action === "populate" ? "Populate" : "Update"} {picked.size} room{picked.size === 1 ? "" : "s"}
             </button>
           </div>
           {lines.length > 0 ? (

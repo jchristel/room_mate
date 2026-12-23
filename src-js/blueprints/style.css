@@ -205,10 +205,3 @@ main.impact { overflow: auto; padding: 0 16px 16px; }
 .roomTable { display: flex; flex-direction: column; height: 18rem; margin-top: 0.75rem; border-top: 1px solid var(--rule); }
 .roomTable .dataTable { table-layout: auto; }
 .roomTable .dataTable th, .roomTable .dataTable td { width: auto; max-width: 26rem; }
-
-/* Make tasks: the ticked list of this blueprint's rooms. */
-main.make label { display: block; font-size: 0.74rem; margin: 0.3rem 0; }
-main.make .stack { display: grid; }
-main.make .picks { list-style: none; margin: 0.4rem 0; padding: 0; max-height: 18rem; overflow-y: auto; border: 1px solid var(--rule); }
-main.make .picks li { padding: 0.1rem 0.5rem; }
-main.make .picks li span { opacity: 0.6; font-size: 0.7rem; margin-left: 0.4rem; }

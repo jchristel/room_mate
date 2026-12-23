@@ -432,4 +432,4 @@ Still open:
 
 ## To do
 
-- **Decided 2026-12-23: populate and update tasks are made on the blueprints page** (`blueprints/MakeTasks.tsx`, the "Populate / update rooms" button, beside "Update assigned rooms"), for the rooms the open blueprint is assigned to. The Tasks page lists and reads them and no longer makes any.
+- **Decided 2026-12-23: populate and update tasks are made on the blueprints page** (inside "Update / populate assigned rooms", `blueprints/Impact.tsx`), for the rooms the open blueprint is assigned to. The Tasks page lists and reads them and no longer makes any.
