@@ -664,6 +664,16 @@ def _push_blueprint(project, selected_doc, room, name, chosen, return_value):
     _report_blueprint_tags(project, pushed, outcome, return_value)
 
 
+def _busy_bar(forms, title):
+    """A progress bar with no steps, for work that is one long call (the walk over every FF&E instance cannot report
+    how far it is): shown so the window does not look hung. An older pyRevit has no `indeterminate`; it then gets a plain
+    bar that stays where it is, which still says something is happening."""
+    try:
+        return forms.ProgressBar(title=title, indeterminate=True, cancellable=False)
+    except TypeError:
+        return forms.ProgressBar(title=title, cancellable=False)
+
+
 def _ffe_out_of_date(project, selected_doc, phase, plan, return_value, forms):
     """Before a blueprint is pushed: compare what Revit holds in each chosen room with what the server's last FFE push
     holds (`room_m.ffe_freshness`), and when they differ say "push the FFE first" and let the person decide. A blueprint is
@@ -676,25 +686,28 @@ def _ffe_out_of_date(project, selected_doc, phase, plan, return_value, forms):
     from room_m.post_common import fetch_text
     from room_m.utils.items import item_facts
 
-    try:
-        by_room = {}
-        for item_id, fact in item_facts(selected_doc, phase, DEFAULT_ITEM_CATEGORIES).items():
-            if fact.get("room"):
-                by_room.setdefault(str(fact["room"]), set()).add(item_id)
-    except Exception as e:
-        return_value.append_message(run_report.say(
-            "Could not compare the FFE with Revit ({}); the blueprint is built from the last FFE push.".format(e),
-            run_report.HELD))
-        return True
-    model_id = model_name.model_id(selected_doc)
-    stale = []
-    for room, name, chosen in plan:
-        state, found = ffe_freshness.check(fetch_text, project["id"], model_id, room["id"], by_room.get(str(room["id"]), ()))
-        label = room.get("label") or room.get("name") or str(room["id"])
-        if state == "stale":
-            stale.extend(ffe_freshness.describe(label, found))
-        elif state == "unknown":
-            return_value.append_message(run_report.say("{}: not compared: {}".format(label, found), run_report.HELD))
+    return_value.append_message("Checking the FFE push against the model: reading every FF&E instance's room, which takes a while on a large model.")
+    with _busy_bar(forms, "Checking the FFE push against the model..."):
+        try:
+            by_room = {}
+            for item_id, fact in item_facts(selected_doc, phase, DEFAULT_ITEM_CATEGORIES).items():
+                if fact.get("room"):
+                    by_room.setdefault(str(fact["room"]), set()).add(item_id)
+        except Exception as e:
+            return_value.append_message(run_report.say(
+                "Could not compare the FFE with Revit ({}); the blueprint is built from the last FFE push.".format(e),
+                run_report.HELD))
+            return True
+        model_id = model_name.model_id(selected_doc)
+        stale = []
+        for room, name, chosen in plan:
+            state, found = ffe_freshness.check(
+                fetch_text, project["id"], model_id, room["id"], by_room.get(str(room["id"]), ()))
+            label = room.get("label") or room.get("name") or str(room["id"])
+            if state == "stale":
+                stale.extend(ffe_freshness.describe(label, found))
+            elif state == "unknown":
+                return_value.append_message(run_report.say("{}: not compared: {}".format(label, found), run_report.HELD))
     if not stale:
         return True
     for line in stale:
