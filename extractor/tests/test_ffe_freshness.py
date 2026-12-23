@@ -16,7 +16,7 @@ def stored(*ids):
 
 class Compare(unittest.TestCase):
     def test_the_same_ids_is_fresh(self):
-        self.assertEqual({"gone": [], "added": 0}, ff.compare(stored("1", "2"), {}, ["1", "2"]))
+        self.assertEqual({"gone": [], "added_ids": [], "added": 0}, ff.compare(stored("1", "2"), {}, ["1", "2"]))
 
     def test_an_item_the_room_no_longer_has_is_gone_and_named(self):
         found = ff.compare(stored("1", "2", "3"), {}, ["1", "2"])
@@ -28,6 +28,37 @@ class Compare(unittest.TestCase):
         found = ff.compare(stored("1"), {"nested": 2, "no_footprint": 1}, ["1", "7", "8", "9"])
         self.assertEqual(0, found["added"])
         self.assertEqual(1, ff.compare(stored("1"), {"nested": 2, "no_footprint": 1}, ["1", "7", "8", "9", "10"])["added"])
+
+
+class Rows(unittest.TestCase):
+    def test_a_gone_item_carries_its_code_type_family_and_category(self):
+        item = {"id": "9", "type_name": "FIRT-106 Towel Rail", "family_name": "Rail_Towel", "category": "Furniture",
+                "type_properties": [{"name": "ItemCode", "value": "FIRT-106"}], "properties": []}
+        found = ff.compare([item], {}, [], code_name="ItemCode")
+        self.assertEqual(
+            {"id": "9", "code": "FIRT-106", "type_name": "FIRT-106 Towel Rail", "family_name": "Rail_Towel", "category": "Furniture"},
+            found["gone"][0])
+        self.assertIsNone(ff.compare([item], {}, [])["gone"][0]["code"], "no code parameter named")
+
+    def test_a_code_of_none_is_no_code(self):
+        item = {"id": "9", "type_properties": [{"name": "ItemCode", "value": "None"}]}
+        self.assertIsNone(ff.compare([item], {}, [], code_name="ItemCode")["gone"][0]["code"])
+
+    def test_revit_can_say_which_unheld_instances_are_nested(self):
+        found = ff.compare(stored("1"), {"nested": 5, "no_footprint": 1}, ["1", "7", "8", "9"], nested_of=lambda ids: ["7"])
+        self.assertEqual(["8", "9"], found["added_ids"], "7 is nested, Revit said so")
+        self.assertEqual(1, found["added"], "two unheld, one explained by an item with no footprint")
+
+
+class Table(unittest.TestCase):
+    def test_rows_group_by_room_then_code(self):
+        rows = ff.table([
+            ("B room", {"id": 5, "code": "X-1", "type_name": "T", "family_name": "F"}),
+            ("A room", {"id": 7, "code": "Z-9", "type_name": "T", "family_name": "F"}),
+            ("A room", {"id": 6, "code": None, "type_name": None, "family_name": None}),
+        ])
+        self.assertEqual(["A room", "A room", "B room"], [r[0] for r in rows])
+        self.assertEqual(("A room", "", "", "", "6"), rows[0], "a missing field is an empty cell, the id is text")
 
 
 class Check(unittest.TestCase):

@@ -31,18 +31,50 @@ except ImportError:  # CPython 3
 CAPTURE_URL = "/projects/{}/blueprints/capture?model_id={}&room_id={}"
 
 
-def compare(stored_items, skipped, revit_ids):
-    """`{"gone": [item, ...], "added": n}`: the stored items whose id Revit does not hold in the room, and how many
-    Revit instances in the room the server neither holds nor accounts for as skipped."""
+def _value(properties, name):
+    for p in properties or ():
+        if p.get("name") == name:
+            value = p.get("value")
+            return None if value in (None, "", "None") else value
+    return None
+
+
+def stored_row(item, code_name):
+    """One server-held item as a row of the list: its id, code (the project's type code parameter, read from the type
+    properties first), type, family and category."""
+    return {
+        "id": item["id"],
+        "code": (_value(item.get("type_properties"), code_name) or _value(item.get("properties"), code_name))
+        if code_name
+        else None,
+        "type_name": item.get("type_name"),
+        "family_name": item.get("family_name"),
+        "category": item.get("category"),
+    }
+
+
+def compare(stored_items, skipped, revit_ids, nested_of=None, code_name=None):
+    """`{"gone": [row, ...], "added_ids": [id, ...], "added": n}`.
+
+    - `gone`: the stored items whose id Revit does not hold in the room, as rows (`stored_row`).
+    - `added_ids`: Revit's instances in the room that the server does not hold, nested components left out when
+      `nested_of(ids)` can say which are (Revit knows; the server only counts them).
+    - `added`: how many of those the server's own skipping does not explain: it leaves out items with no footprint
+      (and nested ones when Revit could not say), and says how many. Only a count: which ones cannot be told."""
     revit_ids = set(revit_ids)
     stored_ids = set(i["id"] for i in stored_items)
-    gone = [i for i in stored_items if i["id"] not in revit_ids]
-    unseen = len(revit_ids - stored_ids)
-    allowed = int((skipped or {}).get("nested", 0)) + int((skipped or {}).get("no_footprint", 0))
-    return {"gone": gone, "added": max(0, unseen - allowed)}
+    gone = [stored_row(i, code_name) for i in stored_items if i["id"] not in revit_ids]
+    only = sorted(revit_ids - stored_ids)
+    allowed = int((skipped or {}).get("no_footprint", 0))
+    if nested_of is not None:
+        nested = set(nested_of(only))
+        only = [i for i in only if i not in nested]
+    else:
+        allowed += int((skipped or {}).get("nested", 0))
+    return {"gone": gone, "added_ids": only, "added": max(0, len(only) - allowed)}
 
 
-def check(fetch, project_id, model_id, room_id, revit_ids):
+def check(fetch, project_id, model_id, room_id, revit_ids, nested_of=None, code_name=None):
     """`(state, result)` for one room. `fetch` is `post_common.fetch_text`. `state` is `"fresh"`, `"stale"` (with the
     `compare` answer) or `"unknown"` (with a reason: the server could not be asked, so nothing is claimed)."""
     url = CAPTURE_URL.format(quote(project_id, safe=""), quote(model_id, safe=""), quote(str(room_id), safe=""))
@@ -51,10 +83,20 @@ def check(fetch, project_id, model_id, room_id, revit_ids):
         return ("unknown", "the server could not capture the room ({}): {}".format(status, text))
     try:
         answer = json.loads(text)
-        found = compare(answer.get("items") or [], answer.get("skipped"), revit_ids)
+        found = compare(answer.get("items") or [], answer.get("skipped"), revit_ids, nested_of, code_name)
     except Exception as e:
         return ("unknown", "the server's answer could not be read: {}".format(e))
     return ("stale", found) if (found["gone"] or found["added"]) else ("fresh", found)
+
+
+def table(entries):
+    """The rows of one list: `entries` is `[(room label, row dict), ...]`, each row a dict with `code`, `type_name`,
+    `family_name` and `id`. Sorted by room, then code, then type, so the same item groups together."""
+    rows = [
+        (room, item.get("code") or "", item.get("type_name") or "", item.get("family_name") or "", str(item.get("id", "")))
+        for room, item in entries
+    ]
+    return sorted(rows)
 
 
 def describe(room_label, found):
@@ -63,7 +105,7 @@ def describe(room_label, found):
     if found["gone"]:
         names = {}
         for item in found["gone"]:
-            name = item.get("type_name") or item.get("family_name") or "item"
+            name = item.get("code") or item.get("type_name") or item.get("family_name") or "item"
             names[name] = names.get(name, 0) + 1
         what = ", ".join("{} x {}".format(n, name) for name, n in sorted(names.items()))
         lines.append("{}: the server holds {} item(s) that are not in the room now ({}).".format(

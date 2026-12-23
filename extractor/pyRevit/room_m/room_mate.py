@@ -698,26 +698,33 @@ def _ffe_out_of_date(project, selected_doc, phase, plan, return_value, forms):
                 "Could not compare the FFE with Revit ({}); the blueprint is built from the last FFE push.".format(e),
                 run_report.HELD))
             return True
+        from room_m.utils.ffe_rows import nested_among, rows_of
+
         model_id = model_name.model_id(selected_doc)
+        code_name = project.get("tag_type_code")
         stale = []
+        gone, added, unexplained = [], [], 0
         for room, name, chosen in plan:
+            ids = by_room.get(str(room["id"]), ())
             state, found = ffe_freshness.check(
-                fetch_text, project["id"], model_id, room["id"], by_room.get(str(room["id"]), ()))
+                fetch_text, project["id"], model_id, room["id"], ids,
+                nested_of=lambda unheld: nested_among(selected_doc, unheld), code_name=code_name)
             label = room.get("label") or room.get("name") or str(room["id"])
             if state == "stale":
                 stale.extend(ffe_freshness.describe(label, found))
+                gone.extend((label, row) for row in found["gone"])
+                if found["added"]:
+                    added.extend((label, row) for row in rows_of(selected_doc, found["added_ids"], code_name))
+                    unexplained += found["added"]
             elif state == "unknown":
                 return_value.append_message(run_report.say("{}: not compared: {}".format(label, found), run_report.HELD))
     if not stale:
         return True
     for line in stale:
         return_value.append_message(run_report.say(line, run_report.HELD))
-    go_on = forms.alert(
-        "The server's FFE push does not match the model:\n\n{}\n\n"
-        "A blueprint is built from the last FFE push, not from the model as it is now. Cancel, push the FFE, then export "
-        "the blueprint again.\n\nExport anyway?".format("\n".join(stale)),
-        title="Roommate - FFE push required first", yes=True, no=True, warn_icon=True)
-    return bool(go_on)
+    from room_m import ffe_stale_window
+
+    return bool(ffe_stale_window.show(forms, gone, added, unexplained))
 
 
 @_finishing("blueprint export")
