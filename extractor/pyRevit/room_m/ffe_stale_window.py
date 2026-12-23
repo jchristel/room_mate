@@ -14,6 +14,7 @@ again. The rows are made in code, as the other windows do (no DataGrid or ListVi
 import os
 
 from System.Windows import FontWeights, GridLength, GridUnitType, Thickness, TextTrimming
+from System.Windows.Media import Color, SolidColorBrush
 from System.Windows.Controls import ColumnDefinition, Grid, TextBlock
 
 from room_m import ffe_freshness
@@ -43,8 +44,21 @@ def _row(texts, bold=False):
     return grid
 
 
-def _fill(panel, rows):
+GREY = SolidColorBrush(Color.FromRgb(238, 238, 238))
+
+
+def _fill(panel, border, rows):
+    """The list, or when it is empty a greyed, faded panel saying so: a list with nothing in it is the half of the
+    window the person can ignore, and it should look like it."""
     panel.Children.Clear()
+    if not rows:
+        block = TextBlock()
+        block.Text = "Nothing."
+        block.Margin = Thickness(0, 1, 0, 1)
+        panel.Children.Add(block)
+        border.Opacity = 0.45
+        border.Background = GREY
+        return
     panel.Children.Add(_row([heading for heading, _ in COLUMNS], bold=True))
     for row in rows:
         panel.Children.Add(_row(row))
@@ -61,14 +75,14 @@ def show(forms, gone, added, added_unexplained):
             forms.WPFWindow.__init__(self, XAML_PATH)
             self.go = False
             self.tx_gone.Text = "In the server's FFE push, not in the model now: {}".format(len(gone))
-            _fill(self.sp_gone, ffe_freshness.table(gone))
+            _fill(self.sp_gone, self.bd_gone, ffe_freshness.table(gone))
             self.tx_added.Text = "In the model now, not in the server's FFE push: {}".format(len(added))
             note = "Items the room has that the server does not hold."
             if added and added_unexplained < len(added):
                 note += " {} of these may be items without a footprint, which a blueprint never holds.".format(
                     len(added) - added_unexplained)
             self.tx_added_note.Text = note
-            _fill(self.sp_added, ffe_freshness.table(added))
+            _fill(self.sp_added, self.bd_added, ffe_freshness.table(added))
 
         def on_go(self, sender, args):
             self.go = True

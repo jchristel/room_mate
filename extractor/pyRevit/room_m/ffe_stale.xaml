@@ -19,7 +19,7 @@
         </Border>
 
         <!-- the two lists are filled in code: one row per item, a Grid of small text blocks -->
-        <Border Grid.Row="1" BorderBrush="Gray" BorderThickness="1" CornerRadius="2" Padding="8" Margin="10,10,10,4">
+        <Border x:Name="bd_gone" Grid.Row="1" BorderBrush="Gray" BorderThickness="1" CornerRadius="2" Padding="8" Margin="10,10,10,4">
             <DockPanel>
                 <TextBlock DockPanel.Dock="Top" x:Name="tx_gone" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,2"/>
                 <TextBlock DockPanel.Dock="Top" Text="Items the blueprint would hold that are not in the room now." Opacity="0.6" Margin="0,0,0,4"/>
@@ -29,7 +29,7 @@
             </DockPanel>
         </Border>
 
-        <Border Grid.Row="2" BorderBrush="Gray" BorderThickness="1" CornerRadius="2" Padding="8" Margin="10,4,10,4">
+        <Border x:Name="bd_added" Grid.Row="2" BorderBrush="Gray" BorderThickness="1" CornerRadius="2" Padding="8" Margin="10,4,10,4">
             <DockPanel>
                 <TextBlock DockPanel.Dock="Top" x:Name="tx_added" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,2"/>
                 <TextBlock DockPanel.Dock="Top" x:Name="tx_added_note" Opacity="0.6" TextWrapping="Wrap" Margin="0,0,0,4"/>
