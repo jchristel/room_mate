@@ -227,7 +227,19 @@ export function Assign({ project, blueprint, revision, tagFields, onClose }: Ass
     setError(null);
     setNotice(`Assigned r${revision} to ${room.name}.`);
     setNote("");
-    await refreshAssigned();
+    // Take the stored copy back: the server stamps each nudge with the recipe it was made against (`base`), and
+    // without it here the page would go on offering "Replace this room's assignment" for what it has just saved.
+    try {
+      const rows = await api.listAssignments(project);
+      setAssigned(rows);
+      const mine = rows.find((a) => a.room.room_id === room.id && a.blueprint_id === blueprint.id);
+      if (mine) {
+        setOverrides(mine.overrides ?? []);
+        setAdditions(mine.additions ?? []);
+      }
+    } catch (e) {
+      setError(message(e));
+    }
   };
 
   const remove = async (a: AssignmentRow) => {
