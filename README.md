@@ -71,6 +71,12 @@ other rooms.
   reference outline and no item moves.
 - **Assign to rooms**, one or many, with the resolver's answer drawn (placements,
   doors compared, findings) before anything is committed. Nudge or leave out single items.
+- **Audit a room against its blueprint.** Each item is judged in place, moved, missing,
+  extra, substituted or retired, and a room is paired to the item it came from by the
+  ledger, the item's own id in the source room, or a count.
+- **Update or populate assigned rooms** from one view: it shows what would be added,
+  moved or removed (a replacement as one step) and queues the room tasks, or reports why
+  a room cannot be judged (for example a renamed model).
 
 **Also**
 
