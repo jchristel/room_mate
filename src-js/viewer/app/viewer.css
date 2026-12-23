@@ -201,11 +201,19 @@
     gap: 0.4rem; padding: 0.4rem 0.6rem;
     border-bottom: 1px solid var(--ink);
   }
+  /* Drawn like the menu buttons beside it (`.layer-menu > button.ctl`): a native select keeps its rounded
+     system look on macOS even with a border set, so the appearance is switched off and a chevron drawn. The
+     open list is still the system's, which CSS cannot restyle. */
   .zone-toolbar select.picker {
-    font-family: var(--mono); font-size: 0.72rem;
-    background: var(--paper); color: var(--ink);
-    border: 1px solid var(--ink); padding: 0.2rem 0.4rem;
+    font-family: var(--mono); font-size: 0.7rem;
+    background-color: var(--paper); color: var(--ink);
+    border: 1px solid var(--ink); border-radius: 0; padding: 0.2rem 1.4rem 0.2rem 0.4rem;
+    -webkit-appearance: none; appearance: none; cursor: pointer;
+    background-image: linear-gradient(45deg, transparent 50%, var(--ink) 50%), linear-gradient(135deg, var(--ink) 50%, transparent 50%);
+    background-position: calc(100% - 0.7rem) 55%, calc(100% - 0.45rem) 55%;
+    background-size: 0.3rem 0.3rem; background-repeat: no-repeat;
   }
+  .zone-toolbar select.picker:hover { background-color: var(--fill); }
   .zone-toolbar select.picker.hidden { display: none; }
   .zone-toolbar button.validation-toggle {
     font-family: var(--mono); font-size: 0.72rem;
