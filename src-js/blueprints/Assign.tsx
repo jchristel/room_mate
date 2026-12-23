@@ -341,7 +341,7 @@ export function Assign({ project, blueprint, revision, tagFields, onClose }: Ass
           <>
             <h3>Mapping</h3>
             <p className="sub">
-              {result.outline.coarse.length} room edges, {bpEdges} blueprint edges
+              {result.fit.kind === "congruent" ? result.outline.fine.length : result.outline.coarse.length} room edges, {bpEdges} blueprint edges
               {result.fit.cost !== null ? ` · shape cost ${result.fit.cost.toFixed(2)}` : ""}
             </p>
             <div className="actions">
