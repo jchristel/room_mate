@@ -118,6 +118,19 @@ pub fn capture_room(
     project: &str,
     room: &RoomRef,
 ) -> Result<Option<(Captured, String)>, ServiceError> {
+    capture_room_like(state, project, room, None)
+}
+
+/// [`capture_room`] for a blueprint that already exists: when the room still has the shape `like` was made from
+/// (its fine outline laid on the room's by a turn and a move, `blueprint_resolve`'s congruent fit), the new revision is
+/// captured against `like`'s own reference outline, so a reshape a person made is kept. A room that has changed
+/// shape, or no `like`, starts from the rectangle as a new blueprint does.
+pub fn capture_room_like(
+    state: &AppState,
+    project: &str,
+    room: &RoomRef,
+    like: Option<&RevisionContent>,
+) -> Result<Option<(Captured, String)>, ServiceError> {
     let Some((room_name, ring)) = room_ring(state, project, room)? else {
         return Ok(None);
     };
@@ -154,6 +167,24 @@ pub fn capture_room(
             });
         }
     }
-    let captured = capture_shaped(&ring, sources, room_doors(state, project, room)?, Reference::Box)?;
+    let doors = room_doors(state, project, room)?;
+    let reference = like.and_then(|like| carried_reference(like, &ring, &doors)).unwrap_or(Reference::Box);
+    let captured = capture_shaped(&ring, sources, doors, reference)?;
     Ok(Some((captured, room_name)))
+}
+
+/// `like`'s reference outline laid over the room, when the room's real outline is `like`'s source outline moved and
+/// turned (`None` when it is not, or when `like` has no outline to carry).
+pub(super) fn carried_reference(like: &RevisionContent, ring: &[Pt], doors: &[SourceDoor]) -> Option<Reference> {
+    let bp_fine: Vec<Pt> = like.outline.fine.iter().map(|&p| p.into()).collect();
+    let bp_coarse: Vec<Pt> = like.outline.coarse.iter().map(|&p| p.into()).collect();
+    if bp_coarse.len() < 3 {
+        return None;
+    }
+    let t_fine = simplify(ring, FINE_TOLERANCE_MM);
+    let laid = crate::service::blueprint_resolve::congruent_box(&bp_fine, &bp_coarse, &t_fine, &like.doors, doors)?;
+    // The motion that laid the outline on the room, undone: the blueprint keeps the orientation it had.
+    let angle = |a: Pt, b: Pt| (b.1 - a.1).atan2(b.0 - a.0).to_degrees();
+    let turn_deg = angle(bp_coarse[0], bp_coarse[1]) - angle(laid[0], laid[1]);
+    Some(Reference::Given { coarse: laid, turn_deg })
 }

@@ -199,7 +199,7 @@ pub fn capture_with_doors(
 }
 
 /// What the recipes are written against: the reference outline a blueprint starts from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Reference {
     /// The room's own coarse outline, in the project's orientation.
     Room,
@@ -209,6 +209,12 @@ pub enum Reference {
     /// blueprint viewer (`blueprint_reshape`). Turning the blueprint changes no recipe: an item
     /// is a distance along an edge, and its facing is measured from the edge.
     Box,
+    /// **A reference outline a blueprint already has, laid over the room** (a re-push of a blueprint whose source room
+    /// has not changed shape). `coarse` is that outline in the room's own frame (what `blueprint_resolve`'s congruent
+    /// fit finds) and `turn_deg` turns the room into the blueprint's own frame, so the new revision keeps the
+    /// outline a person reshaped, in the orientation it already had. Without it every re-push would start again from a
+    /// bare rectangle and lose the reshape.
+    Given { coarse: Vec<Pt>, turn_deg: f64 },
 }
 
 /// Capture against the chosen reference outline.
@@ -226,14 +232,16 @@ pub fn capture_shaped(
     // The room's centroid is the blueprint's origin, so a blueprint does not carry the
     // project's survey offset around with it.
     let origin = centroid(&fine);
-    let turn = match reference {
+    let turn = match &reference {
         Reference::Room => 0.0,
+        Reference::Given { turn_deg, .. } => *turn_deg,
         Reference::Box => -dominant_angle_deg(&fine.iter().map(|&p| translate(p, origin)).collect::<Vec<_>>()),
     };
     let local = |p: Pt| rotate(translate(p, origin), turn);
     let fine: Vec<Pt> = fine.iter().map(|&p| local(p)).collect();
-    let coarse: Vec<Pt> = match reference {
+    let coarse: Vec<Pt> = match &reference {
         Reference::Room => room_coarse.iter().map(|&p| local(p)).collect(),
+        Reference::Given { coarse, .. } => coarse.iter().map(|&p| local(p)).collect(),
         Reference::Box => bounding_rect(&fine),
     };
     let es = edges(&coarse);
@@ -752,5 +760,65 @@ mod tests {
         bed.insertion = Some((900.0, 1300.0));
         bed.facing = None;
         assert_eq!(None, capture(&ring, vec![bed]).unwrap().content.items[0].origin_mm);
+    }
+
+    /// A re-push of a blueprint a person reshaped keeps the reshape: the room, moved and turned, is still the blueprint's
+    /// source, so the new revision is captured against the outline the blueprint already has (six edges), in the
+    /// orientation it had, and every recipe comes out as it was.
+    #[test]
+    fn test_a_re_push_keeps_the_reshaped_outline_while_the_room_keeps_its_shape() {
+        let ring = vec![
+            (0.0, 0.0),
+            (6000.0, 0.0),
+            (6000.0, 5000.0),
+            (2750.0, 5000.0),
+            (2750.0, 4211.0),
+            (0.0, 4211.0),
+        ];
+        let items = |t: &dyn Fn(Pt) -> Pt, turn: f64| {
+            vec![
+                item("bed", t((3000.0, 600.0)), 1600.0, 1000.0, rotate((0.0, 1.0), turn)),
+                item("desk", t((5400.0, 4000.0)), 1000.0, 600.0, rotate((-1.0, 0.0), turn)),
+            ]
+        };
+        let like = capture_shaped(&ring, items(&|p| p, 0.0), Vec::new(), Reference::Room).unwrap().content;
+        assert_eq!(6, like.outline.coarse.len(), "the reshaped outline has six edges");
+
+        let move_and_turn = |p: Pt| {
+            let q = rotate(p, 30.0);
+            (q.0 + 12000.0, q.1 - 3000.0)
+        };
+        let moved: Vec<Pt> = ring.iter().map(|&p| move_and_turn(p)).collect();
+        let reference = reads::carried_reference(&like, &moved, &[]).expect("the room has the blueprint's shape");
+        let again = capture_shaped(&moved, items(&move_and_turn, 30.0), Vec::new(), reference)
+            .unwrap()
+            .content;
+
+        assert_eq!(like.outline.coarse.len(), again.outline.coarse.len());
+        for (a, b) in like.outline.coarse.iter().zip(&again.outline.coarse) {
+            assert!((a.x - b.x).abs() < 1e-3 && (a.y - b.y).abs() < 1e-3, "{a:?} against {b:?}");
+        }
+        for (a, b) in like.items.iter().zip(&again.items) {
+            assert_eq!((a.id.as_str(), a.placement.edge), (b.id.as_str(), b.placement.edge));
+            assert!((a.placement.along_mm - b.placement.along_mm).abs() < 1e-3, "{}", a.id);
+            assert!((a.placement.off_mm - b.placement.off_mm).abs() < 1e-3, "{}", a.id);
+        }
+    }
+
+    /// A room whose wall has moved is not the blueprint's source any more: nothing is carried, and the push starts from
+    /// the rectangle as a new blueprint does.
+    #[test]
+    fn test_a_re_push_of_a_changed_room_carries_nothing() {
+        let ring = vec![
+            (0.0, 0.0),
+            (6000.0, 0.0),
+            (6000.0, 5000.0),
+            (2750.0, 5000.0),
+            (2750.0, 4211.0),
+            (0.0, 4211.0),
+        ];
+        let like = capture_shaped(&ring, Vec::new(), Vec::new(), Reference::Room).unwrap().content;
+        let wider: Vec<Pt> = ring.iter().map(|&(x, y)| (if x > 5000.0 { x + 200.0 } else { x }, y)).collect();
+        assert!(reads::carried_reference(&like, &wider, &[]).is_none());
     }
 }

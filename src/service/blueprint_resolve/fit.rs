@@ -126,7 +126,7 @@ pub const CONGRUENT_TOL_MM: f64 = 10.0;
 /// blueprint was made, and the one placement rule then puts every item back where it was.
 ///
 /// A room with a symmetry fits in more than one way; the way whose doors agree best is taken, then the closest.
-pub(super) fn congruent_box(
+pub(crate) fn congruent_box(
     bp_fine: &[Pt],
     bp_coarse: &[Pt],
     t_fine: &[Pt],

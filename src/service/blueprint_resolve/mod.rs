@@ -51,6 +51,7 @@ use crate::state::AppState;
 mod doors;
 mod fit;
 pub use doors::*;
+pub(crate) use fit::congruent_box;
 pub(in crate::service) use fit::*;
 
 /// An item's corner this near the boundary of the fine outline is still inside.

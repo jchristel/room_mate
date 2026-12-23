@@ -22,11 +22,12 @@ use crate::blueprints::{
     SourceRoom, UpdateRequest,
 };
 use crate::http_error::{projects_dir, to_http};
-use crate::service::blueprint_capture::{capture_room, qualify_room};
+use crate::service::blueprint_capture::{capture_room, capture_room_like, qualify_room};
 use crate::service::blueprint_model::{BlueprintSheet, RevisionContent, Skipped};
 use crate::service::blueprint_resolve::{resolve_in_room_changes, EdgeMap, Resolution};
 use crate::sheets::SheetRoom;
 use crate::state::Shared;
+use crate::storage::SnapshotKind;
 
 /// The project's blueprints with the number of sheets bound to each: the store holds no sheets
 /// (plan decision 27), so the count is read from the library. Shared by the HTTP list and MCP.
@@ -421,6 +422,30 @@ pub struct RevitPushOutcome {
     pub waiting: bool,
     /// The new blueprint was assigned to the room it came from (a room with an assignment keeps it; a pending revision assigns nothing).
     pub assigned_to_source_room: bool,
+    /// How many items the revision holds.
+    pub items: usize,
+    /// When the FF&E push the items were read from was taken (its `taken_at`): a blueprint is built from the last
+    /// FF&E push, never from Revit as it is now, so a person who has changed the room since sees here that the push
+    /// is out of date. Absent when the store cannot say.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ffe_taken_at: Option<String>,
+}
+
+/// The newest accepted revision's content, which a re-push is captured like.
+fn latest_content(
+    projects: &std::path::Path,
+    project: &str,
+    id: &str,
+) -> Result<Option<RevisionContent>, (StatusCode, String)> {
+    let found = blueprints::load(projects, project, id).map_err(to_http)?;
+    Ok(found.revisions.last().map(|r| r.content.clone()))
+}
+
+/// When the FF&E push a model's items are read from was taken (`None` when the store cannot say).
+fn ffe_taken_at(state: &Shared, project: &str, model_id: &str) -> Option<String> {
+    let index = state.model_index().ok()?;
+    let row = index.into_iter().find(|r| r.key.project_id == project && r.key.model_id == model_id)?;
+    row.latest.get(&SnapshotKind::Ffe).cloned()
 }
 
 /// A blueprint from Revit: the room as the server holds it, plus the sheets the user chose.
@@ -445,18 +470,25 @@ pub async fn http_push_from_revit(
         Ok(None) => return Err((StatusCode::NOT_FOUND, "no such room in this project".to_string())),
         Err(e) => return Err(service_error(e)),
     };
-    let (captured, room_name) = match capture_room(&state, &project_id, &room) {
-        Ok(Some(found)) => found,
-        Ok(None) => return Err((StatusCode::NOT_FOUND, "no such room in this project".to_string())),
-        Err(e) => return Err(service_error(e)),
-    };
-    let content = captured.content;
     let projects = projects_dir(&state)?;
     let name = body.name.trim().to_string();
     let existing = blueprints::list(&projects, &project_id)
         .map_err(to_http)?
         .into_iter()
         .find(|b| b.name == name);
+    // A re-push keeps the reference outline the blueprint has (a person's reshape) while the room is still its shape.
+    let like = match &existing {
+        Some(found) => latest_content(&projects, &project_id, &found.id)?,
+        None => None,
+    };
+    let (captured, room_name) = match capture_room_like(&state, &project_id, &room, like.as_ref()) {
+        Ok(Some(found)) => found,
+        Ok(None) => return Err((StatusCode::NOT_FOUND, "no such room in this project".to_string())),
+        Err(e) => return Err(service_error(e)),
+    };
+    let content = captured.content;
+    let items = content.items.len();
+    let ffe_taken_at = ffe_taken_at(&state, &project_id, &room.model_id);
     let sheet_room = SheetRoom::from(&room);
     let source = SourceRoom { model_id: room.model_id, room_id: room.room_id, room_name: room_name.clone() };
     let bundle = Bundle {
@@ -515,6 +547,8 @@ pub async fn http_push_from_revit(
             unlinked_tag_rules: applied.unlinked_tag_rules,
             waiting: pending_id.is_some(),
             assigned_to_source_room: assigned,
+            items,
+            ffe_taken_at,
         }),
     ))
 }

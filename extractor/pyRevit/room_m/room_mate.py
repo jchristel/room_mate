@@ -48,6 +48,7 @@ from room_m.utils.sheets import (
     sheets_of,
 )
 from room_m.exporters.sheets import read_sheets
+from room_m.blueprint_export_form import describe_items
 from room_m.post_blueprints import describe_outcome, explain_refusal, post_blueprint
 from room_m.post_sheets import describe_outcomes, post_sheets
 from room_m.post_tags import all_observations, post_observations
@@ -657,6 +658,9 @@ def _push_blueprint(project, selected_doc, room, name, chosen, return_value):
         return
     state = run_report.HELD if outcome.get("outcome") == "pending" else run_report.OK
     return_value.append_message(run_report.say("exported blueprint " + describe_outcome(name, outcome), state))
+    items_line = describe_items(outcome)
+    if items_line:
+        return_value.append_message(run_report.say(name + ": " + items_line, run_report.OK))
     _report_blueprint_tags(project, pushed, outcome, return_value)
 
 
