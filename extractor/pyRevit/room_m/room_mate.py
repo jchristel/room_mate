@@ -664,6 +664,49 @@ def _push_blueprint(project, selected_doc, room, name, chosen, return_value):
     _report_blueprint_tags(project, pushed, outcome, return_value)
 
 
+def _ffe_out_of_date(project, selected_doc, phase, plan, return_value, forms):
+    """Before a blueprint is pushed: compare what Revit holds in each chosen room with what the server's last FFE push
+    holds (`room_m.ffe_freshness`), and when they differ say "push the FFE first" and let the person decide. A blueprint is
+    built from that push, not from the model as it is now. Returns True to go on.
+
+    Reads every FF&E instance's room once (the slow half of an FFE push, a few seconds on a house). A check that
+    cannot be made (the server does not answer, or Revit cannot be read) says so and never stops the export."""
+    from duHast.Revit.Family.Export.to_data_item import DEFAULT_ITEM_CATEGORIES
+    from room_m import ffe_freshness
+    from room_m.post_common import fetch_text
+    from room_m.utils.items import item_facts
+
+    try:
+        by_room = {}
+        for item_id, fact in item_facts(selected_doc, phase, DEFAULT_ITEM_CATEGORIES).items():
+            if fact.get("room"):
+                by_room.setdefault(str(fact["room"]), set()).add(item_id)
+    except Exception as e:
+        return_value.append_message(run_report.say(
+            "Could not compare the FFE with Revit ({}); the blueprint is built from the last FFE push.".format(e),
+            run_report.HELD))
+        return True
+    model_id = model_name.model_id(selected_doc)
+    stale = []
+    for room, name, chosen in plan:
+        state, found = ffe_freshness.check(fetch_text, project["id"], model_id, room["id"], by_room.get(str(room["id"]), ()))
+        label = room.get("label") or room.get("name") or str(room["id"])
+        if state == "stale":
+            stale.extend(ffe_freshness.describe(label, found))
+        elif state == "unknown":
+            return_value.append_message(run_report.say("{}: not compared: {}".format(label, found), run_report.HELD))
+    if not stale:
+        return True
+    for line in stale:
+        return_value.append_message(run_report.say(line, run_report.HELD))
+    go_on = forms.alert(
+        "The server's FFE push does not match the model:\n\n{}\n\n"
+        "A blueprint is built from the last FFE push, not from the model as it is now. Cancel, push the FFE, then export "
+        "the blueprint again.\n\nExport anyway?".format("\n".join(stale)),
+        title="Roommate - FFE push required first", yes=True, no=True, warn_icon=True)
+    return bool(go_on)
+
+
 @_finishing("blueprint export")
 def blueprint_export_entry(doc, uiapp, output, forms):
     """The BLUEPRINT push, in one window (`room_m.blueprint_export_window`).
@@ -736,6 +779,10 @@ def blueprint_export_entry(doc, uiapp, output, forms):
         prefs.save_section("blueprints", blueprint_export_form.to_save(project, choice["filter"], choice["rule"]))
         return_value.append_message("Phase '{}'".format(choice["phase"]))
         plan = choice["plan"]
+        if not _ffe_out_of_date(project, selected_doc, choice["phase"], plan, return_value, forms):
+            return_value.append_message(run_report.say(
+                "Cancelled: push the FFE first, then export the blueprint again.", run_report.CANCELLED))
+            return return_value
 
         total = len(plan)
         done = 0
