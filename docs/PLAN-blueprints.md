@@ -28,8 +28,7 @@ rooms (`create_rls_set`).
 (replacing is decided to be a removal plus an add, not an action of its own); **removing a ledger-placed item is built (2026-12-10; run in Revit 2026-12-13, House A WC 01.11)**; a mirrored copy (left out on purpose, decision 7);
 view template in the sheet export; for a set of rooms, item tags, hidden walls and the title block's real drawable area.
 
-**To discuss:** a populate task is made on the tasks page and an update on the blueprints page, which reads as two places
-for one job (raised 2026-12-06).
+**Decided 2026-12-23:** populate and update tasks are made on the blueprints page, not the tasks page (which lists them).
 
 ## Why it is staged
 

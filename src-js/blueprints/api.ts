@@ -21,6 +21,7 @@ import type {
   ItemOverride,
   Mapping,
   UpdateMode,
+  Made,
   Point,
   ProjectRow,
   ResolveResponse,
@@ -152,10 +153,17 @@ export const auditView = (project: string, assignmentId: string) =>
 export const settle = (project: string, assignmentId: string, action: "keep" | "leave_out" | "undo", itemId: string) =>
   send<unknown>("POST", `${base(project)}/assignments/${encodeURIComponent(assignmentId)}/deviation`, { action, item_id: itemId });
 
+/** Queue a `populate_room` task per assignment: the blueprint's items (and, asked for, its sheets) put in the room. */
+export const makePopulate = (
+  project: string,
+  assignmentIds: string[],
+  options: { overwrite_layout: boolean; create_rls: boolean; overwrite_rls: boolean },
+) => send<Made[]>("POST", `${base(project)}/tasks`, { kind: "populate_room", assignment_ids: assignmentIds, ...options });
+
 /** Queue an `update_room` task per assignment (the Tasks page's own request). `onlyItems` limits it to those layout items,
  *  and names an item a person took out by hand to be added again. */
 export const queueUpdates = (project: string, assignmentIds: string[], mode: UpdateMode, dryRun: boolean, onlyItems: string[] = []) =>
-  send<{ subject: string; room_name: string; refused?: string }[]>("POST", `${base(project)}/tasks`, {
+  send<Made[]>("POST", `${base(project)}/tasks`, {
     kind: "update_room",
     assignment_ids: assignmentIds,
     mode,

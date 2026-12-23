@@ -22,6 +22,7 @@ import { Assign } from "./Assign.js";
 import { leftText, movePlan } from "./approve.js";
 import { Compliance } from "./Compliance.js";
 import { Impact } from "./Impact.js";
+import { MakeTasks } from "./MakeTasks.js";
 import { BlueprintList } from "./BlueprintList.js";
 import { Canvas } from "./Canvas.js";
 import { ItemTable } from "./ItemTable.js";
@@ -69,6 +70,7 @@ export function App() {
   const [assigning, setAssigning] = useState(false);
   const [updating, setUpdating] = useState(false);
   const [comparing, setComparing] = useState(false);
+  const [making, setMaking] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -118,6 +120,7 @@ export function App() {
     setRows(null);
     setPanel("none");
     setAssigning(false);
+    setMaking(false);
     if (projectId) void refreshRows(projectId);
   }, [projectId, refreshRows]);
 
@@ -140,6 +143,7 @@ export function App() {
     setNotice(null);
     setPanel("none");
     setAssigning(false);
+    setMaking(false);
     try {
       show(await api.getBlueprint(projectId, id));
     } catch (e) {
@@ -357,6 +361,8 @@ export function App() {
 
         {comparing && projectId && blueprint ? (
           <Compliance project={projectId} blueprint={blueprint} onClose={() => setComparing(false)} />
+        ) : making && projectId && blueprint ? (
+          <MakeTasks project={projectId} blueprint={blueprint} onClose={() => setMaking(false)} />
         ) : updating && projectId && blueprint ? (
           <Impact
             project={projectId}
@@ -436,6 +442,14 @@ export function App() {
                       onClick={() => setUpdating(true)}
                     >
                       Update assigned rooms
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!!pendingView || dirty}
+                      title={pendingView ? "Accept the pending revision first" : dirty ? "Save the changes first" : "Make populate or update tasks for the rooms this blueprint is assigned to"}
+                      onClick={() => setMaking(true)}
+                    >
+                      Populate / update rooms
                     </button>
                     {dirty ? (
                       <span className="dirty">

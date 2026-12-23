@@ -1,9 +1,10 @@
 // The tasks page, served at /tasks/.
 //
 // Left: the project's tasks, newest first, narrowed by model and by state. Right: the selected task
-// (what Revit is told, the findings, and each attempt with what the session said), or the panel that
-// makes tasks. A person can dismiss a task or put it back in the queue; making, dismissing and
-// resending are the only writes. A Revit session asks for and reports tasks over its own endpoints,
+// (what Revit is told, the findings, and each attempt with what the session said). A person can dismiss
+// a task or put it back in the queue; dismissing and resending are the only writes here. **Populate and update
+// tasks are made on the blueprints page** (`blueprints/MakeTasks.tsx`), beside the blueprint and its rooms, and room
+// layout sheet tasks in the viewer's RLS tool; this page lists and reads what they made. A Revit session asks for and reports tasks over its own endpoints,
 // so the list is read again every few seconds to show what it did.
 //
 // A task is a RECORD (plan decision 21): it holds what Revit is told as of when it was made. The
@@ -13,13 +14,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import * as api from "./api.js";
 import { persistSelection, seedProjectId } from "../ui/common.js";
-import { MakeTasks } from "./MakeTasks.js";
 import { TaskDetail } from "./TaskDetail.js";
 import { TaskList } from "./TaskList.js";
 import { MultiPanel, useSelection } from "../ui/Selection.js";
 import { canDismiss, canResend, roomsLabel, shownTasks } from "./model.js";
 import { sheetStatus, type SheetStatus } from "./sheetPreviews.js";
-import type { AssignmentRow, Made, ProjectRow, Task, TaskState, TaskSummary, ViewportMovesBody, CameraAimsBody } from "./types.js";
+import type { ProjectRow, Task, TaskState, TaskSummary, ViewportMovesBody, CameraAimsBody } from "./types.js";
 import { message } from "../ui/api.js";
 
 const POLL_MS = 8000;
@@ -37,9 +37,7 @@ export function App() {
   const [filter, setFilter] = useState("");
   // What each queued sheet task looks like against its paper, keyed by task and stamped with the `updated_at` it was read at.
   const [status, setStatus] = useState<ReadonlyMap<string, SheetStatus & { at: string }>>(new Map());
-  const [making, setMaking] = useState(false);
   const selection = useSelection();
-  const [assignments, setAssignments] = useState<AssignmentRow[]>([]);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -68,7 +66,6 @@ export function App() {
   useEffect(() => {
     setRows(null);
     setSelected(null);
-    setMaking(false);
     setModel("");
     setStatus(new Map());
     if (!projectId) return;
@@ -105,12 +102,6 @@ export function App() {
     for (let i = 0, n = Math.min(LOOK_AT_ONCE, queue.length); i < n; i += 1) void worker();
   }, [projectId, rows, status]);
 
-  // What the make panel offers, read when it opens.
-  useEffect(() => {
-    if (!making || !projectId) return;
-    api.listAssignments(projectId).then(setAssignments).catch((e: unknown) => setError(message(e)));
-  }, [making, projectId]);
-
   // Keep the open task in step with the list: the session may have reported on it.
   const updatedAt = rows?.find((r) => r.id === selected?.id)?.updated_at;
   useEffect(() => {
@@ -122,7 +113,6 @@ export function App() {
     if (!projectId) return;
     setError(null);
     setNotice(null);
-    setMaking(false);
     try {
       setSelected(await api.getTask(projectId, id));
     } catch (e) {
@@ -199,12 +189,6 @@ export function App() {
       return n;
     });
 
-  const made = (list: Made[]) => {
-    const ok = list.filter((m) => m.task).length;
-    setNotice(`Made ${ok} task${ok === 1 ? "" : "s"}${list.length > ok ? `, ${list.length - ok} refused` : ""}.`);
-    if (projectId) void refresh(projectId);
-  };
-
   return (
     <>
       <header>
@@ -248,12 +232,6 @@ export function App() {
           shown={shown}
           filter={filter}
           onFilter={setFilter}
-          onMake={() => {
-            selection.setMulti(false);
-            setMaking(true);
-            setSelected(null);
-            setNotice(null);
-          }}
         />
         <main>
           {error ? <p className="banner error">{error}</p> : null}
@@ -275,12 +253,10 @@ export function App() {
                 Dismiss {ticked.filter((t) => canDismiss(t.state)).length}
               </button>
             </MultiPanel>
-          ) : making && projectId ? (
-            <MakeTasks project={projectId} assignments={assignments} onMade={made} onClose={() => setMaking(false)} />
           ) : selected ? (
             <TaskDetail task={selected} busy={busy} onDismiss={() => void act("dismiss")} onResend={() => void act("resend")} onMoveViewports={(b) => void moveViewports(b)} onAimCameras={(b) => void aimCameras(b)} />
           ) : (
-            <p className="hint empty">Choose a task on the left, or make some.</p>
+            <p className="hint empty">Choose a task on the left. Tasks are made on the blueprints page.</p>
           )}
         </main>
       </div>

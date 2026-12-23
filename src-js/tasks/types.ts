@@ -191,30 +191,12 @@ export interface RoomRow {
   level_id: string;
 }
 
-export interface AssignmentRow {
-  id: string;
-  blueprint_id: string;
-  blueprint_name: string | null;
-  revision: number;
-  room: { model_id: string; room_id: string };
-  room_name: string;
-  blueprint_missing: boolean;
-}
-
 export interface SheetRow {
   id: string;
   sheet_number: string;
   sheet_name: string;
   document_title: string;
   room?: { model_id: string; room_id: string };
-}
-
-/** What happened to one room of a make request: the task made, or why not. */
-export interface Made {
-  subject: string;
-  room_name: string;
-  task?: TaskSummary;
-  refused?: string;
 }
 
 /** The body of the aim request: EVERY heading the task should keep (a view not named looks the template's way). */

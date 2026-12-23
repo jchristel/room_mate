@@ -432,5 +432,4 @@ Still open:
 
 ## To do
 
-- **After the Revit-side problems are solved: discuss where a populate task is made.** It is made on the tasks page, while "Update
-  assigned rooms" is on the blueprints page, which reads as two places for one job (raised 2026-12-06).
+- **Decided 2026-12-23: populate and update tasks are made on the blueprints page** (`blueprints/MakeTasks.tsx`, the "Populate / update rooms" button, beside "Update assigned rooms"), for the rooms the open blueprint is assigned to. The Tasks page lists and reads them and no longer makes any.

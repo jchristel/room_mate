@@ -361,3 +361,10 @@ export interface BlueprintImpact {
 }
 
 export type UpdateMode = "items" | "locations";
+
+/** What happened to one room of a make-tasks request: the task made, or why not. */
+export interface Made {
+  subject: string;
+  room_name: string;
+  refused?: string;
+}
