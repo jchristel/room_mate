@@ -66,6 +66,7 @@ export interface PlanAppearance {
   spaces?: { line?: string | null } | undefined;
   ceilings?: { line?: string | null } | undefined;
   floors?: { line?: string | null } | undefined;
+  walls?: { line?: string | null } | undefined;
 }
 
 /** Everything needed to draw a level. Mirrors the appearance context plus the

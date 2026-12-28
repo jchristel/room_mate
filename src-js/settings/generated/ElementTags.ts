@@ -9,4 +9,4 @@ import type { TagSettings } from "./TagSettings";
  * an element response carries its properties and the page already does that lookup.
  * Every entity has the same two questions, so one shape serves all four.
  */
-export type ElementTags = { ffe: TagSettings, spaces: TagSettings, ceilings: TagSettings, floors: TagSettings, };
+export type ElementTags = { ffe: TagSettings, spaces: TagSettings, ceilings: TagSettings, floors: TagSettings, walls: TagSettings, };

@@ -418,7 +418,7 @@ export function newZone(id: string, from?: ZoneRow): ZoneRow {
     showLabels: from?.showLabels ?? true,
     showRouteTags: from?.showRouteTags ?? false,
     showReachTags: from?.showReachTags ?? false,
-    tags: from ? { ...from.tags } : { ffe: false, spaces: false, ceilings: false, floors: false },
+    tags: from ? { ...from.tags } : { ffe: false, spaces: false, ceilings: false, floors: false, walls: false },
     pickable: from
       ? { ...from.pickable }
       : { room: true, door: true, window: true, item: true, space: false, ceiling: false, floor: false, wall: false, area: true },

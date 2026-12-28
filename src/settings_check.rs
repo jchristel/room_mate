@@ -66,6 +66,7 @@ fn references(settings: &Settings) -> Vec<Reference> {
         ("spaces", SnapshotKind::Spaces, &h.spaces),
         ("ceilings", SnapshotKind::Ceilings, &h.ceilings),
         ("floors", SnapshotKind::Floors, &h.floors),
+        ("walls", SnapshotKind::Walls, &h.walls),
     ] {
         if let Some(name) = name {
             add("hover", format!("hover.{key}"), kind, name);
@@ -77,6 +78,7 @@ fn references(settings: &Settings) -> Vec<Reference> {
         ("spaces", SnapshotKind::Spaces, &t.spaces),
         ("ceilings", SnapshotKind::Ceilings, &t.ceilings),
         ("floors", SnapshotKind::Floors, &t.floors),
+        ("walls", SnapshotKind::Walls, &t.walls),
     ] {
         for field in &tag.fields {
             add("tags", format!("tags.{key}"), kind, field);

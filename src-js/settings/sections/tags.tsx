@@ -21,6 +21,7 @@ const ENTITIES: readonly { key: keyof ElementTags; label: string; fallback: stri
   { key: "spaces", label: "Spaces", fallback: ACCENT, placeholder: "Actual Supply Airflow" },
   { key: "ceilings", label: "Ceilings", fallback: INK, placeholder: "Type Mark" },
   { key: "floors", label: "Floors", fallback: INK, placeholder: "Type Mark" },
+  { key: "walls", label: "Walls", fallback: INK, placeholder: "Type Mark" },
 ];
 
 export function TagsSection({

@@ -139,9 +139,7 @@ function elementOf(pick: PlanPick): { id: string; properties?: Record<string, { 
  * tier and no layer payload, so it stops at the instance.
  */
 function hoverText(pick: PlanPick): string {
-  // A wall has no hover setting yet (settings are per entity and walls have no entry), so it reads as its name.
-  const key = hoverKeyOf(pick.kind);
-  const name = key === "walls" ? undefined : getState().hoverProperties[key];
+  const name = getState().hoverProperties[hoverKeyOf(pick.kind)];
   if (!name) return labelOf(pick);
   const element = elementOf(pick);
   // A room has no type tier and no layer payload -- it comes from `/rooms` --

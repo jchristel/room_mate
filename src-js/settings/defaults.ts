@@ -86,5 +86,6 @@ export const defaultSettings = (): Required<Omit<Settings, NoDefault>> & Pick<Se
     spaces: { fields: ["$name"] },
     ceilings: { fields: ["$type_name"] },
     floors: { fields: ["$type_name"] },
+    walls: { fields: ["$type_name"] },
   },
 });

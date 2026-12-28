@@ -951,7 +951,7 @@ export class GlPlanRenderer implements PlanRenderer {
     // A wall no room names is drawn the same as one that does: an exterior wall is still a wall.
     const wallFillBatch = new FillBatch();
     const wallLineBatch = new LineBatch();
-    const wallInk = pal.ink;
+    const wallInk = overrideOr(app.walls?.line, pal[LAYER_THEME_COLOUR.walls]);
     const wallFill = mixColour(pal.paper, wallInk, WALL_FILL_INK_SHARE);
     for (const wall of this.#activeWalls()) {
       for (const piece of wall.polygons ?? []) {
@@ -1366,6 +1366,7 @@ export class GlPlanRenderer implements PlanRenderer {
     if (request.ffe) one("ffe", placeElementTags("ffe", this.#activeFfe(), request.ffe, baseFont), request.ffe);
     if (request.spaces) one("spaces", placeElementTags("spaces", this.#activeSpaces(), request.spaces, baseFont), request.spaces);
     if (request.floors) one("floors", placeElementTags("floors", this.#activeFloors(), request.floors, baseFont), request.floors);
+    if (request.walls) one("walls", placeElementTags("walls", this.#activeWalls(), request.walls, baseFont), request.walls);
     if (request.ceilings) one("ceilings", placeElementTags("ceilings", this.#activeCeilings(), request.ceilings, baseFont), request.ceilings);
   }
 

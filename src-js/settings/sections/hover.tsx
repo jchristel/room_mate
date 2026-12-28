@@ -28,6 +28,7 @@ const ENTITIES: readonly { key: keyof HoverProperties; label: string; placeholde
   { key: "spaces", label: "Spaces", placeholder: "Actual Supply Airflow" },
   { key: "ceilings", label: "Ceilings", placeholder: "Height Offset From Level" },
   { key: "floors", label: "Floors", placeholder: "Type Mark" },
+  { key: "walls", label: "Walls", placeholder: "Type Mark" },
 ];
 
 export function HoverSection({

@@ -18,7 +18,7 @@ import { MARKER_SIZE } from "./gl/itemGlyph.js";
 import { placeLabel } from "./labelPlacement.js";
 import type { Ceiling, Item, Loop, Room, Space } from "./types.js";
 
-export type TagEntity = "ffe" | "spaces" | "ceilings" | "floors";
+export type TagEntity = "ffe" | "spaces" | "ceilings" | "floors" | "walls";
 
 /** What a zone asks of the renderer for one entity's tags. `text` is the page's
  *  resolution of the settings' fields for one element; an element it returns nothing
@@ -34,6 +34,7 @@ export interface TagsRequest {
   spaces?: TagRequest<Space> | undefined;
   ceilings?: TagRequest<Ceiling> | undefined;
   floors?: TagRequest<Ceiling> | undefined;
+  walls?: TagRequest<Ceiling> | undefined;
 }
 
 /** One tag, placed: the centre of its text block in the flipped plan space. */
