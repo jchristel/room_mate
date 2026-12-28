@@ -45,7 +45,11 @@ pub fn list(projects_dir: &Path, project: &str) -> Result<Vec<BlueprintSummary>,
         if path.extension().is_none_or(|x| x != "json") {
             continue;
         }
-        out.push(BlueprintSummary::from(&read(&path)?));
+        let bytes = std::fs::read(&path).map_err(internal)?;
+        out.push(
+            BlueprintSummary::from_file_bytes(&bytes)
+                .map_err(|e| BlueprintError::Internal(anyhow::anyhow!("{} is not a blueprint: {e}", path.display())))?,
+        );
     }
     out.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()).then_with(|| a.id.cmp(&b.id)));
     Ok(out)
