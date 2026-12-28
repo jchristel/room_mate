@@ -98,6 +98,7 @@ pub(super) fn read_elements(
         Entity::Windows => read_openings::<WindowPayload>(state, scope, OpeningKind::Windows),
         Entity::Ceilings => read_surfaces::<CeilingPayload>(state, scope),
         Entity::Floors => read_surfaces::<FloorPayload>(state, scope),
+        Entity::Walls => read_surfaces::<WallPayload>(state, scope),
         Entity::Ffe => read_items(state, scope),
         Entity::Spaces => read_spaces(state, scope),
     }
@@ -174,6 +175,10 @@ pub(super) fn read_openings<P: crate::contract::OpeningEnvelope + serde::de::Des
 /// Ceilings and floors, whose attribution is geometric and carries the three
 /// fractions plus the width the tolerance is expressed in. All four ride every
 /// row, because which of them matters is the consumer's policy.
+///
+/// **Walls take the same read with no measures**: their room link is the one Revit authored (the room's boundary
+/// names the wall), so the server measured nothing, and the 0.0 `service::surfaces` carries for them must not
+/// reach a column as if it were a finding.
 pub(super) fn read_surfaces<P: surfaces::SurfacePayloadKind>(
     state: &AppState,
     scope: &ReportScope<'_>,
@@ -191,12 +196,16 @@ pub(super) fn read_surfaces<P: surfaces::SurfacePayloadKind>(
                     .map(|room| Attribution {
                         model_id: room.model_id.clone(),
                         room_id: room.room_id.clone(),
-                        measures: BTreeMap::from([
-                            ("overlap_area", number(room.overlap_area)),
-                            ("fraction_of_element", number(room.fraction_of_element)),
-                            ("fraction_of_room", number(room.fraction_of_room)),
-                            ("mean_width", number(room.mean_width)),
-                        ]),
+                        measures: if P::KIND == surfaces::SurfaceKind::Walls {
+                            BTreeMap::new()
+                        } else {
+                            BTreeMap::from([
+                                ("overlap_area", number(room.overlap_area)),
+                                ("fraction_of_element", number(room.fraction_of_element)),
+                                ("fraction_of_room", number(room.fraction_of_room)),
+                                ("mean_width", number(room.mean_width)),
+                            ])
+                        },
                     })
                     .collect();
                 let level = names_of(&names, &surface.model_id);

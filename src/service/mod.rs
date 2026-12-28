@@ -110,6 +110,7 @@ pub(crate) fn scope_cursor(
 
     let index = state.model_index().map_err(ServiceError::Internal)?;
     let registry = state.settings();
+    entity_scope::require_milestone(&registry, project, milestone)?;
 
     // The plan the read itself opens, per kind -- not a second derivation of it.
     // See `entity_scope::plan_reads` for why that is the correctness property
