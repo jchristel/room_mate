@@ -182,6 +182,70 @@ pub struct BlueprintSummary {
     pub sheets: usize,
 }
 
+/// The fields of a blueprint file a summary reads, and nothing else.
+///
+/// **Why a list does not deserialize a `Blueprint`**: a blueprint file holds every revision whole (outline, items, doors) plus
+/// each pending push with its bundle, and a list wants a name, a count and a few ids. Building all of it for 21 blueprints (10 MB
+/// on House A) cost 140 ms to answer 8 KB, measured 2026-12-28 on a debug build. Here a revision is its number and the
+/// `excluded` flag of each item, a pending push is only counted, and the rest of the file is skipped as it is read, never built.
+/// The file stays the one source: there is no index to go stale, and a file copied in by hand is listed like any other.
+///
+/// Kept equal to `From<&Blueprint>` by `test_a_summary_read_from_a_file_equals_the_one_built_from_the_blueprint`: a field
+/// added to the summary has to be added to both, and that test is what says so.
+#[derive(Deserialize)]
+struct SummaryFile {
+    id: String,
+    name: String,
+    taken_at: String,
+    #[serde(default)]
+    source: Option<SourceRoom>,
+    #[serde(default)]
+    pushed_from: Vec<SourceRoom>,
+    current_revision: u32,
+    #[serde(default = "yes")]
+    in_use: bool,
+    revisions: Vec<RevisionSummary>,
+    #[serde(default)]
+    pending: Vec<serde::de::IgnoredAny>,
+}
+
+#[derive(Deserialize)]
+struct RevisionSummary {
+    number: u32,
+    items: Vec<ItemSummary>,
+}
+
+#[derive(Deserialize)]
+struct ItemSummary {
+    #[serde(default)]
+    excluded: bool,
+}
+
+impl BlueprintSummary {
+    /// The summary of a blueprint file's bytes, without building the blueprint. See `SummaryFile`.
+    pub fn from_file_bytes(bytes: &[u8]) -> Result<Self, serde_json::Error> {
+        let f: SummaryFile = serde_json::from_slice(bytes)?;
+        let items = f
+            .revisions
+            .iter()
+            .find(|r| r.number == f.current_revision)
+            .map_or(0, |r| r.items.iter().filter(|i| !i.excluded).count());
+        Ok(BlueprintSummary {
+            id: f.id,
+            name: f.name,
+            taken_at: f.taken_at,
+            revit_rooms: f.source.iter().chain(&f.pushed_from).cloned().collect(),
+            source: f.source,
+            current_revision: f.current_revision,
+            in_use: f.in_use,
+            revisions: f.revisions.len(),
+            pending: f.pending.len(),
+            items,
+            sheets: 0,
+        })
+    }
+}
+
 impl From<&Blueprint> for BlueprintSummary {
     fn from(b: &Blueprint) -> Self {
         BlueprintSummary {
@@ -364,6 +428,66 @@ mod tests {
             "a rejected revision's sheets and tags are dropped"
         );
         assert!(rejected.pending[0].bundle.is_some(), "the other one still waits");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// The list reads a file through `SummaryFile`, not as a `Blueprint`, so the two answers must agree on every field: through
+    /// a second revision, an excluded item in the current one, a revision that is not current, and pending pushes (one with a
+    /// bundle), and for a file written before `in_use`, `pushed_from` and `pending` existed.
+    #[test]
+    fn test_a_summary_read_from_a_file_equals_the_one_built_from_the_blueprint() {
+        let dir = temp_dir("summary-file");
+        let v1 = create(&dir, "p1", create_req("A", 3)).unwrap();
+        let bundle = serde_json::json!({ "sheets": [] });
+        let push_req = |n| PushRequest {
+            room: None,
+            origin: None,
+            note: None,
+            bundle: Some(bundle.clone()),
+            content: content(n),
+        };
+        push(&dir, "p1", &v1.id, push_req(2)).unwrap();
+        let pushed = push(&dir, "p1", &v1.id, push_req(4)).unwrap();
+        let added = add_revision(
+            &dir,
+            "p1",
+            &v1.id,
+            AddRevisionRequest {
+                base: pushed.taken_at.clone(),
+                note: None,
+                make_current: false,
+                content: content(5),
+            },
+        )
+        .unwrap();
+        assert_eq!((added.revisions.len(), added.pending.len(), added.current_revision), (2, 2, 1));
+
+        let mut blueprint = load(&dir, "p1", &v1.id).unwrap();
+        blueprint.revisions[0].content.items[1].excluded = true;
+        let bytes = serde_json::to_vec(&blueprint).unwrap();
+        let from_file = BlueprintSummary::from_file_bytes(&bytes).unwrap();
+        assert_eq!(from_file, BlueprintSummary::from(&blueprint));
+        assert_eq!(
+            (from_file.items, from_file.revisions, from_file.pending),
+            (2, 2, 2),
+            "the excluded item is not counted"
+        );
+
+        // An old file: none of the fields added since are present.
+        let mut old: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        for key in ["in_use", "pushed_from", "pending", "rejected", "last_pending_id"] {
+            old.as_object_mut().unwrap().remove(key);
+        }
+        let old_bytes = serde_json::to_vec(&old).unwrap();
+        let old_blueprint: Blueprint = serde_json::from_slice(&old_bytes).unwrap();
+        assert_eq!(
+            BlueprintSummary::from_file_bytes(&old_bytes).unwrap(),
+            BlueprintSummary::from(&old_blueprint)
+        );
+        assert!(
+            BlueprintSummary::from_file_bytes(b"{\"id\":").is_err(),
+            "a corrupt file is an error, not a gap"
+        );
         std::fs::remove_dir_all(&dir).ok();
     }
 
