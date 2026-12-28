@@ -23,9 +23,10 @@ export const DEFAULT_TAG_SETTINGS: TagSettings = {
   spaces: { fields: ["$name"] },
   ceilings: { fields: ["$type_name"] },
   floors: { fields: ["$type_name"] },
+  walls: { fields: ["$type_name"] },
 };
 
-export const TAG_ENTITIES: readonly TagEntity[] = ["ffe", "spaces", "ceilings", "floors"];
+export const TAG_ENTITIES: readonly TagEntity[] = ["ffe", "spaces", "ceilings", "floors", "walls"];
 
 type Bag = Record<string, { value?: string } | undefined> | undefined;
 

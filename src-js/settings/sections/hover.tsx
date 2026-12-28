@@ -5,15 +5,13 @@
 // this floor", and seven rows answered side by side is what makes that one
 // decision instead of seven.
 //
-// **Free text, not a picker, and the empty state says why.** The server knows
-// the ROOM property vocabulary — that is the datalist the room label and the
-// comparison fields use — and knows nothing about a door's or a ceiling's,
-// because those live in the element reads rather than in settings. Offering
-// the room list against every row would suggest names that cannot work; so
-// every row is typed, and a name nothing carries costs the reader the feature
-// rather than the tooltip.
+// **Free text with suggestions.** Each row suggests the property names its OWN entity's stored data carries
+// (`/api/settings/projects/{id}/property-names`), never the room list: a room's names against a door row would
+// suggest names that cannot work. The box stays free text, since a name nothing carries costs the reader the
+// feature rather than the tooltip, and an entity with nothing stored (or an old snapshot without a property
+// dictionary) simply has no suggestions.
 
-import { Block, Field, TextInput, Warn } from "../fields.js";
+import { Block, entityListId, Field, TextInput, Warn } from "../fields.js";
 import type { HoverProperties, Settings } from "../types.js";
 
 const EMPTY: HoverProperties = {};
@@ -28,6 +26,7 @@ const ENTITIES: readonly { key: keyof HoverProperties; label: string; placeholde
   { key: "spaces", label: "Spaces", placeholder: "Actual Supply Airflow" },
   { key: "ceilings", label: "Ceilings", placeholder: "Height Offset From Level" },
   { key: "floors", label: "Floors", placeholder: "Type Mark" },
+  { key: "walls", label: "Walls", placeholder: "Type Mark" },
 ];
 
 export function HoverSection({
@@ -61,6 +60,7 @@ export function HoverSection({
             <TextInput
               value={hover[e.key] ?? ""}
               size={24}
+              list={entityListId(e.key)}
               placeholder={e.placeholder}
               title={`The property a hover over ${e.label.toLowerCase()} reads out. Blank follows the name, then the id.`}
               onChange={(v) => set(e.key, v)}

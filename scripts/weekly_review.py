@@ -328,7 +328,7 @@ def check_mcp_parity(findings: Findings) -> None:
     # not derivable from names (`/areas` -> `get_hierarchy_areas`).
     mapping = {
         "/rooms": "get_rooms", "/doors": "get_doors", "/windows": "get_windows", "/ffe": "get_ffe",
-        "/spaces": "get_spaces", "/ceilings": "get_ceilings", "/floors": "get_floors",
+        "/spaces": "get_spaces", "/ceilings": "get_ceilings", "/floors": "get_floors", "/walls": "get_walls",
         "/projects": "list_projects",
         "/projects/{id}/buildings": "list_buildings", "/projects/{id}/validation": "get_validation",
         "/projects/{id}/snapshots": "list_snapshots", "/projects/{id}/milestones": "list_milestones",
@@ -345,6 +345,7 @@ def check_mcp_parity(findings: Findings) -> None:
         "/api/settings/projects": "list_project_settings",
         "/api/settings/projects/{id}": "get_project_settings",
         "/api/settings/resolve/{id}": "resolve_project_settings",
+        "/api/settings/projects/{id}/property-names": "list_property_names",
         "/projects/{id}/blueprints": "list_blueprints",
         "/projects/{id}/blueprints/capture": "capture_blueprint",
         "/projects/{id}/blueprints/{blueprint}": "get_blueprint",
@@ -367,6 +368,8 @@ def check_mcp_parity(findings: Findings) -> None:
         "/projects/{id}/sheets/{sheet}": "get_sheet",
         "/projects/{id}/sheets/{sheet}/elevations": "get_sheet_elevations",
         "/projects/{id}/reports/columns": "list_report_columns",
+        "/api/filters/projects/{project}": "list_saved_filter_sets",
+        "/api/filters/projects/{project}/{set}": "get_saved_filter_set",
         "/api/reports/projects/{project}": "list_saved_reports",
         "/api/reports/projects/{project}/{report}": "get_saved_report",
     }

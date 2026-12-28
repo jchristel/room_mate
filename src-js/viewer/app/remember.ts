@@ -42,7 +42,7 @@ export function adoptProject(projectId: string): void {
         colourPlan: z.colourPlan !== null && offered(z.colourPlan) ? z.colourPlan : (now[i] ?? now[0])?.colourPlan ?? null,
       })),
     );
-    setState({ roomContents: { ...getState().roomContents, ...saved.roomContents } });
+    setState({ roomContents: { ...getState().roomContents, ...saved.roomContents }, filters: saved.filters });
   }
   last = JSON.stringify(snapshotView(getState()));
   if (!wired) {

@@ -20,7 +20,7 @@
 #
 #
 
-"""Translate a run's duHast CEILING or FLOOR exports onto their v1 contracts,
+"""Translate a run's duHast CEILING, FLOOR or WALL exports onto their v1 contracts,
 and push them -- written once and bound to an entity by `SurfacePush`.
 
 Ceilings were the only slab for one entity's worth of time, and this was
@@ -159,7 +159,7 @@ def pieces_from_polygon(polygons):
 
 
 def translate_surface(element, offsets):
-    """Map one duHast ceiling or floor object onto the contract's `Surface`.
+    """Map one duHast ceiling, floor or wall object onto the contract's `Surface`.
 
     **Never returns None.** `translate_room` drops an unplaced room because
     there is nothing to draw and nothing else a room contributes; a slab with no
@@ -170,7 +170,7 @@ def translate_surface(element, offsets):
     type_props = element.get("type_properties", {}) or {}
     level = element.get("level", {}) or {}
 
-    return {
+    surface = {
         "id": str(props.get("id", "unknown")),
         "level_id": str(level.get("id", "unknown")),
         # NOT `level.get("offset_from_level")`. duHast carries that, but as
@@ -186,6 +186,12 @@ def translate_surface(element, offsets):
         "type_id": str(type_props.get("id")) if type_props.get("id") is not None else None,
         "type_name": None,
     }
+    # A WALL's own field: the rooms whose boundary it is, as Revit's room boundary segments name them. Left
+    # off a ceiling or floor (duHast puts none on them), so those pushes are byte for byte what they were.
+    bounding_rooms = element.get("bounding_room_ids")
+    if bounding_rooms:
+        surface["bounds_rooms"] = [str(room_id) for room_id in bounding_rooms]
+    return surface
 
 
 def translate(push, run_envelope, entries):

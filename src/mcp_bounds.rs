@@ -58,7 +58,7 @@ impl Sizes {
 
 /// Rooms, and the rooms of the adjacency graph: a full room is outline, properties and joins.
 pub const ROOM_SIZES: Sizes = Sizes { summary: (1000, 5000), full: (100, 500) };
-/// Doors, windows, FF&E, spaces, ceilings, floors.
+/// Doors, windows, FF&E, spaces, ceilings, floors, walls.
 pub const ELEMENT_SIZES: Sizes = Sizes { summary: (500, 2000), full: (50, 200) };
 /// A list of authored records or project facts: no summary form, so both forms are one size.
 pub const LIST_SIZES: Sizes = Sizes { summary: (200, 1000), full: (200, 1000) };
@@ -89,6 +89,7 @@ pub const TOOL_KINDS: &[(&str, Kind)] = &[
     ("get_spaces", Kind::PagedDetail),
     ("get_ceilings", Kind::PagedDetail),
     ("get_floors", Kind::PagedDetail),
+    ("get_walls", Kind::PagedDetail),
     ("get_adjacency", Kind::PagedDetail),
     ("build_report", Kind::Paged),
     ("list_projects", Kind::Paged),
@@ -102,6 +103,7 @@ pub const TOOL_KINDS: &[(&str, Kind)] = &[
     ("list_sheets", Kind::Paged),
     ("list_tag_rules", Kind::Paged),
     ("list_saved_reports", Kind::Paged),
+    ("list_saved_filter_sets", Kind::Paged),
     ("get_validation", Kind::Cut),
     ("capture_blueprint", Kind::Document),
     ("compare_milestones", Kind::Document),
@@ -114,6 +116,28 @@ pub const TOOL_KINDS: &[(&str, Kind)] = &[
     ("get_reach", Kind::Document),
     ("get_reference_snapshot", Kind::Document),
     ("get_saved_report", Kind::Document),
+    ("get_saved_filter_set", Kind::Document),
+    ("save_filter_set", Kind::Document),
+    ("delete_saved_filter_set", Kind::Document),
+    ("save_report", Kind::Document),
+    ("delete_saved_report", Kind::Document),
+    ("save_connections", Kind::Document),
+    ("assign_blueprint", Kind::Document),
+    ("assign_blueprint_to_rooms", Kind::Document),
+    ("delete_assignment", Kind::Document),
+    ("settle_assignment_deviation", Kind::Document),
+    ("update_blueprint", Kind::Document),
+    ("add_blueprint_revision", Kind::Document),
+    ("accept_pending_revision", Kind::Document),
+    ("reject_pending_revision", Kind::Document),
+    ("import_tag_rules", Kind::Document),
+    ("delete_tag_rule", Kind::Document),
+    ("delete_sheet", Kind::Document),
+    ("accept_sheet_push", Kind::Document),
+    ("reject_sheet_push", Kind::Document),
+    ("update_project_settings", Kind::Document),
+    ("create_project", Kind::Document),
+    ("activate_pending_snapshot", Kind::Document),
     ("get_sheet", Kind::Document),
     ("get_sheet_elevations", Kind::Document),
     ("get_stack_candidates", Kind::Document),
@@ -130,6 +154,7 @@ pub const TOOL_KINDS: &[(&str, Kind)] = &[
     ("diff_blueprint", Kind::Document),
     ("impact_blueprint", Kind::Document),
     ("resolve_project_settings", Kind::Document),
+    ("list_property_names", Kind::Document),
     ("suggest_sheets", Kind::Document),
     ("solve_sheets", Kind::Document),
     ("preview_rls", Kind::Document),

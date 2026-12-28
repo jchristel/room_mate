@@ -42,12 +42,13 @@ Served by the server at `http://127.0.0.1:5151`. Six pages.
 
 **Also**
 
-- Layers for all seven entities, each with a panel; colour plans, hover, room labels
+- Layers for all eight entities, each with a panel; colour plans, hover, room labels
   and element tags; a click on stacked elements lists them.
 - A QA band that says whether the project reconciles, hierarchy-area rollups and the
   adjacency (shared wall) graph.
 - Routes between rooms (with object width and height), open areas, vertical links,
   passages and **reach** (a walking-distance heat map): [details](docs/ROUTES-AND-CONNECTIONS.md).
+- **Filters**: rules made in the viewer that colour or hide elements of any layer and colour the rooms that hold them, applied to the plan and the SVG export; kept in the browser, and savable to the project to share.
 - Search, a data grid that frames its room, and **Export SVGs** of any level with the zone's layers.
 
 ### `/reports/` — reports
@@ -143,12 +144,12 @@ not been run in Revit: [docs/EXTRACTOR.md](docs/EXTRACTOR.md).
 
 ## 3. The MCP servers
 
-Two read-only [MCP](https://modelcontextprotocol.io) servers, so an assistant such as
+Two [MCP](https://modelcontextprotocol.io) servers, so an assistant such as
 Claude Code can answer questions about RoomMate and compare it with live dRofus data.
 
 - **RoomMate** ([`src/bin/mcp/`](src/bin/mcp/), `mcp.exe`): one tool per read route,
   over stdio or, for a shared server on a closed network, HTTP (`--http`) behind a
-  Host check and an optional token. Its one write is uploading a reference CSV.
+  Host check and an optional token. Its writes are off unless `--allow-writes` (saved reports and filter sets, connections, blueprint assignments and revisions, tag rules, library sheets, project settings; every attempt is audited) and an uploaded reference CSV; nothing Revit pushes can be written.
 - **dRofus** ([`crates/drofus-mcp`](crates/drofus-mcp)): 89 read tools over the dRofus
   Project API, authenticated by an API key. **Standalone**: it depends on nothing else
   here and can be copied out as its own repository. Not yet tried against the live service.
@@ -159,11 +160,11 @@ Setup for Claude Code and Claude Desktop: [docs/mcp-host-setup.md](docs/mcp-host
 
 One Rust binary ([`src/`](src)) that serves the pages and the API.
 
-- **Ingest** of the seven entities as a versioned JSON contract ([`src/contract/`](src/contract)).
+- **Ingest** of the eight entities as a versioned JSON contract ([`src/contract/`](src/contract)).
 - **Storage** of immutable snapshots per model, with milestones.
 - **Joins and rules**: reference data (any number of sources), the project's
   classification hierarchy, area policy, and attribution of openings, items, ceilings
-  and floors to rooms.
+  and floors to rooms (walls carry the rooms Revit says they bound).
 - **Geometry**: areas, adjacency, room location, routing and reach, blueprint resolving.
 - **Authored data**: blueprints, assignments, tasks, the sheet library, tag rules, connections.
 - **Room layout sheets worked out for Revit**: a library sheet stores the outline of the room

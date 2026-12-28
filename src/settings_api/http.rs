@@ -64,6 +64,20 @@ pub async fn http_get_project(
     Ok(Json(ProjectSettingsResponse { file, settings, findings }))
 }
 
+/// `GET /api/settings/projects/{id}/property-names`: the property names each entity's stored data carries, for the
+/// settings page's suggestion lists (hover, element tags).
+///
+/// One list per entity, keyed by the entity's label (`rooms`, `doors`, ..., `walls`), from the same read the
+/// settings check makes. An entity with nothing stored, or whose names cannot be told (a snapshot written before
+/// the property dictionary), has an EMPTY list, which the page reads as "free text, no suggestions": never an error.
+pub async fn http_get_property_names(
+    State(state): State<Shared>,
+    UrlPath(project_id): UrlPath<String>,
+) -> Json<std::collections::BTreeMap<&'static str, Vec<String>>> {
+    let names = crate::settings_check::property_names(&state, &project_id);
+    Json(names)
+}
+
 /// `GET /api/settings/resolve/{id}` — the viewer's read-only, default-falling-
 /// back variant of `http_get_project`. Same response shape; only the lookup
 /// differs (`resolve_project_file`). The viewer, which holds a payload id that

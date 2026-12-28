@@ -92,6 +92,12 @@ export function readPalette(root: HTMLElement): PlanPalette {
   };
 }
 
+/** `a` mixed toward `b` by `share` (0 is `a`, 1 is `b`), opaque: for a fill that must not show through itself. */
+export function mixColour(a: Rgba, b: Rgba, share: number): Rgba {
+  const mix = (x: number, y: number) => x + (y - x) * share;
+  return [mix(a[0], b[0]), mix(a[1], b[1]), mix(a[2], b[2]), 1];
+}
+
 /** Multiply a colour's alpha — how `.dim` (opacity 0.15) is expressed when
  *  opacity is not a thing a vertex has. */
 export function withAlpha(c: Rgba, a: number): Rgba {

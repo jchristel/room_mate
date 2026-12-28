@@ -223,5 +223,6 @@ export function paintLevel(
   if (t?.ffe && opts.ffe) addElementTags(svg, "ffe", placeElementTags("ffe", opts.ffe, t.ffe, baseFont), t.ffe);
   if (t?.spaces && opts.spaces) addElementTags(svg, "spaces", placeElementTags("spaces", opts.spaces, t.spaces, baseFont), t.spaces);
   if (t?.floors && opts.floors) addElementTags(svg, "floors", placeElementTags("floors", opts.floors, t.floors, baseFont), t.floors);
+  if (t?.walls && opts.walls) addElementTags(svg, "walls", placeElementTags("walls", opts.walls, t.walls, baseFont), t.walls);
   if (t?.ceilings && opts.ceilings) addElementTags(svg, "ceilings", placeElementTags("ceilings", opts.ceilings, t.ceilings, baseFont), t.ceilings);
 }

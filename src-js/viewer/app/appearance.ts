@@ -32,6 +32,7 @@ export interface ViewerAppearance extends PlanAppearance {
   spaces?: WithSelection<NonNullable<PlanAppearance["spaces"]>> | undefined;
   ceilings?: WithSelection<NonNullable<PlanAppearance["ceilings"]>> | undefined;
   floors?: WithSelection<NonNullable<PlanAppearance["floors"]>> | undefined;
+  walls?: WithSelection<NonNullable<PlanAppearance["walls"]>> | undefined;
   /** The blueprint box's colour: drawn by the page's overlay, not by GL. */
   blueprint_box?: string | null | undefined;
 }
@@ -54,6 +55,7 @@ export interface HoverProperties {
   spaces?: string | null;
   ceilings?: string | null;
   floors?: string | null;
+  walls?: string | null;
 }
 
 interface ResolvedSettings {
@@ -92,6 +94,7 @@ export function applySelectionColours(appearance: ViewerAppearance): void {
   set("--sel-spaces", appearance.spaces?.selection);
   set("--sel-ceilings", appearance.ceilings?.selection);
   set("--sel-floors", appearance.floors?.selection);
+  set("--sel-walls", appearance.walls?.selection);
 }
 
 /**

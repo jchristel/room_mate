@@ -22,6 +22,7 @@ const KINDS: readonly { kind: SelectionKind; label: string }[] = [
   { kind: "space", label: "Spaces" },
   { kind: "ceiling", label: "Ceilings" },
   { kind: "floor", label: "Floors" },
+  { kind: "wall", label: "Walls" },
 ];
 
 export function SelectionFilter({ zone }: { zone: ZoneRow }) {

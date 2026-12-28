@@ -23,9 +23,26 @@ mcp.exe --server-settings <server.toml> --project-settings <projects-dir> [--ser
   reads, so the two front doors see identical data. Their own relative paths
   (storage root, seed) resolve against the settings file's directory, so absolute
   paths here work regardless of the host's working directory.
-- `--server-url` — only used by the one mutating tool (`upload_drofus`), which
-  forwards to the running HTTP server (the single writer). Read-only tools need no
+- `--server-url` — only used by the mutating tools (`upload_reference` and the write tools
+  below), which forward to the running HTTP server (the single writer). Read tools need no
   HTTP server at all.
+- `--allow-writes` — turns on the **write tools**: saved reports and filter sets (`save_report`,
+  `delete_saved_report`, `save_filter_set`, `delete_saved_filter_set`); `save_connections` (zones,
+  links, routes, passages, reaches); blueprint assignments (`assign_blueprint`,
+  `assign_blueprint_to_rooms`, `delete_assignment`, `settle_assignment_deviation`) and blueprints
+  (`update_blueprint`, `add_blueprint_revision`, `accept_pending_revision`,
+  `reject_pending_revision`); tag rules (`import_tag_rules`, `delete_tag_rule`); the sheet library
+  (`delete_sheet`, `accept_sheet_push`, `reject_sheet_push`); and project policy
+  (`update_project_settings`, `create_project`, `activate_pending_snapshot`). **Off by default, over stdio as well**: a model changing a
+  project is your decision, not something spawning the process implies. Each write is forwarded to
+  the HTTP server, which validates and stores it, and every attempt (allowed or refused) is a line
+  in `<project settings>/audit/mcp-writes.jsonl`. What Revit pushes (rooms, doors, windows, FF&E,
+  spaces, ceilings, floors, walls, and the blueprints and sheets Revit sends) has no write tool; the
+  tools that decide on a pending Revit push (accept, reject, activate) say in their description that
+  the user must have asked. A blueprint cannot be made or deleted from here, and room tasks (which
+  make a Revit session change a model) are not offered yet.
+  A settings change keeps a backup of the file it replaces; the MCP process reads settings once at
+  start, so restart it to see them.
 - **stdout is the JSON-RPC transport; logs go to stderr.** Don't wrap the command
   in anything that prints to stdout.
 

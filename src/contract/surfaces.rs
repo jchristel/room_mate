@@ -1,4 +1,4 @@
-//! The **surface record**: one ceiling or one floor, and everything about a
+//! The **surface record**: one ceiling, one floor or one wall, and everything about a
 //! push of them that does not name the entity.
 //!
 //! Ceilings and floors are the two entities whose room association is
@@ -128,6 +128,15 @@ pub struct Surface {
     /// The type name, when the export carried one.
     #[serde(default)]
     pub type_name: Option<String>,
+
+    /// **Walls only.** The ids of the rooms of the SAME model whose boundary this wall is, as Revit's
+    /// `Room.GetBoundarySegments` names it (the room's own computation, so authored, never derived here).
+    /// Empty for a ceiling or a floor, and for a wall no room names, which is a reported state: an
+    /// exterior wall bounds no room of its model. A room id is unique only within a model, so these are
+    /// ids of this record's own model. A room in another model bounded by this wall is not listed (the
+    /// segment names the link instance there); that join is not made.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bounds_rooms: Vec<String>,
 }
 
 /// One piece of a surface's plan footprint: an outer ring and its holes.

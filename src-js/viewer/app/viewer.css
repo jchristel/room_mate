@@ -79,6 +79,27 @@
   .fields-panel.hidden { display: none; }
   .fields-panel .fields-actions { margin-bottom: 0.4rem; display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; }
   .fields-panel .fields-actions a { color: var(--accent); font-size: 0.66rem; cursor: pointer; }
+  /* The filters editor: a wider panel than the checkbox menus, with its own row layout. */
+  .fields-panel:has(.filter-panel) { width: min(34rem, 92vw); max-height: 70vh; }
+  .filter-panel label { white-space: normal; }
+  .filter-empty { font-size: 0.7rem; margin: 0 0 0.5rem; max-width: 30rem; }
+  .filter-row { border: 1px solid var(--rule); padding: 0.4rem 0.5rem; margin-bottom: 0.45rem; }
+  .filter-row.off { opacity: 0.55; }
+  .filter-head, .filter-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; margin-top: 0.3rem; font-size: 0.7rem; }
+  .filter-head { margin-top: 0; }
+  .filter-name { flex: 1; min-width: 6rem; }
+  .filter-count { color: var(--accent); font-size: 0.66rem; white-space: nowrap; }
+  .filter-line.cond input[type=text] { width: 9rem; }
+  .filter-panel input[type=text], .filter-panel select {
+    font-family: var(--mono); font-size: 0.7rem; color: var(--ink); background: var(--paper); border: 1px solid var(--ink); padding: 0.15rem 0.3rem;
+  }
+  .filter-panel button.ctl { font-size: 0.68rem; padding: 0.1rem 0.4rem; }
+  .filter-saved { border-top: 1px solid var(--rule); margin: 0.5rem 0; padding-top: 0.4rem; }
+  .filter-saved-head { font-size: 0.66rem; letter-spacing: 0.06em; text-transform: uppercase; }
+  .filter-saved-name { flex: 1; font-size: 0.7rem; }
+  .filter-error { color: var(--error-ink, var(--accent)); }
+  .filter-actions { display: flex; align-items: center; gap: 0.6rem; }
+  .filter-note { font-size: 0.64rem; color: var(--rule); }
   .fields-panel label { display: block; font-size: 0.7rem; white-space: nowrap; cursor: pointer; }
 
   /* The zone grid. The 1px gap over a dark background is the hairline rule
@@ -359,6 +380,7 @@
   .plan-marks .surface-selected-mark.spaces { stroke: var(--sel-spaces, var(--accent)); }
   .plan-marks .surface-selected-mark.ceilings { stroke: var(--sel-ceilings, var(--accent)); }
   .plan-marks .surface-selected-mark.floors { stroke: var(--sel-floors, var(--accent)); }
+  .plan-marks .surface-selected-mark.walls { stroke: var(--sel-walls, var(--accent)); }
   /* A hovered element that is not a room: the pick menu's preview of an entry.
      A ring rather than a fill, because the element sits over a room and a fill
      would hide the room it is in. Thinner and fainter than the selection ring
@@ -374,6 +396,7 @@
   .plan-marks .pick-hover-mark.spaces { stroke: var(--sel-spaces, var(--accent)); }
   .plan-marks .pick-hover-mark.ceilings { stroke: var(--sel-ceilings, var(--accent)); }
   .plan-marks .pick-hover-mark.floors { stroke: var(--sel-floors, var(--accent)); }
+  .plan-marks .pick-hover-mark.walls { stroke: var(--sel-walls, var(--accent)); }
   /* No ROOM hover rule here on purpose. Room hover is a FILL, and a fill in this overlay
      sits above the canvas -- and so above the labels the canvas draws, hiding
      the label of the room being pointed at. It is drawn in the GL layer beneath

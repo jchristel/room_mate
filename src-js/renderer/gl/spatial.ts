@@ -29,7 +29,7 @@
 import Flatbush from "flatbush";
 import { roomBBox } from "../geometry.js";
 import type { Pick } from "../seam.js";
-import type { Ceiling, Door, Extent, Floor, Item, Loop, Point2D, Room, Space, WindowOpening } from "../types.js";
+import type { Ceiling, Door, Extent, Floor, Item, Loop, Point2D, Room, Space, Wall, WindowOpening } from "../types.js";
 
 /**
  * Winding-number-free even-odd test against one ring, in flipped space.
@@ -316,6 +316,7 @@ export interface PickLayers {
   spaces: SurfaceIndex<Space>;
   ceilings: SurfaceIndex<Ceiling>;
   floors: SurfaceIndex<Floor>;
+  walls: SurfaceIndex<Wall>;
 }
 
 /**
@@ -349,5 +350,7 @@ export function pickStack(layers: PickLayers, x: number, y: number): Pick[] {
     ...layers.spaces.at(x, y).map((space): Pick => ({ kind: "space", space })),
     ...layers.ceilings.at(x, y).map((ceiling): Pick => ({ kind: "ceiling", ceiling })),
     ...layers.floors.at(x, y).map((floor): Pick => ({ kind: "floor", floor })),
+    // Last: a wall lies BESIDE a room, not over it, so the order matters only where a ring layer is drawn across one.
+    ...layers.walls.at(x, y).map((wall): Pick => ({ kind: "wall", wall })),
   ];
 }

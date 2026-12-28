@@ -113,6 +113,7 @@ listing!(
     floors,
     tabled
 );
+listing!(surfaces::WallsResult, surfaces::SurfaceResponse, "walls", SURFACE_SUMMARY, walls, tabled);
 
 /// What to try when an element answer is too big to give.
 pub(super) const LISTING_ADVICE: &str =

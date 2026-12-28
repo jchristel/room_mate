@@ -3,7 +3,7 @@
 ASCII only, and no em-dashes: IronPython 2.7 will not parse a file containing one. Written so that CPython
 runs it too (`extractor/tests/test_export_form.py`); the window (`export_window`) only draws it.
 
-**One window for every export.** The entities (rooms, doors, windows, FF&E, spaces, ceilings, floors) are
+**One window for every export.** The entities (rooms, doors, windows, FF&E, spaces, ceilings, floors, walls) are
 check boxes, and what they share -- the server project, the phase, the models, and the whole model or
 chosen levels -- is asked once. A level choice is by NAME across the selected models (levels with the same
 name are the same storey, as elsewhere in the project) and becomes, per model, a `scope` of that model's own
@@ -23,6 +23,7 @@ ENTITIES = [
     ("cb_spaces", "spaces", "Spaces"),
     ("cb_ceilings", "ceilings", "Ceilings"),
     ("cb_floors", "floors", "Floors"),
+    ("cb_walls", "walls", "Walls (plan outlines and the rooms they bound)"),
 ]
 
 

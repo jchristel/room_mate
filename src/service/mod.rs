@@ -54,6 +54,7 @@ pub mod snapshots;
 pub mod spaces;
 pub mod stacking;
 pub mod surface_attribution;
+mod surface_footprint;
 pub mod surfaces;
 pub mod task_build;
 pub mod type_table;

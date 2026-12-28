@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DoorIndex, RoomIndex, SurfaceIndex, pickStack } from "./spatial.js";
 import { buildDoorGlyph } from "./doorGlyph.js";
 import type { Pick } from "../seam.js";
-import type { Ceiling, Door, Loop, Room, Space } from "../types.js";
+import type { Ceiling, Door, Loop, Room, Space, Wall } from "../types.js";
 
 /** Payload coordinates are Y-UP; the index works in flipped (Y-down) space, so
  *  a room authored at y=0..10 is queried at y=-10..0. Getting this backwards is
@@ -265,6 +265,7 @@ describe("RoomIndex", () => {
         { element: { id: "bulkhead" } as Ceiling, pieces: [[rect("", 0, 0, 12, 12).loops![0]!]] },
       ]),
       floors: new SurfaceIndex([{ element: { id: "slab" } as Ceiling, pieces: [[rect("", 0, 0, 20, 20).loops![0]!]] }]),
+      walls: new SurfaceIndex([{ element: { id: "partition" } as Wall, pieces: [[rect("", 0, 0, 20, 20).loops![0]!]] }]),
     };
 
     it("orders door, window, FF&E, room, space, ceiling, floor, smallest first within each", () => {
@@ -279,6 +280,7 @@ describe("RoomIndex", () => {
         "ceiling:bulkhead",
         "ceiling:soffit",
         "floor:slab",
+        "wall:partition",
       ]);
     });
 
@@ -301,6 +303,8 @@ describe("RoomIndex", () => {
 /** The id of whatever a pick found. */
 function idOf(p: Pick): string {
   switch (p.kind) {
+    case "wall":
+      return p.wall.id;
     case "door":
       return p.door.id;
     case "window":

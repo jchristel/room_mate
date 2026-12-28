@@ -71,6 +71,11 @@ ceilings?: OutlineAppearance,
  */
 floors?: OutlineAppearance, 
 /**
+ * Walls: the plan footprint. Only the outline colour is settable; the fill is always an opaque mix of that ink
+ * and the paper, so the pieces of one wall (which overlap) never show a seam.
+ */
+walls?: OutlineAppearance, 
+/**
  * The blueprint box: the outline a blueprint's items are written against, drawn in the
  * blueprint viewer (where its nodes are edited) and over the plan by the Blueprint tool.
  * Theme default: a blue, so it is never mistaken for the room outline it sits on.

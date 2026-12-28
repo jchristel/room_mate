@@ -56,6 +56,7 @@ describe("saveBody", () => {
             space_attachments: {},
             ceiling_attachments: {},
             floor_attachments: {},
+            wall_attachments: {},
           },
         ],
       }),

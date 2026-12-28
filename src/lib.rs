@@ -76,6 +76,7 @@ pub mod tasks_api;
 pub mod reports {
     pub use roommate_shared::reports::*;
 }
+pub mod filters_api;
 pub mod handlers;
 pub mod http_error;
 pub mod mcp_bounds;
@@ -94,3 +95,4 @@ pub mod sheets;
 pub mod sheets_api;
 pub mod state;
 pub mod storage;
+pub mod write_audit;

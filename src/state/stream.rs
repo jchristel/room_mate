@@ -184,7 +184,7 @@ impl AppState {
         key: &ModelKey,
         replaced_levels: &[String],
     ) -> anyhow::Result<Option<Carried>> {
-        use crate::contract::{CeilingPayload, FfePayload, FloorPayload, WindowPayload};
+        use crate::contract::{CeilingPayload, FfePayload, FloorPayload, WallPayload, WindowPayload};
         let Some(bytes) = self.store.get_latest_raw(kind, key)? else {
             return Ok(None);
         };
@@ -197,6 +197,7 @@ impl AppState {
             SnapshotKind::Spaces => carry!(b, SpacePayload, spaces, m, l, key),
             SnapshotKind::Ceilings => carry!(b, CeilingPayload, ceilings, m, l, key),
             SnapshotKind::Floors => carry!(b, FloorPayload, floors, m, l, key),
+            SnapshotKind::Walls => carry!(b, WallPayload, walls, m, l, key),
         }))
     }
 }

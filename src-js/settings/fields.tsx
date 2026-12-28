@@ -64,6 +64,9 @@ interface TextInputProps {
   title?: string;
 }
 
+/** The `<datalist>` id App draws for one entity's property names (hover, element tags). */
+export const entityListId = (entity: string): string => `entityPropertyOptions-${entity}`;
+
 export function TextInput({ value, onChange, size = 16, placeholder, list, readOnly, title }: TextInputProps) {
   return (
     <input

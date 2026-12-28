@@ -71,6 +71,7 @@ from room_m.exporters import ffe as ffe_exporter
 from room_m.exporters import spaces as spaces_exporter
 from room_m.exporters import ceilings as ceilings_exporter
 from room_m.exporters import floors as floors_exporter
+from room_m.exporters import walls as walls_exporter
 
 
 def _finishing(what):
@@ -106,6 +107,7 @@ FFE_BY_SPACE = "ffe_by_space"
 SPACES = "spaces"
 CEILINGS = "ceilings"
 FLOORS = "floors"
+WALLS = "walls"
 
 
 EntityExporter = namedtuple(
@@ -201,6 +203,11 @@ ENTITY_EXPORTERS = {
         export_model=floors_exporter.export_model,
         post_bucket=floors_exporter.post_bucket,
         stamp_envelope=floors_exporter.stamp_envelope,
+    ),
+    WALLS: EntityExporter(
+        export_model=walls_exporter.export_model,
+        post_bucket=walls_exporter.post_bucket,
+        stamp_envelope=walls_exporter.stamp_envelope,
     ),
 }
 
@@ -429,6 +436,23 @@ def floors_export_entry(doc, uiapp, output, forms):
     :rtype: Result
     """
     return export_entry(doc, uiapp, output, forms, entities=(FLOORS,))
+
+
+def walls_export_entry(doc, uiapp, output, forms):
+    """Push WALLS alone.
+
+    A wall carries its rooms already (the rooms whose boundary it is, read by duHast from the rooms' own
+    boundary segments), and the server takes those ids as they come, so a walls push cannot be too early: it
+    may arrive before its rooms. The phase filter is the range test (created at or before, not demolished
+    before), a wall duHast cannot measure is still pushed with an empty polygon, and a curtain wall or glass
+    balustrade (no solid) is pushed as its location line widened by half its width.
+
+    **Not run in Revit as a button**; the exporter was driven through a live session on House A.
+
+    :return: Result object with status and message.
+    :rtype: Result
+    """
+    return export_entry(doc, uiapp, output, forms, entities=(WALLS,))
 
 def _single_document(doc, forms, button_name):
     """The ONE document a sheet run works in, or None. `pick_document` is multiselect-capable;

@@ -35,7 +35,7 @@ import { AppearanceSection } from "./sections/appearance.js";
 import { AreasSection } from "./sections/areas.js";
 import { ColourPlansSection } from "./sections/colourPlans.js";
 import { HierarchySection } from "./sections/hierarchy.js";
-import { FindingsContext } from "./fields.js";
+import { entityListId, FindingsContext } from "./fields.js";
 import { HoverSection } from "./sections/hover.js";
 import { TagsSection } from "./sections/tags.js";
 import { IdentitySection } from "./sections/identity.js";
@@ -94,6 +94,8 @@ export function App() {
   const [labelsBySource, setLabelsBySource] = useState<Record<string, string[]>>({});
   const [statusBySource, setStatusBySource] = useState<Record<string, SourceStatus>>({});
   const [roomPropertyKeys, setRoomPropertyKeys] = useState<string[]>([]);
+  /** The property names each entity's stored data carries, for the hover and tag inputs. Empty means free text. */
+  const [entityPropertyKeys, setEntityPropertyKeys] = useState<Record<string, string[]>>({});
 
   const loadProjects = useCallback(async () => {
     try {
@@ -158,6 +160,13 @@ export function App() {
         setRoomPropertyKeys([...keys].sort());
       } catch {
         setRoomPropertyKeys([]);
+      }
+      try {
+        setEntityPropertyKeys(
+          await apiGet<Record<string, string[]>>(`/api/settings/projects/${encodeURIComponent(projectId)}/property-names`),
+        );
+      } catch {
+        setEntityPropertyKeys({});
       }
       for (const source of Object.keys(settings.sources.reference ?? {})) void loadSource(projectId, source);
     },
@@ -325,6 +334,13 @@ export function App() {
                   <option key={option} value={option} />
                 ))}
               </datalist>
+              {Object.entries(entityPropertyKeys).map(([entity, names]) => (
+                <datalist key={entity} id={entityListId(entity)}>
+                  {names.map((name) => (
+                    <option key={name} value={name} />
+                  ))}
+                </datalist>
+              ))}
               <datalist id={DATE_FORMAT_LIST_ID}>
                 {dateFormats.map((format) => (
                   <option key={format} value={format} />

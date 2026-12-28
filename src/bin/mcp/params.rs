@@ -310,6 +310,212 @@ pub(super) struct SavedReportParams {
     pub(super) report: String,
 }
 
+/// `list_saved_filter_sets` parameters.
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub(super) struct SavedFilterSetsParams {
+    /// Project id whose saved filter sets to list.
+    pub(super) project_id: String,
+    /// Entries per page (default 200, ceiling 1000).
+    #[serde(default)]
+    pub(super) limit: Option<usize>,
+    /// Entries to skip, for the next page: pass the answer's `next_offset`.
+    #[serde(default)]
+    pub(super) offset: Option<usize>,
+}
+
+/// `get_saved_filter_set` parameters.
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub(super) struct SavedFilterSetParams {
+    pub(super) project_id: String,
+    /// Filter set id, from `list_saved_filter_sets`.
+    pub(super) set: String,
+}
+
+/// `save_filter_set` parameters.
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub(super) struct SaveFilterSetParams {
+    pub(super) project_id: String,
+    /// What people call the set. The id is made from it, so an existing name replaces that set.
+    pub(super) name: String,
+    /// The filters, each an object, as `get_saved_filter_set` returns them. At most 40.
+    pub(super) filters: Vec<serde_json::Value>,
+}
+
+/// `save_report` parameters.
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub(super) struct SaveReportParams {
+    pub(super) project_id: String,
+    /// The report definition, as `get_saved_report` returns it. Its `id` is the file name.
+    pub(super) report: serde_json::Value,
+}
+
+/// `save_connections` parameters.
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub(super) struct SaveConnectionsParams {
+    pub(super) project_id: String,
+    /// The whole document as `list_connections` returns it, edited: `base` (the `taken_at` you read), `zones`,
+    /// `links`, and `routes`, `passages`, `reaches`. A list left out of `routes`, `passages` or `reaches` is KEPT;
+    /// `zones` and `links` left out are cleared, so always send them.
+    pub(super) document: serde_json::Value,
+}
+
+/// `assign_blueprint` parameters.
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub(super) struct AssignBlueprintParams {
+    pub(super) project_id: String,
+    pub(super) blueprint_id: String,
+    pub(super) room_id: String,
+    /// The room's model, when the room id is in several. Left out: looked up among the project's rooms.
+    #[serde(default)]
+    pub(super) model_id: Option<String>,
+    /// The revision to pin; left out, the blueprint's current one.
+    #[serde(default)]
+    pub(super) revision: Option<u32>,
+    #[serde(default)]
+    pub(super) note: Option<String>,
+    /// How the blueprint's items map onto this room, as `list_assignments` shows it. Left out: the default mapping.
+    #[serde(default)]
+    pub(super) mapping: Option<serde_json::Value>,
+    /// This room's changes to single items. Left out the room's existing ones are KEPT; `[]` clears them.
+    #[serde(default)]
+    pub(super) overrides: Option<Vec<serde_json::Value>>,
+    /// Items this room has that the blueprint does not. Left out the existing ones are KEPT; `[]` clears them.
+    #[serde(default)]
+    pub(super) additions: Option<Vec<serde_json::Value>>,
+}
+
+/// `assign_blueprint_to_rooms` parameters.
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub(super) struct AssignBlueprintManyParams {
+    pub(super) project_id: String,
+    pub(super) blueprint_id: String,
+    /// The rooms, by room id.
+    pub(super) room_ids: Vec<String>,
+    #[serde(default)]
+    pub(super) revision: Option<u32>,
+    #[serde(default)]
+    pub(super) note: Option<String>,
+}
+
+/// `delete_assignment` parameters.
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub(super) struct WriteAssignmentParams {
+    pub(super) project_id: String,
+    /// Assignment id, from `list_assignments`.
+    pub(super) assignment: String,
+}
+
+/// `settle_assignment_deviation` parameters.
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub(super) struct SettleDeviationParams {
+    pub(super) project_id: String,
+    pub(super) assignment: String,
+    /// `keep` (an item that moved stays where it stands), `leave_out` (the room no longer has the item) or `undo`
+    /// (take back what this room did to the item).
+    pub(super) action: String,
+    /// The blueprint item's id, from `audit_assignment`.
+    pub(super) item_id: String,
+}
+
+/// `update_blueprint` parameters.
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub(super) struct UpdateBlueprintParams {
+    pub(super) project_id: String,
+    pub(super) blueprint: String,
+    /// The blueprint's `taken_at` as you read it (`get_blueprint`); a save over a newer one is refused.
+    pub(super) base: String,
+    #[serde(default)]
+    pub(super) name: Option<String>,
+    /// Which revision new assignments use.
+    #[serde(default)]
+    pub(super) current_revision: Option<u32>,
+    /// False takes no new assignment and stops its sheets being suggested. A blueprint is never deleted.
+    #[serde(default)]
+    pub(super) in_use: Option<bool>,
+}
+
+/// `add_blueprint_revision` parameters.
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub(super) struct AddRevisionParams {
+    pub(super) project_id: String,
+    pub(super) blueprint: String,
+    /// The revision's content and `base` (the blueprint's `taken_at` as you read it), as `get_blueprint` shows a
+    /// revision: `outline` and `items`, plus optional `note` and `make_current` (default true).
+    pub(super) revision: serde_json::Value,
+}
+
+/// `accept_pending_revision` / `reject_pending_revision` parameters.
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub(super) struct DecidePendingParams {
+    pub(super) project_id: String,
+    /// Blueprint id, or sheet id for the sheet-library tools.
+    pub(super) item: String,
+    /// The pending revision's number, from `get_blueprint` (`pending`) or `get_sheet`.
+    pub(super) pending: u32,
+    /// The `taken_at` of what you read.
+    pub(super) base: String,
+}
+
+/// `import_tag_rules` parameters.
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub(super) struct ImportTagRulesParams {
+    pub(super) project_id: String,
+    /// The rules, as `get_tag_rule` returns them (the library page's Import file holds the same).
+    pub(super) rules: Vec<serde_json::Value>,
+}
+
+/// `delete_tag_rule` parameters.
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub(super) struct WriteTagRuleParams {
+    pub(super) project_id: String,
+    /// Rule id, from `list_tag_rules`.
+    pub(super) rule: String,
+}
+
+/// `delete_sheet` parameters.
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub(super) struct DeleteSheetParams {
+    pub(super) project_id: String,
+    /// Sheet id, from `list_sheets`.
+    pub(super) sheet: String,
+    /// The sheet's `taken_at` as you read it (`get_sheet`).
+    pub(super) base: String,
+}
+
+/// `update_project_settings` parameters.
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub(super) struct UpdateSettingsParams {
+    pub(super) project_id: String,
+    /// The TOP-LEVEL sections to change, each whole, as `get_project_settings` returns them, e.g.
+    /// `{"hover": {...}}`. A section sent replaces the stored one WHOLE; a section left out is kept. `project_id`
+    /// cannot change.
+    pub(super) settings: serde_json::Value,
+}
+
+/// `create_project` parameters.
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub(super) struct CreateProjectParams {
+    /// The new project's settings, whole (a model of one is `get_project_settings` of another project). Its
+    /// `project_id` becomes the file name and cannot clash with an existing project.
+    pub(super) settings: serde_json::Value,
+}
+
+/// `activate_pending_snapshot` parameters.
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub(super) struct ActivatePendingParams {
+    pub(super) project_id: String,
+    pub(super) model_id: String,
+}
+
+/// `delete_saved_report` parameters. Not `SavedReportParams`, whose project is named `project`: the write tools all say
+/// `project_id`, as most read tools do.
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub(super) struct DeleteReportParams {
+    pub(super) project_id: String,
+    /// Report id, from `list_saved_reports`.
+    pub(super) report: String,
+}
+
 /// `list_report_columns` parameters.
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
 pub(super) struct ReportColumnsParams {

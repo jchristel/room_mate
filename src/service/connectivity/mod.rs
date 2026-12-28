@@ -1397,6 +1397,7 @@ mod tests {
                 type_properties: Default::default(),
                 type_id: None,
                 type_name: None,
+                bounds_rooms: vec![],
             }
         }
 

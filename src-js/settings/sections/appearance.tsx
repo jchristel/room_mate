@@ -96,7 +96,7 @@ export function AppearanceSection({
   };
 
   const outlineRow = (
-    key: "spaces" | "ceilings" | "floors",
+    key: "spaces" | "ceilings" | "floors" | "walls",
     label: string,
     fallback: string,
     note: string,
@@ -211,6 +211,12 @@ export function AppearanceSection({
             "Floors",
             INK,
             "The floor ring. It draws in the room ink by default, like ceilings, and is told apart from both the room outline and the ceiling ring by its DOT, which is not settable here.",
+          )}
+          {outlineRow(
+            "walls",
+            "Walls",
+            INK,
+            "The wall outline. The fill is always an opaque mix of this colour and the paper, so it is not set separately.",
           )}
           <tr>
             <th scope="row">Blueprint box</th>
