@@ -205,7 +205,7 @@ the sliver rules since removed, and again after).
 ## Walls: the third surface variant, and the first whose room link is authored
 
 Walls ship from Revit to `/walls` (contract, ingest, storage, MCP `get_walls`, extractor, Export window, and the reports: a schedule or by room, the room being Revit's, so a wall offers no
-measures and one a report asks for is refused). **No viewer layer yet.** Ceilings, floors and walls export no `type_name` (`$type_id` and the type's properties are there).
+measures and one a report asks for is refused). **The viewer draws them** (a Layers-menu overlay, off by default; see `viewer.md`). Ceilings, floors and walls export no `type_name` (`$type_id` and the type's properties are there).
 Measured 2026-12-28 on House A's `Building_BF_Framing` (190 walls, 31 placed rooms), driven through an RBP live session on a Windows
 VM against a second server on a copied store.
 
