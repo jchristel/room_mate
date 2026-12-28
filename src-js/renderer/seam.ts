@@ -179,6 +179,12 @@ export interface PaintRequest {
   showFloors?: boolean | undefined;
 
   /**
+   * A colour for one element, from the viewer's plan filters: a CSS colour replaces the layer's own, `null` leaves it.
+   * Asked once per element at build time. Rooms are not here: a room's colour is `colourFor`.
+   */
+  elementColour?: ElementColours | undefined;
+
+  /**
    * Walls for this level, drawn as FILLED footprints under the rooms (the poche of the plan), each piece filled and
    * outlined. Painted beneath the room fills: a room's own boundary stops at the wall's finish face, so nothing
    * overlaps, and a wall drawn over a room would hide its edge.
@@ -234,6 +240,18 @@ export interface ReachLayer {
  * the two share `id` and `loops` and would otherwise be told apart by
  * duck-typing on a field that both may carry.
  */
+/** One layer's per-element colour. */
+export type ElementColour<E> = (element: E) => string | null;
+export interface ElementColours {
+  doors?: ElementColour<Door> | undefined;
+  windows?: ElementColour<WindowOpening> | undefined;
+  ffe?: ElementColour<Item> | undefined;
+  spaces?: ElementColour<Space> | undefined;
+  ceilings?: ElementColour<Ceiling> | undefined;
+  floors?: ElementColour<Floor> | undefined;
+  walls?: ElementColour<Wall> | undefined;
+}
+
 export type Pick =
   | { kind: "room"; room: Room }
   | { kind: "door"; door: Door }

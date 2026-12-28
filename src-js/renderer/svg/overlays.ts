@@ -23,6 +23,7 @@ import { pointsAttr } from "../geometry.js";
 import { buildDoorGlyph } from "../gl/doorGlyph.js";
 import { buildItemGlyph } from "../gl/itemGlyph.js";
 import { buildWindowGlyph } from "../gl/windowGlyph.js";
+import type { ElementColours } from "../seam.js";
 import type { Ceiling, Door, Floor, Item, Loop, Space, Wall, WindowOpening } from "../types.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -37,6 +38,8 @@ export interface OverlayLayers {
   ceilings?: readonly Ceiling[] | undefined;
   floors?: readonly Floor[] | undefined;
   walls?: readonly Wall[] | undefined;
+  /** The plan filters' per-element colours, as on screen. Written as inline style, which beats the class rule. */
+  elementColour?: ElementColours | undefined;
 }
 
 /** Glyph coordinates are computed, not read, so they carry float noise to 17
@@ -63,19 +66,25 @@ function group(svg: SVGElement, id: string): SVGElement {
   return g;
 }
 
-function path(g: SVGElement, tris: readonly number[], cls: string): void {
+function path(g: SVGElement, tris: readonly number[], cls: string, colour?: string | null): void {
   if (!tris.length) return;
   const p = g.ownerDocument.createElementNS(SVG_NS, "path");
   p.setAttribute("d", trianglesPath(tris));
   p.setAttribute("class", cls);
+  if (colour) p.style.fill = colour;
   g.appendChild(p);
 }
 
-function ring(g: SVGElement, loop: Loop, cls: string): void {
+function ring(g: SVGElement, loop: Loop, cls: string, colour?: string | null): void {
   if (!loop.points?.length) return;
   const p = g.ownerDocument.createElementNS(SVG_NS, "polygon");
   p.setAttribute("points", pointsAttr(loop));
   p.setAttribute("class", cls);
+  if (colour) {
+    p.style.stroke = colour;
+    // A wall is a filled footprint, so a filtered one is filled with its colour too (as on screen).
+    if (cls === "wall") p.style.fill = `color-mix(in srgb, ${colour} 55%, white)`;
+  }
   g.appendChild(p);
 }
 
@@ -85,10 +94,17 @@ function append(svg: SVGElement, g: SVGElement): void {
 
 /** Every ring of every piece. A ceiling or floor is a LIST of polygons whose
  *  pieces on a real project are genuinely disjoint, and a hole is a visible edge. */
-function surface(svg: SVGElement, id: string, cls: string, elements: readonly Ceiling[] | undefined): void {
+function surface<E extends Ceiling>(
+  svg: SVGElement,
+  id: string,
+  cls: string,
+  elements: readonly E[] | undefined,
+  colourOf?: ((element: E) => string | null) | undefined,
+): void {
   const g = group(svg, id);
   for (const element of elements ?? []) {
-    for (const piece of element.polygons ?? []) for (const loop of piece.loops ?? []) ring(g, loop, cls);
+    const colour = colourOf?.(element) ?? null;
+    for (const piece of element.polygons ?? []) for (const loop of piece.loops ?? []) ring(g, loop, cls, colour);
   }
   append(svg, g);
 }
@@ -98,14 +114,14 @@ function surface(svg: SVGElement, id: string, cls: string, elements: readonly Ce
 export function paintSurfaces(svg: SVGElement, layers: OverlayLayers): void {
   // Walls first: the poche sits under everything else drawn here. Their rooms are painted before this runs, so
   // in the file a wall lies OVER the room fills; the wall's `fill-opacity` is 1 only where it meets no room.
-  surface(svg, "walls", "wall", layers.walls);
-  surface(svg, "floors", "floor", layers.floors);
-  surface(svg, "ceilings", "ceiling", layers.ceilings);
+  surface(svg, "walls", "wall", layers.walls, layers.elementColour?.walls);
+  surface(svg, "floors", "floor", layers.floors, layers.elementColour?.floors);
+  surface(svg, "ceilings", "ceiling", layers.ceilings, layers.elementColour?.ceilings);
   // The OUTER ring only, as on screen: a space's holes are not drawn there.
   const spaces = group(svg, "spaces");
   for (const space of layers.spaces ?? []) {
     const outer = space.loops?.[0];
-    if (outer) ring(spaces, outer, "space");
+    if (outer) ring(spaces, outer, "space", layers.elementColour?.spaces?.(space));
   }
   append(svg, spaces);
 }
@@ -118,8 +134,9 @@ export function paintGlyphs(svg: SVGElement, layers: OverlayLayers): void {
   for (const door of layers.doors ?? []) {
     const glyph = buildDoorGlyph(door);
     if (!glyph) continue;
-    path(doors, glyph.rect, "door-rect");
-    path(doors, glyph.arrow.length ? glyph.arrow : glyph.cross, "door-mark");
+    const own = layers.elementColour?.doors?.(door);
+    path(doors, glyph.rect, "door-rect", own);
+    path(doors, glyph.arrow.length ? glyph.arrow : glyph.cross, "door-mark", own);
   }
   append(svg, doors);
 
@@ -127,8 +144,9 @@ export function paintGlyphs(svg: SVGElement, layers: OverlayLayers): void {
   for (const window of layers.windows ?? []) {
     const glyph = buildWindowGlyph(window);
     if (!glyph) continue;
-    path(windows, glyph.rect, "window-rect");
-    path(windows, glyph.symbol.length ? glyph.symbol : glyph.cross, "window-mark");
+    const own = layers.elementColour?.windows?.(window);
+    path(windows, glyph.rect, "window-rect", own);
+    path(windows, glyph.symbol.length ? glyph.symbol : glyph.cross, "window-mark", own);
   }
   append(svg, windows);
 
@@ -136,8 +154,9 @@ export function paintGlyphs(svg: SVGElement, layers: OverlayLayers): void {
   for (const item of layers.ffe ?? []) {
     const glyph = buildItemGlyph(item);
     if (!glyph) continue;
-    path(ffe, glyph.rect, "ffe-rect");
-    path(ffe, glyph.marker.concat(glyph.tick), "ffe-mark");
+    const own = layers.elementColour?.ffe?.(item);
+    path(ffe, glyph.rect, "ffe-rect", own);
+    path(ffe, glyph.marker.concat(glyph.tick), "ffe-mark", own);
   }
   append(svg, ffe);
 }

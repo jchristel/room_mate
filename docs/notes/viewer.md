@@ -176,6 +176,15 @@ Both were reported as five separate viewer bugs on a large real project and are 
   (`WALL_FILL_INK_SHARE`) and outlines every ring, UNDER the room fills: a wall's pieces overlap (one per layer or opening), so a translucent fill
   would be darker wherever two cross. **A wall's footprint is worked out at read time** (`service::surfaces::footprint_without`): its pieces are unioned (they overlap and abut, which drew a seam across every opening) and the door and window footprints on its storey are subtracted, since the plan shows the opening and not the wall. The stored pieces are untouched. The `/walls` ETag follows the walls only, so a door pushed alone is not seen by a client that already holds the walls. The SVG export draws a `walls` group. **Walls are selectable** (Select menu, default OFF; `wall` in `pickStack`, last, because a wall lies beside a room; the inspector is `SurfaceInspector`, which lists the rooms Revit says the wall bounds, with no overlap numbers, and has no hover-property setting yet, so hover shows the type name). Driven in Chromium 2026-12-28: click selects, orange mark, inspector. **Walls have the floors' settings** (`[hover] walls`, `[tags.walls]`, `[appearance.walls] line`/`selection`; the wall fill is not settable, since it is derived from the ink). A wall's tag is sized to its footprint, so on a thin wall it is tiny, like a floor's on a large project; and `type_name` is absent on House A walls, so the default `$type_name` prints nothing until a property is named. **Not done yet**:
   the room's "In this room" list (`bounds_rooms` is served, nothing reads it). The checkbox exists in the Layers menu, which is where the tests drive it.
+- **Plan filters** (`viewer/filters.ts` engine, `app/FilterMenu.tsx` editor, 2026-12-28): rules made in the viewer, not in settings, so the
+  effect is seen at once. A rule TESTS one layer (or the rooms) with ANDed property conditions (tiered lookup plus `$id`, `$name`, `$type_name`,
+  `$category`; operators is, is not, contains, empty, not empty, >, <) and then COLOURS, HIDES, or SHOWS ONLY the matches, or colours the
+  ROOMS holding any match (or none). Several apply at once in list order: later wins between colours, hide beats colour, a room rule beats the
+  colour plan. They are PAGE state (every zone applies them), kept **in this browser, per project, in the saved view** (`viewMemory`, `filters`),
+  not shared. A layer a rule names is fetched even when not drawn (`layerWanted`); evaluation is per storey, over what that storey loaded, on screen
+  (`Zone`) and in the SVG export (`buildLevelSvg`) alike, so the two agree. An element reaches its rooms through `owner_rooms` (its own model) or a
+  surface's `rooms`, never across models. **Not done**: spaces as a ROOM-style target (a space carries no room link), sharing filters, a legend on
+  the plan, OR within one filter (add another filter).
 - **Settings that name a property are checked against the data** (`settings_check`, logged
   once at startup and returned as `findings` on `GET /api/settings/projects/{id}`; the
   page puts a red triangle on the setting and its section). Room label, colour plans,

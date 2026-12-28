@@ -759,6 +759,9 @@ export class GlPlanRenderer implements PlanRenderer {
     // drawn, so what you can click is by construction what you can see. Two
     // computations here — one for the vertices, one for the hit target — is
     // how the two come to disagree about a door in a diagonal wall.
+    // The plan filters' colours, one function per layer. A usable colour replaces the layer's own for that element.
+    const app2 = this.#lastPaint.elementColour ?? {};
+    const pick = (css: string | null | undefined): Rgba | null => (css ? parseColour(css) : null);
     const doorBatch = new FillBatch();
     const doorLine = overrideOr(app.doors?.line, pal[LAYER_THEME_COLOUR.doors]);
     const doorFill = overrideOr(app.doors?.fill, pal[LAYER_THEME_COLOUR.doors]);
@@ -775,13 +778,14 @@ export class GlPlanRenderer implements PlanRenderer {
       // The alpha rides the override rather than being replaced by it: the
       // transparency is what stops a footprint hiding the room under it, which
       // is structural, not a shade anyone chose.
+      const own = pick(app2.doors?.(door));
       const rect = glyph.rect.length
-        ? doorBatch.pushTriangles(glyph.rect, withAlpha(doorFill, FOOTPRINT_ALPHA))
+        ? doorBatch.pushTriangles(glyph.rect, withAlpha(own ?? doorFill, FOOTPRINT_ALPHA))
         : null;
       // Arrow and cross are mutually exclusive by construction, so one range
       // covers whichever was drawn.
       const marks = glyph.arrow.length ? glyph.arrow : glyph.cross;
-      const glyphRange = marks.length ? doorBatch.pushTriangles(marks, doorLine) : null;
+      const glyphRange = marks.length ? doorBatch.pushTriangles(marks, own ?? doorLine) : null;
 
       doorEntries.push({ door, rect, glyph: glyphRange });
       pickable.push({ door, ring: glyph.pickRing, box: glyph.pick });
@@ -808,13 +812,14 @@ export class GlPlanRenderer implements PlanRenderer {
       // and drawing it at the origin would claim a position it does not have.
       if (!glyph) continue;
 
+      const own = pick(app2.windows?.(window));
       const rect = glyph.rect.length
-        ? windowBatch.pushTriangles(glyph.rect, withAlpha(windowFill, FOOTPRINT_ALPHA))
+        ? windowBatch.pushTriangles(glyph.rect, withAlpha(own ?? windowFill, FOOTPRINT_ALPHA))
         : null;
       // Symbol and cross are mutually exclusive by construction, so one range
       // covers whichever was drawn.
       const marks = glyph.symbol.length ? glyph.symbol : glyph.cross;
-      const glyphRange = marks.length ? windowBatch.pushTriangles(marks, windowLine) : null;
+      const glyphRange = marks.length ? windowBatch.pushTriangles(marks, own ?? windowLine) : null;
 
       windowEntries.push({ window, rect, glyph: glyphRange });
       pickableWindows.push({ door: window, ring: glyph.pickRing, box: glyph.pick });
@@ -837,13 +842,14 @@ export class GlPlanRenderer implements PlanRenderer {
       // `null` means no footprint AND no insertion point: nowhere to draw it.
       if (!glyph) continue;
 
+      const own = pick(app2.ffe?.(item));
       const rect = glyph.rect.length
-        ? ffeBatch.pushTriangles(glyph.rect, withAlpha(ffeFill, FOOTPRINT_ALPHA))
+        ? ffeBatch.pushTriangles(glyph.rect, withAlpha(own ?? ffeFill, FOOTPRINT_ALPHA))
         : null;
       // Marker and rectangle are mutually exclusive by construction; the tick
       // rides with whichever was drawn, so one range covers the marks.
       const marks = glyph.marker.concat(glyph.tick);
-      const glyphRange = marks.length ? ffeBatch.pushTriangles(marks, ffeLine) : null;
+      const glyphRange = marks.length ? ffeBatch.pushTriangles(marks, own ?? ffeLine) : null;
 
       ffeEntries.push({ item, rect, glyph: glyphRange });
       pickableFfe.push({ door: item as unknown as Door, ring: glyph.pickRing, box: glyph.pick });
@@ -887,7 +893,8 @@ export class GlPlanRenderer implements PlanRenderer {
     for (const space of this.#activeSpaces()) {
       const outer = space.loops?.[0];
       if (!outer?.points?.length) continue;
-      spaceBatch.push(ringSegments(outer.points.map(flip)), spaceLine, W_OUTLINE);
+      const own = pick(app2.spaces?.(space));
+      spaceBatch.push(ringSegments(outer.points.map(flip)), own ?? spaceLine, W_OUTLINE);
     }
     this.#spaceLines = spaceBatch.isEmpty ? null : spaceBatch.build();
 
@@ -912,6 +919,7 @@ export class GlPlanRenderer implements PlanRenderer {
     const ceilingBatch = new LineBatch();
     const ceilingLine = overrideOr(app.ceilings?.line, pal[LAYER_THEME_COLOUR.ceilings]);
     for (const ceiling of this.#activeCeilings()) {
+      const own = pick(app2.ceilings?.(ceiling)) ?? ceilingLine;
       // EVERY piece, and every ring of it. A ceiling is a list of polygons
       // because real ones arrive in genuinely disjoint pieces -- drawing only the
       // first would under-draw many, some by nearly all of their area. Holes
@@ -920,7 +928,7 @@ export class GlPlanRenderer implements PlanRenderer {
       for (const piece of ceiling.polygons ?? []) {
         for (const ring of piece.loops ?? []) {
           if (!ring.points?.length) continue;
-          ceilingBatch.push(ringSegments(ring.points.map(flip)), ceilingLine, W_OUTLINE);
+          ceilingBatch.push(ringSegments(ring.points.map(flip)), own, W_OUTLINE);
         }
       }
     }
@@ -934,10 +942,11 @@ export class GlPlanRenderer implements PlanRenderer {
     const floorBatch = new LineBatch();
     const floorLine = overrideOr(app.floors?.line, pal[LAYER_THEME_COLOUR.floors]);
     for (const floor of this.#activeFloors()) {
+      const own = pick(app2.floors?.(floor)) ?? floorLine;
       for (const piece of floor.polygons ?? []) {
         for (const ring of piece.loops ?? []) {
           if (!ring.points?.length) continue;
-          floorBatch.push(ringSegments(ring.points.map(flip)), floorLine, W_OUTLINE);
+          floorBatch.push(ringSegments(ring.points.map(flip)), own, W_OUTLINE);
         }
       }
     }
@@ -954,11 +963,14 @@ export class GlPlanRenderer implements PlanRenderer {
     const wallInk = overrideOr(app.walls?.line, pal[LAYER_THEME_COLOUR.walls]);
     const wallFill = mixColour(pal.paper, wallInk, WALL_FILL_INK_SHARE);
     for (const wall of this.#activeWalls()) {
+      // A filtered wall is filled with its colour: the poche is the wall, and an outline alone would not read.
+      const own = pick(app2.walls?.(wall));
+      const fillOf = own ? mixColour(pal.paper, own, 0.55) : wallFill;
       for (const piece of wall.polygons ?? []) {
-        if (piece.loops?.length) wallFillBatch.push({ loops: piece.loops } as unknown as Room, wallFill);
+        if (piece.loops?.length) wallFillBatch.push({ loops: piece.loops } as unknown as Room, fillOf);
         for (const ring of piece.loops ?? []) {
           if (!ring.points?.length) continue;
-          wallLineBatch.push(ringSegments(ring.points.map(flip)), wallInk, W_OUTLINE);
+          wallLineBatch.push(ringSegments(ring.points.map(flip)), own ?? wallInk, W_OUTLINE);
         }
       }
     }

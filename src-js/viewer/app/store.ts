@@ -14,6 +14,7 @@
 
 import type { BuildingRow, MilestoneRow, ProjectRow, RoomsPayload } from "./api.js";
 import type { ElementEntity } from "../elementUrls.js";
+import type { FilterRule } from "../filters.js";
 import type { ColourPlan } from "../colour.js";
 import type { ElementKind } from "../../renderer/seam.js";
 import type { FilterState } from "../properties.js";
@@ -203,6 +204,10 @@ export interface ViewerState {
    *  before the chooser existed until it is asked. Ticking one is also what
    *  FETCHES that layer when no zone draws it — see `layerWanted`. */
   roomContents: Readonly<Record<ContentsEntity, boolean>>;
+  /** The plan filters (`../filters.ts`): rules that colour or hide things and colour the rooms that hold them. PAGE
+   *  state, applied by every zone, and kept per project in the saved view. A rule naming a layer makes that layer
+   *  FETCH (`layerWanted`) without drawing it, since "rooms holding a ceiling" needs the ceilings. */
+  filters: readonly FilterRule[];
   /** The room search: one query, one field set, one match set for the page.
    *
    *  `matches` is `null` for NO QUERY and an empty set for a query that matched
@@ -348,6 +353,7 @@ const initial: ViewerState = {
   spacesModels: [],
   ffeModels: [],
   roomContents: { doors: true, windows: true, ffe: true, ceilings: false, floors: false, walls: false },
+  filters: [],
   layersRevision: 0,
   loadingLayers: {},
   roomsLoading: false,
@@ -520,6 +526,11 @@ export function setZoneSpacesModel(id: string, model: string): void {
   setState({ zones: state.zones.map((z) => (z.id === id ? { ...z, spacesModel: model } : z)) });
 }
 
+/** Replace the plan filters. The list is the whole answer: order is precedence. */
+export function setFilters(filters: readonly FilterRule[]): void {
+  setState({ filters });
+}
+
 /** Change which related types the room panel lists. */
 export function setRoomContents(entity: ContentsEntity, on: boolean): void {
   setState({ roomContents: { ...state.roomContents, [entity]: on } });
@@ -537,6 +548,7 @@ export function setRoomContents(entity: ContentsEntity, on: boolean): void {
  */
 export function layerWanted(entity: ElementEntity): boolean {
   if (state.zones.some((z) => z.layers[entity])) return true;
+  if (state.filters.some((f) => f.on && f.entity === entity)) return true;
   return entity !== "spaces" && state.roomContents[entity];
 }
 
