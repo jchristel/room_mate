@@ -491,6 +491,30 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
+    /// `head` says what `load` would, from the same file, and says `NotFound` for the same reason.
+    #[test]
+    fn test_a_head_is_the_name_and_current_revision_of_the_loaded_blueprint() {
+        let dir = temp_dir("head");
+        let v1 = create(&dir, "p1", create_req("Alpha", 2)).unwrap();
+        let added = add_revision(
+            &dir,
+            "p1",
+            &v1.id,
+            AddRevisionRequest { base: v1.taken_at.clone(), note: None, make_current: true, content: content(3) },
+        )
+        .unwrap();
+        let loaded = load(&dir, "p1", &v1.id).unwrap();
+        assert_eq!(
+            head(&dir, "p1", &v1.id).unwrap(),
+            BlueprintHead { name: loaded.name.clone(), current_revision: loaded.current_revision }
+        );
+        assert_eq!(added.current_revision, 2);
+        assert!(matches!(head(&dir, "p1", "ghost"), Err(BlueprintError::NotFound(_))));
+        assert!(matches!(load(&dir, "p1", "ghost"), Err(BlueprintError::NotFound(_))));
+        assert!(matches!(head(&dir, "p1", "../x"), Err(BlueprintError::Invalid(_))));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
     #[test]
     fn test_a_project_with_no_blueprints_lists_none() {
         let dir = temp_dir("empty");

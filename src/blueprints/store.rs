@@ -55,21 +55,43 @@ pub fn list(projects_dir: &Path, project: &str) -> Result<Vec<BlueprintSummary>,
     Ok(out)
 }
 
-pub(super) fn read(path: &Path) -> Result<Blueprint, BlueprintError> {
-    let bytes = std::fs::read(path).map_err(internal)?;
-    serde_json::from_slice(&bytes)
-        .map_err(|e| BlueprintError::Internal(anyhow::anyhow!("{} is not a blueprint: {e}", path.display())))
-}
-
 pub fn load(projects_dir: &Path, project: &str, id: &str) -> Result<Blueprint, BlueprintError> {
     let path = blueprint_path(projects_dir, project, id)?;
-    match std::fs::read(&path) {
-        Ok(_) => read(&path),
+    let bytes = read_bytes(&path, project, id)?;
+    parse(&path, &bytes)
+}
+
+/// A blueprint's file bytes, `NotFound` when there is none. One read: `load` used to read the file once to see it was
+/// there and a second time to parse it.
+fn read_bytes(path: &Path, project: &str, id: &str) -> Result<Vec<u8>, BlueprintError> {
+    match std::fs::read(path) {
+        Ok(bytes) => Ok(bytes),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             Err(BlueprintError::NotFound(format!("no blueprint {id:?} in project {project:?}")))
         }
         Err(e) => Err(internal(e)),
     }
+}
+
+fn parse(path: &Path, bytes: &[u8]) -> Result<Blueprint, BlueprintError> {
+    serde_json::from_slice(bytes)
+        .map_err(|e| BlueprintError::Internal(anyhow::anyhow!("{} is not a blueprint: {e}", path.display())))
+}
+
+/// What a read that only points at a blueprint needs of it: its name, and which revision is current.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct BlueprintHead {
+    pub name: String,
+    pub current_revision: u32,
+}
+
+/// A blueprint's `BlueprintHead`, without building the blueprint (`SummaryFile` says why a read should not).
+/// `NotFound` as for `load`.
+pub fn head(projects_dir: &Path, project: &str, id: &str) -> Result<BlueprintHead, BlueprintError> {
+    let path = blueprint_path(projects_dir, project, id)?;
+    let bytes = read_bytes(&path, project, id)?;
+    serde_json::from_slice(&bytes)
+        .map_err(|e| BlueprintError::Internal(anyhow::anyhow!("{} is not a blueprint: {e}", path.display())))
 }
 
 pub(super) fn now() -> String {
