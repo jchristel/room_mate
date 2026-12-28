@@ -29,7 +29,7 @@ mcp.exe --server-settings <server.toml> --project-settings <projects-dir> [--ser
 - `--allow-writes` — turns on the **write tools**: saved reports and filter sets (`save_report`,
   `delete_saved_report`, `save_filter_set`, `delete_saved_filter_set`); `save_connections` (zones,
   links, routes, passages, reaches); blueprint assignments (`assign_blueprint`,
-  `assign_blueprint_to_rooms`, `delete_assignment`, `settle_assignment_deviation`) and blueprints
+  `assign_blueprint_to_rooms`, `delete_assignment`, `settle_assignment_deviation`), room tasks (`dismiss_task` only: a task is what Revit later writes into the model, so no tool creates, re-sends or changes one) and blueprints
   (`update_blueprint`, `add_blueprint_revision`, `accept_pending_revision`,
   `reject_pending_revision`); tag rules (`import_tag_rules`, `delete_tag_rule`); the sheet library
   (`delete_sheet`, `accept_sheet_push`, `reject_sheet_push`); and project policy

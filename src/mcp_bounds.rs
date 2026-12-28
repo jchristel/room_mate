@@ -125,6 +125,7 @@ pub const TOOL_KINDS: &[(&str, Kind)] = &[
     ("assign_blueprint", Kind::Document),
     ("assign_blueprint_to_rooms", Kind::Document),
     ("delete_assignment", Kind::Document),
+    ("dismiss_task", Kind::Document),
     ("settle_assignment_deviation", Kind::Document),
     ("update_blueprint", Kind::Document),
     ("add_blueprint_revision", Kind::Document),
