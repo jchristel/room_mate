@@ -14,15 +14,21 @@ Each section below is the button's icon, then a four-sentence summary.
 
 Opens one window to push Revit data to the RoomMate server. Check what to export (rooms, doors, windows, FF&E by room or by space, spaces, ceilings, floors, walls), then choose the project, the phase, and either the whole model or only chosen levels. The phase is preselected from what the server already holds for those models, and your last project, choices and levels are remembered. Beside doors, windows and each FF&E row, **Include Shared Nested Families** decides whether a family nested in another one is pushed as an element of its own: off by default for doors and windows (a nested leaf or pane is not a door or a window), on by default for FF&E (the project setting then decides what reads show, and a create-RLS task can tag a nested part such as a shower rail). Off for FF&E means nested items are not sent at all. Either way, each door, window and FF&E item tells the server which shared nested families it holds, at every depth. A progress bar shows the work, each result is one readable line, and the run ends with a single Finished line.
 
+**Without the button**: `room_m.unattended.export_unattended(doc, project_id, entities=None, phase_name=None, levels=None, nested=None, docs=None)` makes the same push with the window's choices as arguments (a batch flow, or any script with a document open). Not yet run in Revit. The rules shared by all three unattended pushes are under *Without the button* in the Tasks section.
+
 ### <img src="../extractor/pyRevit/RoomMate.extension/duHast.tab/RoomMate.panel/Blueprint.pushbutton/Icon.png" alt="" width="40" align="absmiddle"> Blueprint
 
 Pushes a room and its room layout sheets to the server as a blueprint. Choose the project and phase, check the rooms, name each blueprint and pick its sheets by hand or with a matching rule such as "sheet number is part of room number". A room needs a sheet and a name before it can be pushed, and rows that share a blueprint name are shaded. The server captures the room's contents itself, so push the rooms and FF&E first; a name the project already has becomes a pending revision to accept in the viewer.
 
 *Before it pushes, it checks the project's settings on the server: with no **Tag type code** set, tags on items (FF&E) cannot be kept, so it warns and asks whether to push anyway.*
 
+**Without the button**: `room_m.unattended.blueprints_unattended(doc, project_id, phase_name, [{"room": id, "sheets": [numbers], "name": optional}])`. The window's rules hold (a room with no sheet is refused, a sheet goes to one room, names are unique). The FF&E freshness check is not made, so push the FFE in the same flow first. Not yet run in Revit.
+
 ### <img src="../extractor/pyRevit/RoomMate.extension/duHast.tab/RoomMate.panel/Sheets.pushbutton/Icon.png" alt="" width="40" align="absmiddle"> Sheets
 
 Sends the sheets you choose to the server's sheet library. A filter, "Check all matched" and a matching rule help choose the sheets and the rooms each one covers. The rooms supply the size, area and item count the sheet is ranked on later; none is linked to it as the room its views are read against. **The ticked rooms are also recorded by id**, which is what colours rooms with a sheet in the viewer ("Room sheets") and fills the `$sheets` report columns; sheets sent before this count for no room until sent again. **Tick the one room a sheet was made for**: its outline is stored with the sheet, and that is what carries the sheet's elevations, plan crop and turn to another room (a sheet with several rooms ticked, or none, carries none of them). A progress bar and one readable line per sheet report the result.
+
+**Without the button**: `room_m.unattended.sheets_unattended(doc, project_id, sheets=None, rooms_by_sheet=None)`: sheet numbers (None: all) and `{sheet number: [room ids]}`. Not yet run in Revit.
 
 ### <img src="../extractor/pyRevit/RoomMate.extension/duHast.tab/RoomMate.panel/Tasks.pushbutton/Icon.png" alt="" width="40" align="absmiddle"> Tasks
 
@@ -31,6 +37,8 @@ Carries out the room tasks the server holds for the open model. The window lists
 A **create RLS set** task (several adjacent rooms laid out together in the viewer's RLS set mode) makes all its sheets in one transaction group: one plan round every room, four elevations per room, a schedule per room and one 3D view, each viewport where the layout put it (measured from the sheet's bottom left corner). The sheets and the set's plan and 3D view are named by the **Sets of rooms** templates in RLS settings (falling back to the single-room ones); the elevations and schedules by the single-room templates, from their own room. Not yet run in Revit.
 
 **Without the button**: `room_m.room_mate.tasks_unattended(doc, project_id)` runs every queued task of a model with nobody asked, for a batch flow that opens models one after another (a Revit Batch Processor sample, `Modify_RoomMateTasks`, is in the SampleCode repository). Warned tasks are aborted unless `proceed_with_warnings` is set, incomplete RLS settings abort the create-RLS tasks, and the model is left unsaved for the flow to save. Not yet run in Revit.
+
+**Every unattended push** (`room_m.unattended`, `tasks_unattended`) is the button's own run with its questions turned into arguments: the choices are checked first, by the rules the windows apply (`room_m.unattended_choices`), and a wrong one is refused by name before anything is read or sent; then the code the button calls does the work. A question the button would put to a person is said and answered *no*. The model is read and never changed, except by Tasks. The server address is read from the document. Each returns duHast's `Result` and never raises.
 
 ### <img src="../extractor/pyRevit/RoomMate.extension/duHast.tab/RoomMate.panel/RlsSettings.pushbutton/Icon.png" alt="" width="40" align="absmiddle"> RLS settings
 

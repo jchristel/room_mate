@@ -60,16 +60,16 @@ export function LayerMenu({ zone }: { zone: ZoneRow }) {
             {layerToggleLabel(layer, zone.levelId)}
           </label>
           {/* A layer's tag: the text written on each element, sized to it. Offered for
-              the four layers that have a settings entry for it, and only while the
+              the layers that have a settings entry for it, and only while the
               layer is on, since text on an element nobody can see is a floating caption. */}
           {isTagEntity(layer.entity) && zone.layers[layer.entity] ? (
-            <label className="sub" title="Write each element's tag on it, as set in the project's Element tags">
+            <label title="Write each element's tag on it, as set in the project's Element tags">
               <input
                 type="checkbox"
                 checked={zone.tags[layer.entity]}
                 onChange={(e) => setZoneLayer(zone.id, { tags: { [layer.entity]: e.target.checked } })}
               />{" "}
-              Tags
+              {layer.label} tags
             </label>
           ) : null}
           {/* The services-model picker belongs to the Spaces entry, and only
