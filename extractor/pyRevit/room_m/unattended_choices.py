@@ -47,12 +47,19 @@ class QuietForms(object):
         return False
 
 
+# The two ways to identify FF&E fill the same list, and the window refuses both (`export_form.problems`); `Check all`
+# leaves the second out (`export_form.entities_all`). Found 2026-12-28: "every entity" here once pushed FF&E twice.
+FFE_BY_ROOM = "ffe"
+FFE_BY_SPACE = "ffe_by_space"
+
+
 def choose_entities(wanted, known):
     """`wanted` (a list of entity keys, or None for every one of `known`) in the order of `known`, and the keys that
-    are not entities. An empty choice is a problem: a run that pushes nothing is a mistake, not a run."""
+    are not entities. None is what `Check all` ticks: every entity but FF&E by space, the services-model alternative to
+    FF&E, since the two are never both wanted. An empty choice is a problem: a run that pushes nothing is a mistake."""
     known = list(known)
     if wanted is None:
-        return known, []
+        return [k for k in known if k != FFE_BY_SPACE], []
     wanted = [wanted] if hasattr(wanted, "lower") else list(wanted)
     unknown = [w for w in wanted if w not in known]
     if unknown:
@@ -60,6 +67,8 @@ def choose_entities(wanted, known):
     chosen = [k for k in known if k in wanted]
     if not chosen:
         return [], ["No entity was chosen."]
+    if FFE_BY_ROOM in chosen and FFE_BY_SPACE in chosen:
+        return [], ["FF&E is identified by room OR by space, not both: they fill the same list."]
     return chosen, []
 
 

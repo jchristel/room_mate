@@ -57,11 +57,22 @@ def begin(result=None, sink=None, title=None):
             pass  # no log is not a reason to lose a run
 
 
-def _lines_of(result):
+def messages_of(result):
+    """The lines a duHast `Result` holds. **`message_as_list` is a PROPERTY in the duHast RoomMate pins** (a method
+    in none this code has met), so calling it raised "list is not callable", which the bare `except` below turned into
+    "no lines": `finish` then said "completed WITH PROBLEMS. Read the lines above" and printed none. Found 2026-12-28 by the
+    first unattended run in Revit. Both forms are read, so neither a pin nor a test double can bring it back."""
     if result is None:
         return []
+    lines = result.message_as_list
+    if callable(lines):
+        lines = lines()
+    return list(lines)
+
+
+def _lines_of(result):
     try:
-        return list(result.message_as_list())
+        return messages_of(result)
     except Exception:
         return []
 

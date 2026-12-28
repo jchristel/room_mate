@@ -1297,7 +1297,7 @@ def tasks_unattended(doc, project_id, proceed_with_warnings=False, say=None, mod
         model_id = model_id or model_name.model_id(doc)
         task_log.name_run(model_id)
         report_build(return_value)
-        for line in return_value.message_as_list():
+        for line in run_report.messages_of(return_value):
             sink(line)
         run_report.begin(return_value, sink=sink, title="Tasks (unattended)")
         server_config.set_project_reader(lambda: project_settings.server_of(project_settings.read_text(doc)))

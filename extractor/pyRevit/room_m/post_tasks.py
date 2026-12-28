@@ -14,10 +14,7 @@ one for a task that is not in progress. The checking and the writing are not her
 
 import json
 
-try:
-    from urllib import quote
-except ImportError:  # CPython 3
-    from urllib.parse import quote
+from room_m.quoting import quote
 
 from room_m.post_common import _post_content, fetch_text
 

@@ -19,7 +19,12 @@ What a flow must know:
 - Each returns duHast's `Result`: `.status` is False if anything went wrong, `.result[0]` is a dict of what was done.
   Never raises. `say(line)` receives every line (plain `print` when absent).
 
-**Not yet run in Revit.**
+**Run in Revit 2026 on 2026-12-28**, through an RBP live session on the House model (a viewer-mode session: nothing is
+saved): walls (190 stored), rooms, doors, windows and FF&E (32, 26, 46, 822) in one run, three sheets, and two blueprints
+(one a pending revision of an existing name, one new), each pushed to a scratch server; and the refusals (an unknown sheet,
+room, phase or project; a room with no sheet; one sheet for two rooms; several shared phases and none named). Then as the
+three RBP task blocks of the SampleCode repository (`roommate-export`, `roommate-sheets`, `roommate-blueprints`) on the
+same model, which is workshared and was opened detached from central by the batch processor.
 """
 
 from duHast.Utilities.Objects.result import Result
@@ -68,7 +73,7 @@ def _unattended(doc, title, what, say, body):
     try:
         task_log.name_run(getattr(doc, "Title", None))
         report_build(return_value)
-        for line in return_value.message_as_list():
+        for line in run_report.messages_of(return_value):
             sink(line)
         run_report.begin(return_value, sink=sink, title=title)
         server_config.set_project_reader(lambda: project_settings.server_of(project_settings.read_text(doc)))
@@ -90,8 +95,8 @@ def _unattended(doc, title, what, say, body):
 def export_unattended(doc, project_id, entities=None, phase_name=None, levels=None, nested=None, docs=None, say=None):
     """The Export button's push (`export_all_entry`) without its window.
 
-    - `entities`: the keys to push (`rooms`, `doors`, `windows`, `ffe`, `spaces`, `ceilings`, `floors`, `walls`), or
-      None for every one. The rooms push goes first and a failed one holds the rest back, as in the window.
+    - `entities`: the keys to push (`rooms`, `doors`, `windows`, `ffe`, `ffe_by_space`, `spaces`, `ceilings`, `floors`,
+      `walls`), or None for what `Check all` ticks (every one but `ffe_by_space`; both FF&E keys is refused). The rooms push goes first and a failed one holds the rest back, as in the window.
     - `phase_name`: one phase the models share. Left out, the one shared phase is taken; several is refused and named.
     - `levels`: None for whole models, or level NAMES to send level-scoped pushes of (the window's Levels choice).
     - `nested`: the entity keys whose shared nested families are pushed (None: what the single-entity buttons do).
