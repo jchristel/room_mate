@@ -231,8 +231,8 @@ VM against a second server on a copied store.
   balustrades and shower screens, 25 mm; 4 of them bound a room). It is exact for a straight line and tessellated for an arc.
 - **Revit 2026 has no `ElementId.IntegerValue`** (use `.Value`, or duHast's `get_el_id_int`), and `Element.Name` on a type fails in
   IronPython: use `Element.Name.GetValue(element)`.
-- **Not run in Revit**: the Export window's Walls check box and the `walls_export_entry` button (the exporter was driven through
-  `export_model` and `post_bucket`, the code those use). Not measured: a linked-model wall bounding a room, a stacked wall, a wall
+- **Run in Revit (2026-12-29): the Export window's Walls check box**, which is the only way to push walls: there is no
+  stand-alone Walls button, and `walls_export_entry` in `room_mate.py` is called from nowhere. Not measured: a linked-model wall bounding a room, a stacked wall, a wall
   in a file with no rooms, a large project's time (House A's 190 walls read in 3-4 s).
 
 ## Spaces: what the fifth entity does differently
