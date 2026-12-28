@@ -143,7 +143,7 @@ Claude Code can answer questions about RoomMate and compare it with live dRofus 
 
 - **RoomMate** ([`src/bin/mcp/`](src/bin/mcp/), `mcp.exe`): one tool per read route,
   over stdio or, for a shared server on a closed network, HTTP (`--http`) behind a
-  Host check and an optional token. Its writes are off unless `--allow-writes` (saved reports and filter sets; every attempt is audited) and an uploaded reference CSV; nothing Revit pushes can be written.
+  Host check and an optional token. Its writes are off unless `--allow-writes` (saved reports and filter sets, connections, blueprint assignments and revisions, tag rules, library sheets, project settings; every attempt is audited) and an uploaded reference CSV; nothing Revit pushes can be written.
 - **dRofus** ([`crates/drofus-mcp`](crates/drofus-mcp)): 89 read tools over the dRofus
   Project API, authenticated by an API key. **Standalone**: it depends on nothing else
   here and can be copied out as its own repository. Not yet tried against the live service.

@@ -12,7 +12,7 @@
 //! `preview_rls`, `preview_rls_set`, `list_tag_rules`, `get_tag_rule`, `list_room_documents` --
 //! plus four settings *reads* off `settings_api`'s transport-agnostic core
 //! (`list_project_settings`, `get_project_settings`, `resolve_project_settings`, `list_property_names`)
-//! and the one forwarded mutation (`upload_reference`, below). Sixty-four in
+//! and the one forwarded mutation (`upload_reference`, below). Eighty-one in
 //! total (`mcp_bounds::TOOL_KINDS` is the list a test holds the router to; this count had drifted to "forty-two"). "One per existing HTTP read route" was untrue twice: while `/api/settings/resolve/{id}` had no tool,
 //! and until 2026-11-14, when five reads that answer a POST and store nothing (the two RLS previews, the two
 //! solves, a blueprint's bundle) had none, which is the kind of quiet overclaim `scripts/weekly_review.py` exists
@@ -27,7 +27,7 @@
 //! LLM to push a full room snapshot isn't a realistic flow, and the HTTP
 //! server remains the ingest path.
 //!
-//! The mutating tools (`upload_reference`, and the four of `tools_writes`, off unless `--allow-writes`) don't break that rule: it never
+//! The mutating tools (`upload_reference`, and the twenty-one of `tools_writes`, off unless `--allow-writes`) don't break that rule: it never
 //! writes this process's state or the store — it reads a CSV file and
 //! *forwards it over HTTP* to the running server (`--server-url`, default the
 //! shared default address), which stays the single writer and hot-swaps
@@ -155,9 +155,10 @@ impl ServerHandler for RoommateMcp {
                 "Read access to roommate's stored room and reference data -- this process never \
                  writes its own state or the store. The mutating tools forward over HTTP to the running \
                  roommate server, which stays the single writer: upload_reference (the CSV, which it \
-                 hot-swaps), and save_filter_set, delete_saved_filter_set, save_report and \
-                 delete_saved_report, which are OFF unless the server was started with --allow-writes \
-                 and are recorded in an audit file. Nothing Revit pushes can be written. Requires the same [storage] root as the HTTP \
+                 hot-swaps), and the write tools (saved reports and filter sets, connections, blueprint \
+                 assignments and revisions, tag rules, library sheets, project settings), which are OFF \
+                 unless the server was started with --allow-writes and are recorded in an audit file. \
+                 Nothing Revit pushes can be replaced. Requires the same [storage] root as the HTTP \
                  server (via --server-settings) to see real data -- this process does not share \
                  memory with it. "
                     .to_string()
@@ -311,7 +312,7 @@ async fn serve_http(state: Shared, args: &Args, port: u16) -> anyhow::Result<()>
         tracing::info!("upload_reference is off over HTTP (--allow-upload turns it on)");
     }
     if allow_writes {
-        tracing::warn!("the write tools are ON: anyone who can use this endpoint can change the projects' saved reports and filter sets");
+        tracing::warn!("the write tools are ON: anyone who can use this endpoint can change the projects' saved documents, assignments and settings");
     }
     roommate::mcp_http::serve(addr, app).await
 }
