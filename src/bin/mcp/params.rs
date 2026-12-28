@@ -331,6 +331,24 @@ pub(super) struct SavedFilterSetParams {
     pub(super) set: String,
 }
 
+/// `save_filter_set` parameters.
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub(super) struct SaveFilterSetParams {
+    pub(super) project: String,
+    /// What people call the set. The id is made from it, so an existing name replaces that set.
+    pub(super) name: String,
+    /// The filters, each an object, as `get_saved_filter_set` returns them. At most 40.
+    pub(super) filters: Vec<serde_json::Value>,
+}
+
+/// `save_report` parameters.
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub(super) struct SaveReportParams {
+    pub(super) project: String,
+    /// The report definition, as `get_saved_report` returns it. Its `id` is the file name.
+    pub(super) report: serde_json::Value,
+}
+
 /// `list_report_columns` parameters.
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
 pub(super) struct ReportColumnsParams {

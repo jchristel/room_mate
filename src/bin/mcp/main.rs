@@ -12,7 +12,7 @@
 //! `preview_rls`, `preview_rls_set`, `list_tag_rules`, `get_tag_rule`, `list_room_documents` --
 //! plus four settings *reads* off `settings_api`'s transport-agnostic core
 //! (`list_project_settings`, `get_project_settings`, `resolve_project_settings`, `list_property_names`)
-//! and the one forwarded mutation (`upload_reference`, below). Sixty in
+//! and the one forwarded mutation (`upload_reference`, below). Sixty-four in
 //! total (`mcp_bounds::TOOL_KINDS` is the list a test holds the router to; this count had drifted to "forty-two"). "One per existing HTTP read route" was untrue twice: while `/api/settings/resolve/{id}` had no tool,
 //! and until 2026-11-14, when five reads that answer a POST and store nothing (the two RLS previews, the two
 //! solves, a blueprint's bundle) had none, which is the kind of quiet overclaim `scripts/weekly_review.py` exists
@@ -27,7 +27,7 @@
 //! LLM to push a full room snapshot isn't a realistic flow, and the HTTP
 //! server remains the ingest path.
 //!
-//! The one mutating tool, `upload_reference`, doesn't break that rule: it never
+//! The mutating tools (`upload_reference`, and the four of `tools_writes`, off unless `--allow-writes`) don't break that rule: it never
 //! writes this process's state or the store — it reads a CSV file and
 //! *forwards it over HTTP* to the running server (`--server-url`, default the
 //! shared default address), which stays the single writer and hot-swaps
@@ -39,7 +39,7 @@
 //! `--http <port>` serves the same tools at `/mcp` for several people on a closed network, instead of
 //! one client-spawned process each; the framework side is `roommate::mcp_http`. One long-lived process,
 //! so settings are read once at start (restart it after a settings save); `upload_reference` is off
-//! there unless `--allow-upload`.
+//! there unless `--allow-upload`, and the write tools unless `--allow-writes`.
 //!
 //! Run as a client-spawned subprocess (e.g. from an MCP host's config) --
 //! stdout is reserved for the JSON-RPC stream, so all logging goes to
@@ -84,6 +84,7 @@ mod tools_data;
 mod tools_geometry;
 mod tools_settings;
 mod tools_snapshots;
+mod tools_writes;
 
 #[allow(dead_code)]
 #[derive(Clone)]
@@ -93,12 +94,21 @@ struct RoommateMcp {
     /// Whether `upload_reference` may run. On for a client-spawned process (it is the
     /// user's own), off by default over HTTP, where any caller could use it.
     allow_upload: bool,
+    /// Whether the write tools (`tools_writes`) may run. Off by default over stdio AND over HTTP: it is the user's
+    /// switch (`--allow-writes`), not something a client's spawning the process implies.
+    allow_writes: bool,
     tool_router: ToolRouter<RoommateMcp>,
 }
 
 impl RoommateMcp {
     fn new(state: Shared, server_url: String) -> Self {
-        Self { state, server_url, allow_upload: true, tool_router: Self::all_tools() }
+        Self {
+            state,
+            server_url,
+            allow_upload: true,
+            allow_writes: false,
+            tool_router: Self::all_tools(),
+        }
     }
 
     /// Every tool: the routers of the `tools_*` modules joined (each module declares its own with `#[tool_router]`).
@@ -108,10 +118,16 @@ impl RoommateMcp {
             + Self::tool_router_geometry()
             + Self::tool_router_authored()
             + Self::tool_router_settings()
+            + Self::tool_router_writes()
     }
 
     fn with_upload(mut self, allow: bool) -> Self {
         self.allow_upload = allow;
+        self
+    }
+
+    fn with_writes(mut self, allow: bool) -> Self {
+        self.allow_writes = allow;
         self
     }
 
@@ -136,10 +152,12 @@ impl ServerHandler for RoommateMcp {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
             .with_server_info(Implementation::new("roommate-mcp", env!("CARGO_PKG_VERSION")))
             .with_instructions(
-                "Read-only access to roommate's stored room and reference data -- this process never \
-                 writes its own state or the store. The one mutating tool, upload_reference, forwards \
-                 the CSV over HTTP to the running roommate server, which stays the single writer \
-                 and hot-swaps its own registry. Requires the same [storage] root as the HTTP \
+                "Read access to roommate's stored room and reference data -- this process never \
+                 writes its own state or the store. The mutating tools forward over HTTP to the running \
+                 roommate server, which stays the single writer: upload_reference (the CSV, which it \
+                 hot-swaps), and save_filter_set, delete_saved_filter_set, save_report and \
+                 delete_saved_report, which are OFF unless the server was started with --allow-writes \
+                 and are recorded in an audit file. Nothing Revit pushes can be written. Requires the same [storage] root as the HTTP \
                  server (via --server-settings) to see real data -- this process does not share \
                  memory with it. "
                     .to_string()
@@ -205,6 +223,12 @@ struct Args {
     /// project's reference data.
     #[arg(long)]
     allow_upload: bool,
+
+    /// Let the write tools run (`save_filter_set`, `save_report` and the deletes). Off by default over stdio and over
+    /// `--http`: a model changing a project is the user's decision. Each is forwarded to the running HTTP server, which
+    /// validates and stores it, and each attempt is recorded in `<project settings>/audit/mcp-writes.jsonl`.
+    #[arg(long)]
+    allow_writes: bool,
 }
 
 #[tokio::main]
@@ -227,9 +251,13 @@ async fn main() -> anyhow::Result<()> {
         return serve_http(state, &args, port).await;
     }
 
-    let service = RoommateMcp::new(state, args.server_url).serve(stdio()).await.inspect_err(|e| {
-        tracing::error!("serving error: {e:?}");
-    })?;
+    let service = RoommateMcp::new(state, args.server_url)
+        .with_writes(args.allow_writes)
+        .serve(stdio())
+        .await
+        .inspect_err(|e| {
+            tracing::error!("serving error: {e:?}");
+        })?;
     service.waiting().await?;
 
     Ok(())
@@ -259,10 +287,14 @@ async fn serve_http(state: Shared, args: &Args, port: u16) -> anyhow::Result<()>
 
     let hostname = network::machine_hostname();
     let hosts = HostPolicy::for_bind(args.bind, hostname.as_deref(), &args.allow_host);
-    let (url, allow_upload) = (args.server_url.clone(), args.allow_upload);
+    let (url, allow_upload, allow_writes) = (args.server_url.clone(), args.allow_upload, args.allow_writes);
     let token = effective_token(args.token.as_deref(), args.token_file.as_deref())?;
     let app = roommate::mcp_http::router(
-        move || Ok(RoommateMcp::new(state.clone(), url.clone()).with_upload(allow_upload)),
+        move || {
+            Ok(RoommateMcp::new(state.clone(), url.clone())
+                .with_upload(allow_upload)
+                .with_writes(allow_writes))
+        },
         hosts,
         token.clone(),
     );
@@ -277,6 +309,9 @@ async fn serve_http(state: Shared, args: &Args, port: u16) -> anyhow::Result<()>
     }
     if !allow_upload {
         tracing::info!("upload_reference is off over HTTP (--allow-upload turns it on)");
+    }
+    if allow_writes {
+        tracing::warn!("the write tools are ON: anyone who can use this endpoint can change the projects' saved reports and filter sets");
     }
     roommate::mcp_http::serve(addr, app).await
 }
@@ -453,6 +488,27 @@ mod tests {
     fn test_no_configured_source_is_an_error() {
         assert!(resolve_source(&state_with(&[]), "p1", None).is_err());
         assert!(resolve_source(&state_with(&["drofus"]), "ghost", None).is_err());
+    }
+
+    /// **The write switch is shut by default and the refusal names the flag.** No request is made (the server URL
+    /// here is unreachable, so a request would be a different error), and nothing is audited, because nothing was tried.
+    #[tokio::test]
+    async fn test_the_write_tools_are_refused_unless_allow_writes_and_say_how_to_turn_them_on() {
+        let mcp = RoommateMcp::new(state_with(&["drofus"]), "http://127.0.0.1:1".into());
+        let err = mcp
+            .forward_write("save_filter_set", "p1", reqwest::Method::PUT, "/x".into(), None)
+            .await
+            .unwrap_err();
+        assert!(format!("{err:?}").contains("--allow-writes"), "{err:?}");
+
+        // with the switch on the refusal is gone: the next failure is the unreachable server, which is how a real
+        // attempt that did not land reads
+        let err = mcp
+            .with_writes(true)
+            .forward_write("save_filter_set", "p1", reqwest::Method::PUT, "/x".into(), None)
+            .await
+            .unwrap_err();
+        assert!(format!("{err:?}").contains("not reachable"), "{err:?}");
     }
 
     fn http_app(allow_upload: bool, token: Option<&str>) -> roommate::mcp_http::Router {

@@ -33,6 +33,27 @@ use crate::state::{is_path_safe_component, Shared};
 /// The most rules one set may hold. The viewer's own limit is the same number.
 pub const MAX_RULES: usize = 40;
 
+/// A file-name-safe id from a name: lower case, runs of anything else become one `-`. The viewer makes the same id
+/// (`setIdFor`), so a set saved by a person and one saved by a model under the same name are the same set.
+pub fn id_for_name(name: &str) -> String {
+    let mut id = String::new();
+    for c in name.trim().to_lowercase().chars() {
+        if c.is_ascii_alphanumeric() {
+            id.push(c);
+        } else if !id.is_empty() && !id.ends_with('-') {
+            id.push('-');
+        }
+    }
+    let id = id.trim_end_matches('-');
+    let id: String = id.chars().take(60).collect();
+    let id = id.trim_end_matches('-').to_string();
+    if id.is_empty() {
+        "filters".to_string()
+    } else {
+        id
+    }
+}
+
 /// One saved set, whole.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SavedFilterSet {
@@ -239,6 +260,15 @@ mod tests {
         assert_eq!(list_sets(&dir, "House A").unwrap()[0].rules, 1);
 
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// The viewer makes the same ids (`setIdFor` in `filterSets.test.ts`): one name, one file, whoever saved it.
+    #[test]
+    fn test_a_name_makes_the_same_id_the_viewer_makes() {
+        assert_eq!(id_for_name("Chairs by room!"), "chairs-by-room");
+        assert_eq!(id_for_name("  CHAIRS   by room "), "chairs-by-room");
+        assert_eq!(id_for_name("../../etc"), "etc");
+        assert_eq!(id_for_name("???"), "filters");
     }
 
     #[test]

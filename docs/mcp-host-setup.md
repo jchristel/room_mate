@@ -23,9 +23,15 @@ mcp.exe --server-settings <server.toml> --project-settings <projects-dir> [--ser
   reads, so the two front doors see identical data. Their own relative paths
   (storage root, seed) resolve against the settings file's directory, so absolute
   paths here work regardless of the host's working directory.
-- `--server-url` — only used by the one mutating tool (`upload_drofus`), which
-  forwards to the running HTTP server (the single writer). Read-only tools need no
+- `--server-url` — only used by the mutating tools (`upload_reference` and the write tools
+  below), which forward to the running HTTP server (the single writer). Read tools need no
   HTTP server at all.
+- `--allow-writes` — turns on the **write tools** (`save_filter_set`, `delete_saved_filter_set`,
+  `save_report`, `delete_saved_report`). **Off by default, over stdio as well**: a model changing a
+  project is your decision, not something spawning the process implies. Each write is forwarded to
+  the HTTP server, which validates and stores it, and every attempt (allowed or refused) is a line
+  in `<project settings>/audit/mcp-writes.jsonl`. What Revit pushes (rooms, doors, windows, FF&E,
+  spaces, ceilings, floors, walls, and the blueprints and sheets Revit sends) has no write tool.
 - **stdout is the JSON-RPC transport; logs go to stderr.** Don't wrap the command
   in anything that prints to stdout.
 
