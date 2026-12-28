@@ -110,4 +110,9 @@ ceiling_attachments: { [key in string]: string },
  * but not a push: each has its own entry point, so each is pinned on its
  * own.
  */
-floor_attachments: { [key in string]: string }, };
+floor_attachments: { [key in string]: string }, 
+/**
+ * Per-model walls snapshot pins, on the same terms as `floor_attachments`: walls are pushed by
+ * their own entry point on their own day, so they are pinned on their own.
+ */
+wall_attachments: { [key in string]: string }, };

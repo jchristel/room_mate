@@ -19,6 +19,7 @@ const PIN_MAPS = [
   ["space_attachments", "spaces"],
   ["ceiling_attachments", "ceilings"],
   ["floor_attachments", "floors"],
+  ["wall_attachments", "walls"],
 ] as const;
 
 type PinMap = (typeof PIN_MAPS)[number][0];
@@ -76,6 +77,7 @@ export function MilestonesSection({
               space_attachments: {},
               ceiling_attachments: {},
               floor_attachments: {},
+              wall_attachments: {},
             },
           ])
         }

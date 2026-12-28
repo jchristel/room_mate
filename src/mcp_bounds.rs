@@ -58,7 +58,7 @@ impl Sizes {
 
 /// Rooms, and the rooms of the adjacency graph: a full room is outline, properties and joins.
 pub const ROOM_SIZES: Sizes = Sizes { summary: (1000, 5000), full: (100, 500) };
-/// Doors, windows, FF&E, spaces, ceilings, floors.
+/// Doors, windows, FF&E, spaces, ceilings, floors, walls.
 pub const ELEMENT_SIZES: Sizes = Sizes { summary: (500, 2000), full: (50, 200) };
 /// A list of authored records or project facts: no summary form, so both forms are one size.
 pub const LIST_SIZES: Sizes = Sizes { summary: (200, 1000), full: (200, 1000) };
@@ -89,6 +89,7 @@ pub const TOOL_KINDS: &[(&str, Kind)] = &[
     ("get_spaces", Kind::PagedDetail),
     ("get_ceilings", Kind::PagedDetail),
     ("get_floors", Kind::PagedDetail),
+    ("get_walls", Kind::PagedDetail),
     ("get_adjacency", Kind::PagedDetail),
     ("build_report", Kind::Paged),
     ("list_projects", Kind::Paged),

@@ -106,6 +106,11 @@ pub struct Milestone {
     /// own.
     #[serde(default)]
     pub floor_attachments: BTreeMap<String, String>,
+
+    /// Per-model walls snapshot pins, on the same terms as `floor_attachments`: walls are pushed by
+    /// their own entry point on their own day, so they are pinned on their own.
+    #[serde(default)]
+    pub wall_attachments: BTreeMap<String, String>,
 }
 
 impl Milestone {

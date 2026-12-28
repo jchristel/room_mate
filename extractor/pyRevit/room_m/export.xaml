@@ -57,6 +57,7 @@
                         <CheckBox x:Name="cb_spaces" Content="Spaces" Margin="0,2,0,2" Checked="on_change" Unchecked="on_change"/>
                         <CheckBox x:Name="cb_ceilings" Content="Ceilings" Margin="0,2,0,2" Checked="on_change" Unchecked="on_change"/>
                         <CheckBox x:Name="cb_floors" Content="Floors" Margin="0,2,0,2" Checked="on_change" Unchecked="on_change"/>
+                        <CheckBox x:Name="cb_walls" Content="Walls (plan outlines and the rooms they bound)" Margin="0,2,0,2" Checked="on_change" Unchecked="on_change"/>
                     </StackPanel>
                 </Border>
                 <Border BorderBrush="Gray" BorderThickness="1" CornerRadius="2" Padding="10" Margin="0,4,0,4">

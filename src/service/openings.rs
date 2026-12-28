@@ -1827,6 +1827,7 @@ D-101,60
             space_attachments: BTreeMap::new(),
             ceiling_attachments: BTreeMap::new(),
             floor_attachments: BTreeMap::new(),
+            wall_attachments: BTreeMap::new(),
             name: "Stage 2".to_string(),
             date: "2026-02-01".to_string(),
             reference_snapshots: BTreeMap::new(),

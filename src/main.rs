@@ -51,10 +51,10 @@ use roommate::handlers::{
     get_ffe, get_floors, get_model_latest_snapshot, get_model_pending_snapshot, get_project_adjacency,
     get_project_areas, get_project_buildings, get_project_connectivity, get_project_milestones, get_project_snapshots,
     get_project_stack, get_project_validation, get_projects, get_reference_latest, get_reference_snapshots,
-    get_report_columns, get_room_documents, get_rooms, get_spaces, get_windows, ingest_ceilings,
+    get_report_columns, get_room_documents, get_rooms, get_spaces, get_walls, get_windows, ingest_ceilings,
     ingest_ceilings_stream, ingest_doors, ingest_doors_stream, ingest_ffe, ingest_ffe_stream, ingest_floors,
-    ingest_floors_stream, ingest_rooms, ingest_rooms_stream, ingest_spaces, ingest_spaces_stream, ingest_windows,
-    ingest_windows_stream, post_project_reach,
+    ingest_floors_stream, ingest_rooms, ingest_rooms_stream, ingest_spaces, ingest_spaces_stream, ingest_walls,
+    ingest_walls_stream, ingest_windows, ingest_windows_stream, post_project_reach,
 };
 use roommate::network::{self, HostPolicy};
 use roommate::reports_api::{http_delete_report, http_get_report, http_list_reports, http_save_report};
@@ -319,6 +319,13 @@ fn build_router(state: roommate::state::Shared, hosts: HostPolicy) -> Router {
             post(ingest_floors).get(get_floors).layer(DefaultBodyLimit::max(ROOMS_BODY_LIMIT_BYTES)),
         )
         .route("/floors/stream", post(ingest_floors_stream).layer(DefaultBodyLimit::disable()))
+        // Walls: the third surface variant. Same record, ingest and read; the rooms a wall bounds are
+        // Revit's own answer, carried on the record -- see `contract::walls`.
+        .route(
+            "/walls",
+            post(ingest_walls).get(get_walls).layer(DefaultBodyLimit::max(ROOMS_BODY_LIMIT_BYTES)),
+        )
+        .route("/walls/stream", post(ingest_walls_stream).layer(DefaultBodyLimit::disable()))
         .route("/projects", get(get_projects))
         .route("/projects/{id}/buildings", get(get_project_buildings))
         .route("/projects/{id}/validation", get(get_project_validation))

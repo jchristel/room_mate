@@ -285,6 +285,24 @@ impl RoommateMcp {
         }
     }
 
+    /// Serves one project's walls with the rooms each bounds -- the surfaces read under its own key,
+    /// with the room list authored by Revit rather than measured.
+    #[tool(
+        description = "THE DEFAULT ANSWER IS A SUMMARY (`detail`: identity, level, room references; one page of up to 500) that says what it leaves out; `detail=full` returns whole records with footprints and properties, 50 a page, paged with `limit`/`offset` (see `next_offset`); an answer over 1 MB is refused. To LIST or COUNT with chosen columns prefer build_report. List one project's walls (Revit category Walls), each as a 2D plan footprint with the rooms it bounds. Optionally scoped by milestone name. THE ROOM ASSOCIATION IS AUTHORED BY REVIT, not measured: a room computes its own boundary and names the wall under each stretch of it, and `rooms` is exactly that list for this wall (the room ids are of the wall's own model; a room in another model bounded by this wall is not listed). The overlap numbers on a `rooms` entry are 0.0 because nothing was measured. AN EMPTY `rooms` IS A REPORTED STATE: an exterior wall, a wall in a model with no rooms, or a wall in a room-bounding-off type bounds nothing. A wall's footprint is a LIST of pieces (every bottom face Revit measures, e.g. one per layer or per opening): union them, never take one. A curtain wall or a glass balustrade has no solid, so its footprint is its location line widened by half its width. `height_offset` is the base offset above the level in feet. Type properties are sent ONCE per distinct bag in the top-level `type_property_sets` array; each wall names its row in `type_properties_ref`."
+    )]
+    fn get_walls(&self, Parameters(p): Parameters<GetSurfacesParams>) -> Result<CallToolResult, McpError> {
+        let scope =
+            surfaces::SurfaceScope { project: p.project.as_deref(), milestone: p.milestone.as_deref(), storeys: None };
+        match surfaces::assemble_surfaces::<WallPayload>(&self.state, &scope).map_err(to_mcp_error)? {
+            None => Ok(CallToolResult::success(vec![ContentBlock::text(
+                "no walls have been pushed to this server yet",
+            )])),
+            Some(assembled) => {
+                listing_result(surfaces::WallsResult::from(assembled), p.detail.as_deref(), p.limit, p.offset)
+            }
+        }
+    }
+
     /// Builds one tabular report -- see `service::reports::build_report`.
     #[tool(
         description = "THE CHEAP WAY TO LIST OR COUNT: use this, not the entity reads, for \"list the rooms on level 2\", \"how many doors\", \"names and numbers\". 500 rows a page by default (ceiling 5000), `total_rows` before paging, `next_offset` for the next page. `$level` is the LEVEL NAME as the element's own model declares it (filter on it: `$level` = \"LEVEL 2\"); `$level_id` is that model's own id. An unknown `$` name is refused with the valid ones. Build a tabular report over one entity: a flat schedule, or that entity BY ROOM. Returns `columns` (each with the side it came from -- room, element or join) and `rows` of flat string cells, plus `total_rows` before any `limit` so 'first N of M' is honest. ONLY THE COLUMNS ASKED FOR ARE READ, which is the point of this tool over the entity endpoints: /ffe can be over a hundred MB per storey on a large project and a report of it is a few. A BY-ROOM REPORT NEVER RECOMPUTES THE ATTRIBUTION -- which room a ceiling lies over, which room owns a door, which room an item sits in are read off the entity's own answer, where the policy, the tolerance and the model scope already applied. An element attributed to several rooms appears once per room (a ceiling over three rooms is three rows), so element columns must not be summed across rows; only the join's own numeric measures add up, and `overlap_area` is the one that means anything added up. AN UNMATCHED ROW IS A REPORTED STATE: `include_unattributed` (on by default) lists elements no room matched -- every external door, every facade-package window -- with the room columns empty, and `include_rooms_without` lists rooms nothing matched. A 204 means nothing of that entity has ever been pushed, which is a different answer from a report with no rows."

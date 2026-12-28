@@ -79,6 +79,7 @@ pub fn milestone_pins(milestone: &Milestone, kind: SnapshotKind) -> &BTreeMap<St
         SnapshotKind::Spaces => &milestone.space_attachments,
         SnapshotKind::Ceilings => &milestone.ceiling_attachments,
         SnapshotKind::Floors => &milestone.floor_attachments,
+        SnapshotKind::Walls => &milestone.wall_attachments,
     }
 }
 
@@ -303,6 +304,7 @@ mod tests {
             space_attachments: BTreeMap::new(),
             ceiling_attachments: BTreeMap::new(),
             floor_attachments: BTreeMap::new(),
+            wall_attachments: BTreeMap::new(),
         }
     }
 

@@ -1,4 +1,4 @@
-# Ceilings, floors, spaces and FF&E
+# Ceilings, floors, walls, spaces and FF&E
 
 Working notes: what is expensive to get wrong and impossible to infer from the code. Indexed from [`CLAUDE.md`](../../CLAUDE.md).
 
@@ -201,6 +201,38 @@ the sliver rules since removed, and again after).
   ceiling and floor can share a line, so they are told apart by stroke pattern
   (solid, dash, dot) and dot duty cycle rather than colour. Off by default, poll
   gated, no model picker, `/floors`' ETag covers rooms -- the ceilings reasons.
+
+## Walls: the third surface variant, and the first whose room link is authored
+
+Walls ship from Revit to `/walls` (contract, ingest, storage, MCP `get_walls`, extractor, Export window). **No viewer layer yet.**
+Measured 2026-12-28 on House A's `Building_BF_Framing` (190 walls, 31 placed rooms), driven through an RBP live session on a Windows
+VM against a second server on a copied store.
+
+- **A variant of `Surface`, not a copy** (the floors rule). Same record, ingest and read, its own list key `walls`, its own storage
+  kind and milestone pin (`wall_attachments`). The one field only a wall fills is `Surface::bounds_rooms`.
+- **The room link is Revit's, so the server does not measure it.** A room computes its boundary and names the wall under each stretch
+  (`Room.GetBoundarySegments`, finish location); duHast turns that into `bounding_room_ids` per wall and `service::surfaces` serves
+  it as `rooms` (overlap numbers 0.0: nothing was measured). A wall lies ALONGSIDE a room, so the overlap rule floors use finds
+  nothing. House A: 100 of 190 walls bound a room (151 wall-room pairs); of the 302 boundary segments of the 31 rooms, 208 name a wall,
+  69 are room separation lines and 25 name nothing. **Only walls of the same document**: a room bounded by a wall in a link is not
+  joined (the segment names the link instance), and an in-place family in the Walls category (6 on House A: sky light enclosure, pool
+  steps, a void gutter, panels) is not exported at all, so `exporters.surfaces` says "196 of 190 walls exist in phase" (it counts
+  the category).
+- **The footprint is the wall's UNDERSIDE: every downward facing planar face of its solids (normal Z below -0.9), unioned by the reader.**
+  A wall has one to five such faces at the same Z (layers, openings, joins; 64 of 178 have several, and they overlap or abut, so
+  taking one loses area: the ceilings rule again). Of the 64, 49 host a door or window and 15 host neither, so doors alone do
+  not explain it. The union's area equals length times width at a median of 1.000.
+- **Do not reuse the slab reader (`solids.get_2d_points_from_solid`).** It pairs horizontal faces by area, a wall's biggest faces
+  are vertical, and the first export through it served 43 of 178 footprints as a flattened vertical face with no area. Caught by
+  comparing the served footprints with an independent probe, which is why that comparison is the test: after the fix 175 of 178
+  match the probe to 1% and the other three are tilted-base concrete walls the probe's own -0.99 cutoff missed.
+- **A wall with no solid gets its location line widened by half its width** (11 curtain-wall-kind elements on House A: glass
+  balustrades and shower screens, 25 mm; 4 of them bound a room). It is exact for a straight line and tessellated for an arc.
+- **Revit 2026 has no `ElementId.IntegerValue`** (use `.Value`, or duHast's `get_el_id_int`), and `Element.Name` on a type fails in
+  IronPython: use `Element.Name.GetValue(element)`.
+- **Not run in Revit**: the Export window's Walls check box and the `walls_export_entry` button (the exporter was driven through
+  `export_model` and `post_bucket`, the code those use). Not measured: a linked-model wall bounding a room, a stacked wall, a wall
+  in a file with no rooms, a large project's time (House A's 190 walls read in 3-4 s).
 
 ## Spaces: what the fifth entity does differently
 

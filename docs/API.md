@@ -9,6 +9,7 @@ Reads, all GET unless noted:
 | `/rooms` | Every model's rooms merged, with their joined reference data and classification. The viewer's main read. |
 | `/doors`, `/windows` | Openings, each with the room the project's attribution policy gives it. |
 | `/ceilings`, `/floors` | Surfaces, each with the rooms it lies over — geometric, derived per read, stored nowhere. |
+| `/walls` | Wall plan footprints, each with the rooms it bounds — authored by Revit (the rooms' own boundary segments), carried on the record. |
 | `/ffe` | Items, each with the room it sits in. |
 | `/spaces` | Services spaces, per model. |
 | `/projects`, `/projects/{id}/buildings`, `/projects/{id}/snapshots`, `/projects/{id}/milestones` | What exists. |
@@ -29,7 +30,7 @@ Reads, all GET unless noted:
 | `/api/settings/projects[/{id}]` | Read and save project settings (PUT), which hot-swaps the running registry. The list is also the Revit exporter's project picker, so each entry carries `model_phases` (model id to the phase the server holds for it, left out when nothing is stored) and the Export and Blueprint windows preselect the phase without a request per project. |
 
 Writes are the ingest routes the extractor pushes to (`/rooms`, `/doors`,
-`/windows`, `/ceilings`, `/floors`, `/ffe`, `/spaces`, each with a `/stream`
+`/windows`, `/ceilings`, `/floors`, `/walls`, `/ffe`, `/spaces`, each with a `/stream`
 sibling) and `/projects/{id}/reference/{source}` for a reference CSV. Every read
 route above has a matching **MCP tool** in the second binary, including the reads that answer a POST and store
 nothing (`preview_rls`, `preview_rls_set`, `solve_sheets`, `solve_blueprint`), except

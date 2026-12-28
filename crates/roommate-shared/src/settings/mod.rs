@@ -440,6 +440,7 @@ mod tests {
             space_attachments: BTreeMap::new(),
             ceiling_attachments: BTreeMap::new(),
             floor_attachments: BTreeMap::new(),
+            wall_attachments: BTreeMap::new(),
             name: name.to_string(),
             date: date.to_string(),
             reference_snapshots: Default::default(),
