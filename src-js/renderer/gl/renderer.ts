@@ -161,6 +161,7 @@ export class GlPlanRenderer implements PlanRenderer {
   #spaceIndex = new SurfaceIndex<Space>([]);
   #ceilingIndex = new SurfaceIndex<Ceiling>([]);
   #floorIndex = new SurfaceIndex<Floor>([]);
+  #wallIndex = new SurfaceIndex<Wall>([]);
   #palette: PlanPalette;
   #view: Rect = { x: 0, y: 0, w: 100, h: 100 };
   #selected: ElementRef | null = null;
@@ -561,6 +562,7 @@ export class GlPlanRenderer implements PlanRenderer {
         spaces: this.#spaceIndex,
         ceilings: this.#ceilingIndex,
         floors: this.#floorIndex,
+        walls: this.#wallIndex,
       },
       p.x,
       p.y,
@@ -581,6 +583,7 @@ export class GlPlanRenderer implements PlanRenderer {
     this.#spaceIndex = new SurfaceIndex([]);
     this.#ceilingIndex = new SurfaceIndex([]);
     this.#floorIndex = new SurfaceIndex([]);
+    this.#wallIndex = new SurfaceIndex([]);
     this.#rooms = [];
     this.#selected = null;
     this.#hovered = null;
@@ -663,6 +666,8 @@ export class GlPlanRenderer implements PlanRenderer {
       this.#spaceIndex = new SurfaceIndex([]);
       this.#ceilingIndex = new SurfaceIndex([]);
       this.#floorIndex = new SurfaceIndex([]);
+      this.#wallIndex = new SurfaceIndex([]);
+    this.#wallIndex = new SurfaceIndex([]);
       this.#render();
       return;
     }
@@ -975,6 +980,10 @@ export class GlPlanRenderer implements PlanRenderer {
       this.#activeFloors().map((floor) => ({ element: floor, pieces: surfacePieces(floor) })),
     );
 
+    this.#wallIndex = new SurfaceIndex(
+      this.#activeWalls().map((wall) => ({ element: wall, pieces: surfacePieces(wall) })),
+    );
+
     // Paint order is child order, and it mirrors the SVG document exactly:
     // grid behind, then fills, then the strokes that sit on them, then labels.
     if (this.#grid) { this.#grid.mesh.label = "grid"; this.#root.addChild(this.#grid.mesh); }
@@ -1188,6 +1197,11 @@ export class GlPlanRenderer implements PlanRenderer {
         const rings = floor ? surfacePieces(floor).flat() : [];
         return rings.length ? { el: ringsPath(doc, rings), modifier: "floors" } : null;
       }
+      case "wall": {
+        const wall = this.#activeWalls().find((w) => w.id === ref.id);
+        const rings = wall ? surfacePieces(wall).flat() : [];
+        return rings.length ? { el: ringsPath(doc, rings), modifier: "walls" } : null;
+      }
       case "room": {
         const outer = this.#entries.find((e) => e.room.id === ref.id)?.room.loops?.[0];
         points = outer ? pointsAttr(outer) : null;
@@ -1382,6 +1396,7 @@ function markClass(kind: ElementRef["kind"]): string {
     case "space":
     case "ceiling":
     case "floor":
+    case "wall":
       return "surface-selected-mark";
   }
 }

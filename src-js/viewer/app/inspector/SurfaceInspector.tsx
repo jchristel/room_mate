@@ -36,7 +36,7 @@ interface SurfaceRoom {
 
 export function SurfaceInspector({ selection }: { selection: Selection }) {
   const { payload, inspector, hiddenProperties } = useViewer();
-  const entity = selection.kind === "ceiling" ? "ceilings" : "floors";
+  const entity = selection.kind === "ceiling" ? "ceilings" : selection.kind === "wall" ? "walls" : "floors";
   const found = findElement(entity, selection.id);
   if (!found) {
     return <Note>That {selection.kind} is not in the current scope.</Note>;
@@ -92,7 +92,11 @@ export function SurfaceInspector({ selection }: { selection: Selection }) {
           // the edge is the whole reason this row is not just a number: two
           // surfaces stacked in one plan position are told apart by it.
           [
-            selection.kind === "ceiling" ? "Height above level (underside)" : "Height above level (top)",
+            selection.kind === "ceiling"
+              ? "Height above level (underside)"
+              : selection.kind === "wall"
+                ? "Base offset from level"
+                : "Height above level (top)",
             // Feet, as sent — units are their own exercise — but rounded for
             // reading: the wire carries a float conversion, and 9.84251968
             // says nothing 9.84 does not.
@@ -103,7 +107,17 @@ export function SurfaceInspector({ selection }: { selection: Selection }) {
       {/* EMPTY IS A REPORTED STATE, not a gap: a ceiling over a stairwell, an
           external soffit, or a slab on a level carrying no rooms legitimately
           belongs to nothing — 8 of House A's 30 ceilings. */}
-      {covered.length ? (
+      {selection.kind === "wall" ? (
+        // A wall's rooms are the ones Revit names as bounded by it, not measured, so there is no overlap to print.
+        covered.length ? (
+          <Section title={`Rooms bounded (${covered.length})`} rows={covered.map((r) => [roomName(r.room_id), ""] as const)} />
+        ) : (
+          <>
+            <h4>Rooms bounded</h4>
+            <Note>None: no room's boundary runs along this wall (an exterior, retaining or free-standing wall).</Note>
+          </>
+        )
+      ) : covered.length ? (
         <Section
           title={`Rooms covered (${covered.length})`}
           rows={covered.map(

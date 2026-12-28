@@ -240,7 +240,8 @@ export type Pick =
   | { kind: "item"; item: Item }
   | { kind: "space"; space: Space }
   | { kind: "ceiling"; ceiling: Ceiling }
-  | { kind: "floor"; floor: Floor };
+  | { kind: "floor"; floor: Floor }
+  | { kind: "wall"; wall: Wall };
 
 /** A kind of thing the plan can mark: the `kind`s of `Pick`, by construction. */
 export type ElementKind = Pick["kind"];

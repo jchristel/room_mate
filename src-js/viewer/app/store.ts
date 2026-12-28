@@ -421,7 +421,7 @@ export function newZone(id: string, from?: ZoneRow): ZoneRow {
     tags: from ? { ...from.tags } : { ffe: false, spaces: false, ceilings: false, floors: false },
     pickable: from
       ? { ...from.pickable }
-      : { room: true, door: true, window: true, item: true, space: false, ceiling: false, floor: false, area: true },
+      : { room: true, door: true, window: true, item: true, space: false, ceiling: false, floor: false, wall: false, area: true },
     spacesModel: from?.spacesModel ?? "",
     ffeModelsOff: from ? [...from.ffeModelsOff] : [],
     // A copy of a zone does not copy an unfinished question.

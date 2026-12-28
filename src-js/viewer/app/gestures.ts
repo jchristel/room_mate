@@ -52,7 +52,7 @@ function pickable(zoneId: string, x: number, y: number): PlanPick[] {
 
 /** The layer a pick kind is drawn by. `room` has none — it is the base layer,
  *  behind its own toggle — so callers check that separately. */
-function entityOf(kind: Exclude<PlanPick["kind"], "room">): "doors" | "windows" | "ffe" | "spaces" | "ceilings" | "floors" {
+function entityOf(kind: Exclude<PlanPick["kind"], "room">): "doors" | "windows" | "ffe" | "spaces" | "ceilings" | "floors" | "walls" {
   switch (kind) {
     case "door":
       return "doors";
@@ -66,6 +66,8 @@ function entityOf(kind: Exclude<PlanPick["kind"], "room">): "doors" | "windows" 
       return "ceilings";
     case "floor":
       return "floors";
+    case "wall":
+      return "walls";
   }
 }
 
@@ -88,6 +90,8 @@ function labelOf(p: PlanPick): string {
       return p.ceiling.type_name || p.ceiling.id;
     case "floor":
       return p.floor.type_name || p.floor.id;
+    case "wall":
+      return p.wall.type_name || p.wall.id;
   }
 }
 
@@ -108,6 +112,8 @@ function elementOf(pick: PlanPick): { id: string; properties?: Record<string, { 
       return pick.ceiling as never;
     case "floor":
       return pick.floor as never;
+    case "wall":
+      return pick.wall as never;
   }
 }
 
@@ -133,7 +139,9 @@ function elementOf(pick: PlanPick): { id: string; properties?: Record<string, { 
  * tier and no layer payload, so it stops at the instance.
  */
 function hoverText(pick: PlanPick): string {
-  const name = getState().hoverProperties[hoverKeyOf(pick.kind)];
+  // A wall has no hover setting yet (settings are per entity and walls have no entry), so it reads as its name.
+  const key = hoverKeyOf(pick.kind);
+  const name = key === "walls" ? undefined : getState().hoverProperties[key];
   if (!name) return labelOf(pick);
   const element = elementOf(pick);
   // A room has no type tier and no layer payload -- it comes from `/rooms` --
@@ -149,7 +157,7 @@ type ElementPayloadArg = Parameters<typeof typePropertiesOf>[0];
 
 /** The settings key for a pick kind. `rooms` is the one the layer table has no
  *  entry for, rooms being the base layer rather than a layer. */
-function hoverKeyOf(kind: PlanPick["kind"]): "rooms" | "doors" | "windows" | "ffe" | "spaces" | "ceilings" | "floors" {
+function hoverKeyOf(kind: PlanPick["kind"]): "rooms" | "doors" | "windows" | "ffe" | "spaces" | "ceilings" | "floors" | "walls" {
   return kind === "room" ? "rooms" : entityOf(kind);
 }
 
@@ -170,6 +178,8 @@ function idOf(pick: PlanPick): string {
       return pick.ceiling.id;
     case "floor":
       return pick.floor.id;
+    case "wall":
+      return pick.wall.id;
   }
 }
 
