@@ -92,6 +92,15 @@ fn entity_name(kind: SnapshotKind) -> &'static str {
 }
 
 /// The names `kind`'s latest snapshots carry, or `None` when that cannot be said.
+/// The property names every entity's stored data carries, by entity label. An entity whose names cannot be told
+/// (nothing stored, or a snapshot written before the property dictionary) has an empty list.
+pub fn property_names(state: &AppState, project_id: &str) -> std::collections::BTreeMap<&'static str, Vec<String>> {
+    SnapshotKind::ALL
+        .iter()
+        .map(|&kind| (kind.label(), available(state, project_id, kind).unwrap_or_default().into_iter().collect()))
+        .collect()
+}
+
 fn available(state: &AppState, project_id: &str, kind: SnapshotKind) -> Option<BTreeSet<String>> {
     let raw = match state.store().all_latest_raw(kind, Some(project_id)) {
         Ok(raw) => raw,

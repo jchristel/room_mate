@@ -345,6 +345,7 @@ def check_mcp_parity(findings: Findings) -> None:
         "/api/settings/projects": "list_project_settings",
         "/api/settings/projects/{id}": "get_project_settings",
         "/api/settings/resolve/{id}": "resolve_project_settings",
+        "/api/settings/projects/{id}/property-names": "list_property_names",
         "/projects/{id}/blueprints": "list_blueprints",
         "/projects/{id}/blueprints/capture": "capture_blueprint",
         "/projects/{id}/blueprints/{blueprint}": "get_blueprint",

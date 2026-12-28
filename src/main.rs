@@ -59,8 +59,8 @@ use roommate::handlers::{
 use roommate::network::{self, HostPolicy};
 use roommate::reports_api::{http_delete_report, http_get_report, http_list_reports, http_save_report};
 use roommate::settings_api::{
-    http_create_project, http_get_project, http_get_project_resolved, http_list_projects, http_update_project,
-    http_upload_reference,
+    http_create_project, http_get_project, http_get_project_resolved, http_get_property_names, http_list_projects,
+    http_update_project, http_upload_reference,
 };
 use roommate::sheets_api::{
     http_accept_sheet_push, http_delete_sheet, http_get_sheet, http_list_sheets, http_push_sheets,
@@ -405,6 +405,7 @@ fn build_router(state: roommate::state::Shared, hosts: HostPolicy) -> Router {
         // `settings_api`'s module doc for the save pipeline and trust model.
         .route("/api/settings/projects", get(http_list_projects).post(http_create_project))
         .route("/api/settings/projects/{id}", get(http_get_project).put(http_update_project))
+        .route("/api/settings/projects/{id}/property-names", get(http_get_property_names))
         // Viewer-only resolving read: same as the GET above but falls back to the
         // is_default file, so the viewer's payload id (not a settings project_id)
         // still finds its colour plans. Editors keep the strict route above.
