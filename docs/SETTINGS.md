@@ -9,7 +9,11 @@ in the type's doc comment (`crates/roommate-shared/src/settings/`) and in
 Everything on this page is also editable at `/settings/`, which holds the whole
 settings object it read and sends it back, so saving there never drops a section
 it does not show. Each save keeps the file it replaces under `.backups/` beside
-the project files (newest 20 per project).
+the project files (newest 20 per project). A save over the API, and so through
+the `update_project_settings` MCP tool, **refuses a key the settings do not
+have**, at the top level or inside a section, with a 422 naming it and nothing
+saved; a stored file keeps ignoring unknown keys on load, so a newer file still
+opens on an older server.
 
 ## Where settings live
 
@@ -396,7 +400,7 @@ schedule = "2026-06-29T17:00:00Z"
 ```
 
 The other pin maps are `window_attachments`, `ffe_attachments`,
-`space_attachments`, `ceiling_attachments` and `floor_attachments`.
+`space_attachments`, `ceiling_attachments`, `floor_attachments` and `wall_attachments`.
 
 ### `[[colour_plans]]`
 

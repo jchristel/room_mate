@@ -4,7 +4,7 @@
 [![Downloads](https://img.shields.io/github/downloads/jchristel/room_mate/total)](https://github.com/jchristel/room_mate/releases)
 
 A web-based 2D data repository built around **rooms**. Revit pushes rooms, doors,
-windows, ceilings, floors, FF&E and spaces to a server; the server joins them to
+windows, ceilings, floors, walls, FF&E and spaces to a server; the server joins them to
 reference data (dRofus is the usual one), checks them against each other, and
 serves them to a browser where people explore, analyse and annotate the plan. Work
 then flows **back**: room layouts stored once can be applied to other rooms and
@@ -42,7 +42,7 @@ Served by the server at `http://127.0.0.1:5151`. Six pages.
 
 **Also**
 
-- Layers for all eight entities, each with a panel; colour plans, hover, room labels
+- Layers for all eight entities, each with a panel (walls are drawn as a filled footprint with their doors and windows cut out, off until you turn them on); colour plans, hover, room labels
   and element tags; a click on stacked elements lists them.
 - A QA band that says whether the project reconciles, hierarchy-area rollups and the
   adjacency (shared wall) graph.
@@ -129,7 +129,7 @@ installer as an optional component. A section per button, with what it does in f
 
 | | Button | What it does |
 |---|---|---|
-| <img src="extractor/pyRevit/RoomMate.extension/duHast.tab/RoomMate.panel/ExportAll.pushbutton/Icon.png" alt="" width="32"> | **Export** | One window: check the entities, choose the project and phase (preselected from the server) and the whole model or chosen levels. Pushes the seven entities to the server, with or without shared nested families; remembers your choices. In daily use. |
+| <img src="extractor/pyRevit/RoomMate.extension/duHast.tab/RoomMate.panel/ExportAll.pushbutton/Icon.png" alt="" width="32"> | **Export** | One window: check the entities, choose the project and phase (preselected from the server) and the whole model or chosen levels. Pushes the entities (rooms, doors, windows, FF&E by room or by space, spaces, ceilings, floors, walls) to the server, with or without shared nested families; remembers your choices. In daily use; the Walls check box has not been clicked in Revit (the exporter has, through a batch session). |
 | <img src="extractor/pyRevit/RoomMate.extension/duHast.tab/RoomMate.panel/Blueprint.pushbutton/Icon.png" alt="" width="32"> | **Blueprint** | Sends rooms and their room layout sheets to the server as blueprints. Sheets can be matched to rooms by a rule written with `{Parameter}` placeholders; duplicate blueprint names are flagged. |
 | <img src="extractor/pyRevit/RoomMate.extension/duHast.tab/RoomMate.panel/Sheets.pushbutton/Icon.png" alt="" width="32"> | **Sheets** | Sends chosen sheets to the library, with a filter, check-all-matched and the same room-matching rule. Tick the one room a sheet was made for: its outline travels with the sheet and is what carries the sheet's elevations, plan crop and turn to another room. |
 | <img src="extractor/pyRevit/RoomMate.extension/duHast.tab/RoomMate.panel/Tasks.pushbutton/Icon.png" alt="" width="32"> | **Tasks** | Lists the open model's queued tasks (with Refresh), claims the checked ones, checks them all, then **creates the room layout sheets** (plan, elevations, 3D view, schedule, tags). Run in Revit end to end. Each 3D view hides the walls between its camera and the room and makes the items along them transparent; nested parts are tagged when a rule exists for them. A room at an angle to its template gets its plan and 3D views turned so it sits square on the sheet. Each view gets its Title on Sheet from a template. A **set of adjacent rooms** gets its sheets as laid out in the viewer: one plan round all of them, four elevations and a schedule per room (a schedule may be repeated on several sheets), one 3D view. Sets and placing items are built but not yet run in Revit. |
@@ -138,6 +138,8 @@ installer as an optional component. A section per button, with what it does in f
 
 Every run reports one readable line per result and one Finished line; a server error says its number
 and where the log is (`%APPDATA%\RoomMate\RoomMate.log`).
+
+**Without a person at Revit**: the Export, Sheets, Blueprint and Tasks work also runs from a script with a document open (`room_m.unattended`, `room_mate.tasks_unattended`), so a Revit Batch Processor flow can push a model on a schedule. Each refuses an unclear request by name instead of guessing, e.g. an unknown sheet, a phase it was not told to choose, or one sheet for two rooms. Run in Revit through an RBP live session and as RBP task blocks: [docs/REVIT-BUTTONS.md](docs/REVIT-BUTTONS.md).
 
 Extractor and server share a versioned contract and change together. What has and has
 not been run in Revit: [docs/EXTRACTOR.md](docs/EXTRACTOR.md).
@@ -149,7 +151,7 @@ Claude Code can answer questions about RoomMate and compare it with live dRofus 
 
 - **RoomMate** ([`src/bin/mcp/`](src/bin/mcp/), `mcp.exe`): one tool per read route,
   over stdio or, for a shared server on a closed network, HTTP (`--http`) behind a
-  Host check and an optional token. Its writes are off unless `--allow-writes` (saved reports and filter sets, connections, blueprint assignments and revisions, tag rules, library sheets, project settings; every attempt is audited) and an uploaded reference CSV; nothing Revit pushes can be written.
+  Host check and an optional token. Its writes are off unless `--allow-writes` (saved reports and filter sets, connections, blueprint assignments and revisions, tag rules, library sheets, project settings, and dismissing a room task; every attempt is audited; no tool creates a room task, because Revit writes what a task says) and an uploaded reference CSV; nothing Revit pushes can be written.
 - **dRofus** ([`crates/drofus-mcp`](crates/drofus-mcp)): 89 read tools over the dRofus
   Project API, authenticated by an API key. **Standalone**: it depends on nothing else
   here and can be copied out as its own repository. Not yet tried against the live service.
