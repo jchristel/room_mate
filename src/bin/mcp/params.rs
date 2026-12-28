@@ -310,6 +310,27 @@ pub(super) struct SavedReportParams {
     pub(super) report: String,
 }
 
+/// `list_saved_filter_sets` parameters.
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub(super) struct SavedFilterSetsParams {
+    /// Project id whose saved filter sets to list.
+    pub(super) project: String,
+    /// Entries per page (default 200, ceiling 1000).
+    #[serde(default)]
+    pub(super) limit: Option<usize>,
+    /// Entries to skip, for the next page: pass the answer's `next_offset`.
+    #[serde(default)]
+    pub(super) offset: Option<usize>,
+}
+
+/// `get_saved_filter_set` parameters.
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub(super) struct SavedFilterSetParams {
+    pub(super) project: String,
+    /// Filter set id, from `list_saved_filter_sets`.
+    pub(super) set: String,
+}
+
 /// `list_report_columns` parameters.
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
 pub(super) struct ReportColumnsParams {

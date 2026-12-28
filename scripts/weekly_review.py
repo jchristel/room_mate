@@ -368,6 +368,8 @@ def check_mcp_parity(findings: Findings) -> None:
         "/projects/{id}/sheets/{sheet}": "get_sheet",
         "/projects/{id}/sheets/{sheet}/elevations": "get_sheet_elevations",
         "/projects/{id}/reports/columns": "list_report_columns",
+        "/api/filters/projects/{project}": "list_saved_filter_sets",
+        "/api/filters/projects/{project}/{set}": "get_saved_filter_set",
         "/api/reports/projects/{project}": "list_saved_reports",
         "/api/reports/projects/{project}/{report}": "get_saved_report",
     }

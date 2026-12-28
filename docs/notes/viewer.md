@@ -181,9 +181,9 @@ Both were reported as five separate viewer bugs on a large real project and are 
   `$category`; operators is, is not, contains, empty, not empty, >, <) and then COLOURS, HIDES, or SHOWS ONLY the matches, or colours the
   ROOMS holding any match (or none). Several apply at once in list order: later wins between colours, hide beats colour, a room rule beats the
   colour plan. They are PAGE state (every zone applies them), kept **in this browser, per project, in the saved view** (`viewMemory`, `filters`),
-  not shared. A layer a rule names is fetched even when not drawn (`layerWanted`); evaluation is per storey, over what that storey loaded, on screen
+  not shared **unless saved to the project**: the menu's "Saved for this project" keeps a named set on the server (`/api/filters/projects/{project}[/{set}]`, `src/filters_api.rs`, one JSON file per set beside the saved reports, rules stored verbatim and repaired on load by `restoreFilters`), where anyone on the project can Load (replace) or Add it; saving under an existing name replaces that set, and there is no per-person ownership or history. A layer a rule names is fetched even when not drawn (`layerWanted`); evaluation is per storey, over what that storey loaded, on screen
   (`Zone`) and in the SVG export (`buildLevelSvg`) alike, so the two agree. An element reaches its rooms through `owner_rooms` (its own model) or a
-  surface's `rooms`, never across models. **Not done**: spaces as a ROOM-style target (a space carries no room link), sharing filters, a legend on
+  surface's `rooms`, never across models. **Not done**: spaces as a ROOM-style target (a space carries no room link), a legend on
   the plan, OR within one filter (add another filter).
 - **Settings that name a property are checked against the data** (`settings_check`, logged
   once at startup and returned as `findings` on `GET /api/settings/projects/{id}`; the

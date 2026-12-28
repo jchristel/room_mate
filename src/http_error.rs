@@ -17,6 +17,7 @@ use axum::http::StatusCode;
 
 use crate::blueprints::BlueprintError;
 use crate::connections::ConnectionsError;
+use crate::filters_api::FilterSetsError;
 use crate::reports_api::ReportsError;
 use crate::sheets::SheetError;
 use crate::state::Shared;
@@ -140,6 +141,18 @@ impl StoreError for ConnectionsError {
 
 impl StoreError for ReportsError {
     const LABEL: &'static str = "saved reports";
+    fn failure(self) -> Failure {
+        match self {
+            Self::NotFileBacked => Failure::NotFileBacked,
+            Self::Invalid(m) => Failure::Invalid(m),
+            Self::NotFound(m) => Failure::NotFound(m),
+            Self::Internal(e) => Failure::Internal(e),
+        }
+    }
+}
+
+impl StoreError for FilterSetsError {
+    const LABEL: &'static str = "saved filter sets";
     fn failure(self) -> Failure {
         match self {
             Self::NotFileBacked => Failure::NotFileBacked,

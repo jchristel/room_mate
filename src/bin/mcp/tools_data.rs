@@ -386,6 +386,32 @@ impl RoommateMcp {
         json_result(&report)
     }
 
+    /// One project's saved filter sets -- see `filters_api::list_sets`.
+    #[tool(
+        description = "List the plan filter sets somebody saved for one project: id, name and how many filters each holds. A set is the rules the viewer's Filters menu holds (what to test, what to colour or hide, which rooms to colour), kept with the project so people can share and reuse them. Pair with get_saved_filter_set."
+    )]
+    fn list_saved_filter_sets(
+        &self,
+        Parameters(p): Parameters<SavedFilterSetsParams>,
+    ) -> Result<CallToolResult, McpError> {
+        let dir = self.projects_dir()?;
+        let listed = filters_api::list_sets(&dir, &p.project).map_err(filter_sets_to_mcp_error)?;
+        list_result(&listed, "filter_sets", p.limit, p.offset)
+    }
+
+    /// One saved filter set, whole -- see `filters_api::get_set`.
+    #[tool(
+        description = "Read one saved filter set by id: its name and its filters, verbatim as the viewer stores them (entity, conditions, action, colour, target, contains)."
+    )]
+    fn get_saved_filter_set(
+        &self,
+        Parameters(p): Parameters<SavedFilterSetParams>,
+    ) -> Result<CallToolResult, McpError> {
+        let dir = self.projects_dir()?;
+        let set = filters_api::get_set(&dir, &p.project, &p.set).map_err(filter_sets_to_mcp_error)?;
+        json_result(&set)
+    }
+
     /// What a report over one entity may name -- see
     /// `service::reports::column_catalog`.
     #[tool(

@@ -7,10 +7,11 @@
 // Property names and values are suggested from the data already loaded for the rule's layer, so a person picks a
 // parameter and a value that exist instead of typing them from memory.
 
-import { useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { MAX_FILTERS, newFilter, OPERATORS, FILTER_ENTITIES, type Condition, type FilterEntity, type FilterOutcome, type FilterRule } from "../filters.js";
 import { ColourInput } from "./ColourInput.js";
+import { deleteFilterSet, listFilterSets, loadFilterSet, saveFilterSet, setIdFor, type FilterSetSummary } from "./filterSets.js";
 import { DropMenu } from "./DropMenu.js";
 import { layerPayload } from "./layers.js";
 import { setFilters, type ZoneRow } from "./store.js";
@@ -63,7 +64,8 @@ function describe(rule: FilterRule, outcome: FilterOutcome): string {
 }
 
 export function FilterMenu({ zone, outcome }: { zone: ZoneRow; outcome: FilterOutcome }) {
-  const { filters, payload, layersRevision } = useViewer();
+  const { filters, payload, layersRevision, scope } = useViewer();
+  const project = scope.projectId;
   const rooms = payload?.rooms ?? [];
   const live = filters.filter((f) => f.on).length;
 
@@ -98,6 +100,7 @@ export function FilterMenu({ zone, outcome }: { zone: ZoneRow; outcome: FilterOu
             onRemove={() => setFilters(filters.filter((x) => x.id !== f.id))}
           />
         ))}
+        <SavedSets project={project} filters={filters} />
         <div className="filter-actions">
           <button className="ctl" disabled={filters.length >= MAX_FILTERS} onClick={() => setFilters([...filters, newFilter()])}>
             + filter
@@ -251,6 +254,98 @@ function FilterRow({
           </select>
         )}
       </div>
+    </div>
+  );
+}
+
+/** The project's saved sets: save the filters as they stand, or load / add / delete one. Shared by everyone using the project. */
+function SavedSets({ project, filters }: { project: string | null; filters: readonly FilterRule[] }) {
+  const [sets, setSets] = useState<FilterSetSummary[]>([]);
+  const [name, setName] = useState("");
+  const [note, setNote] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const refresh = useCallback(async () => {
+    if (project) setSets(await listFilterSets(project));
+  }, [project]);
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  if (!project) return null;
+  const exists = sets.some((s) => s.id === setIdFor(name));
+  const run = async (work: () => Promise<string | null>) => {
+    setBusy(true);
+    setNote(null);
+    const problem = await work();
+    setBusy(false);
+    if (problem) setNote(problem);
+    else await refresh();
+  };
+
+  return (
+    <div className="filter-saved">
+      <div className="filter-saved-head">Saved for this project (shared)</div>
+      <div className="filter-line">
+        <input type="text" value={name} placeholder="Name this set" onChange={(e) => setName(e.target.value)} />
+        <button
+          className="ctl"
+          disabled={busy || name.trim() === "" || filters.length === 0}
+          title={filters.length === 0 ? "Nothing to save: add a filter first" : exists ? "A set with this name exists and will be replaced" : "Save the filters as they are now"}
+          onClick={() =>
+            run(async () => {
+              const problem = await saveFilterSet(project, name, filters);
+              if (!problem) setName("");
+              return problem;
+            })
+          }
+        >
+          {exists ? "Replace" : "Save"}
+        </button>
+      </div>
+      {sets.length === 0 ? <div className="filter-note">Nothing saved yet.</div> : null}
+      {sets.map((s) => (
+        <div className="filter-line" key={s.id}>
+          <span className="filter-saved-name">
+            {s.name} ({s.rules})
+          </span>
+          <button
+            className="ctl"
+            disabled={busy}
+            title="Replace the current filters with this set"
+            onClick={() =>
+              run(async () => {
+                const loaded = await loadFilterSet(project, s.id);
+                if (typeof loaded === "string") return loaded;
+                setFilters(loaded);
+                return null;
+              })
+            }
+          >
+            Load
+          </button>
+          <button
+            className="ctl"
+            disabled={busy}
+            title="Add this set's filters to the current ones"
+            onClick={() =>
+              run(async () => {
+                const loaded = await loadFilterSet(project, s.id);
+                if (typeof loaded === "string") return loaded;
+                // Fresh ids, so adding a set twice (or one that shares ids with the current list) cannot collide.
+                setFilters([...filters, ...loaded.map((f) => ({ ...f, id: newFilter().id }))].slice(0, MAX_FILTERS));
+                return null;
+              })
+            }
+          >
+            Add
+          </button>
+          <button className="ctl" disabled={busy} title="Delete this saved set for everyone" onClick={() => run(() => deleteFilterSet(project, s.id))}>
+            ✕
+          </button>
+        </div>
+      ))}
+      {note ? <div className="filter-note filter-error">{note}</div> : null}
     </div>
   );
 }

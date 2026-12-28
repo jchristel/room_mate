@@ -26,13 +26,8 @@ use std::sync::Arc;
 
 use serde::Serialize;
 
-use geo::{BooleanOps, Coord, LineString, MultiPolygon, Polygon};
-
 use crate::contract::PropertyPresence;
-use crate::contract::{
-    CeilingPayload, FloorPayload, Level, Loop, Point2D, PropertyMap, Surface, SurfaceEnvelope, SurfacePolygon,
-    WallPayload,
-};
+use crate::contract::{CeilingPayload, FloorPayload, Level, PropertyMap, Surface, SurfaceEnvelope, WallPayload};
 use crate::settings::{BuiltinPropertyDef, RoomResolution};
 use crate::state::{AppState, ModelKey};
 use crate::storage::SnapshotKind;
@@ -340,7 +335,7 @@ pub fn assemble_surfaces<P: SurfacePayloadKind>(
 
     // Phase 2b -- the openings that are cut out of a wall's footprint.
     let openings = if kind == SurfaceKind::Walls {
-        opening_footprints(state, scope)?
+        super::surface_footprint::opening_footprints(state, scope)?
     } else {
         BTreeMap::new()
     };
@@ -392,7 +387,7 @@ pub fn assemble_surfaces<P: SurfacePayloadKind>(
                 let cutters = openings
                     .get(&(project_id.clone(), model.id.clone(), surface.level_id.clone()))
                     .map_or(&[][..], Vec::as_slice);
-                surface.polygons = footprint_without(&surface.polygons, cutters);
+                surface.polygons = super::surface_footprint::footprint_without(&surface.polygons, cutters);
             }
             if let Some(transform) = model_frame {
                 // Every piece, not just the first: placing one of them would put
@@ -415,88 +410,6 @@ pub fn assemble_surfaces<P: SurfacePayloadKind>(
     Ok(Some(Assembled { revision, phase_by_model, levels_by_model, surfaces }))
 }
 
-/// Door and window footprints by (project, model, level id).
-type OpeningFootprints = BTreeMap<(String, String, String), Vec<Polygon<f64>>>;
-
-/// Every door and window footprint, by (project, model, level id): what a wall's plan outline has cut out of it.
-///
-/// An opening with no footprint (a family with no 3D geometry) cuts nothing. Read through the same scope as the walls,
-/// so a milestone pins doors and windows exactly as it pins the walls beside them.
-fn opening_footprints(state: &AppState, scope: &SurfaceScope<'_>) -> Result<OpeningFootprints, ServiceError> {
-    let mut out = OpeningFootprints::new();
-    let mut add = |project: &str, model: &str, openings: &[crate::contract::Opening]| {
-        for opening in openings {
-            let Some(outer) = opening.loops.first().filter(|l| l.points.len() >= 3) else {
-                continue;
-            };
-            let ring = LineString::new(outer.points.iter().map(|p| Coord { x: p.x, y: p.y }).collect());
-            out.entry((project.to_string(), model.to_string(), opening.level_id.clone()))
-                .or_default()
-                .push(Polygon::new(ring, vec![]));
-        }
-    };
-    if state.has_any_snapshot(SnapshotKind::Doors).map_err(ServiceError::Internal)? {
-        let doors: Vec<(ModelKey, crate::contract::DoorPayload)> =
-            entity_scope::scope_snapshots(state, SnapshotKind::Doors, scope.project, scope.milestone)?;
-        for (_, payload) in &doors {
-            add(&payload.project.id, &payload.model.id, &payload.doors);
-        }
-    }
-    if state.has_any_snapshot(SnapshotKind::Windows).map_err(ServiceError::Internal)? {
-        let windows: Vec<(ModelKey, crate::contract::WindowPayload)> =
-            entity_scope::scope_snapshots(state, SnapshotKind::Windows, scope.project, scope.milestone)?;
-        for (_, payload) in &windows {
-            add(&payload.project.id, &payload.model.id, &payload.windows);
-        }
-    }
-    Ok(out)
-}
-
-/// The union of a surface's pieces with `cutters` subtracted, as pieces again: one per separate part, outer ring first,
-/// holes after.
-///
-/// A piece that is not a usable ring (fewer than three points) is skipped, and a union that comes back empty returns the
-/// pieces unchanged: a footprint drawn with seams is a better answer than none.
-fn footprint_without(pieces: &[SurfacePolygon], cutters: &[Polygon<f64>]) -> Vec<SurfacePolygon> {
-    let ring = |l: &Loop| LineString::new(l.points.iter().map(|p| Coord { x: p.x, y: p.y }).collect());
-    let polys: Vec<Polygon<f64>> = pieces
-        .iter()
-        .filter_map(|piece| {
-            let (outer, holes) = piece.loops.split_first()?;
-            if outer.points.len() < 3 {
-                return None;
-            }
-            Some(Polygon::new(
-                ring(outer),
-                holes.iter().filter(|h| h.points.len() >= 3).map(ring).collect(),
-            ))
-        })
-        .collect();
-    let Some((first, rest)) = polys.split_first() else {
-        return pieces.to_vec();
-    };
-    let merged = rest.iter().fold(MultiPolygon::new(vec![first.clone()]), |acc, p| acc.union(p));
-    let merged = cutters.iter().fold(merged, |acc, c| acc.difference(c));
-    // The rings come back closed (first point repeated); the wire format's rings are open.
-    let open = |ls: &LineString<f64>| {
-        let mut points: Vec<Point2D> = ls.coords().map(|c| Point2D { x: c.x, y: c.y }).collect();
-        if points.len() > 1 && points.first().zip(points.last()).is_some_and(|(a, b)| a.x == b.x && a.y == b.y) {
-            points.pop();
-        }
-        Loop { points }
-    };
-    let out: Vec<SurfacePolygon> = merged
-        .0
-        .iter()
-        .map(|p| SurfacePolygon { loops: std::iter::once(p.exterior()).chain(p.interiors()).map(open).collect() })
-        .collect();
-    if out.is_empty() {
-        pieces.to_vec()
-    } else {
-        out
-    }
-}
-
 /// Every surface attributed to one room, for the room-centric question these
 /// entities were actually asked: "list ceilings by room", "list floors by room".
 ///
@@ -512,47 +425,4 @@ pub fn by_room(surfaces: &[SurfaceResponse]) -> BTreeMap<RoomRef, Vec<&SurfaceRe
         }
     }
     out
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn rect(x0: f64, y0: f64, x1: f64, y1: f64) -> SurfacePolygon {
-        let p = |x, y| Point2D { x, y };
-        SurfacePolygon { loops: vec![Loop { points: vec![p(x0, y0), p(x1, y0), p(x1, y1), p(x0, y1)] }] }
-    }
-
-    #[test]
-    fn pieces_that_abut_or_overlap_come_back_as_one_footprint() {
-        // A wall either side of a door-sized overlap: two layers that overlap and one that only touches.
-        let merged = footprint_without(
-            &[
-                rect(0.0, 0.0, 4.0, 1.0),
-                rect(3.0, 0.0, 6.0, 1.0),
-                rect(6.0, 0.0, 9.0, 1.0),
-            ],
-            &[],
-        );
-        assert_eq!(merged.len(), 1, "one part, not three pieces with seams between them");
-        assert_eq!(merged[0].loops.len(), 1, "no holes");
-        assert_eq!(merged[0].loops[0].points.len(), 4, "a rectangle, open ring");
-    }
-
-    #[test]
-    fn separate_pieces_stay_separate_and_no_pieces_is_no_pieces() {
-        assert_eq!(footprint_without(&[rect(0.0, 0.0, 1.0, 1.0), rect(5.0, 0.0, 6.0, 1.0)], &[]).len(), 2);
-        assert!(footprint_without(&[], &[]).is_empty());
-    }
-
-    #[test]
-    fn a_door_footprint_leaves_a_gap_in_the_wall() {
-        let door = rect(4.0, -1.0, 6.0, 2.0);
-        let cut = Polygon::new(
-            LineString::new(door.loops[0].points.iter().map(|p| Coord { x: p.x, y: p.y }).collect()),
-            vec![],
-        );
-        let parts = footprint_without(&[rect(0.0, 0.0, 10.0, 1.0)], &[cut]);
-        assert_eq!(parts.len(), 2, "the wall is two pieces either side of the opening");
-    }
 }

@@ -46,6 +46,7 @@ use roommate::blueprints_api::{
 };
 use roommate::bootstrap::build_state;
 use roommate::connections_api::{http_get_connections, http_put_connections};
+use roommate::filters_api::{http_delete_set, http_get_set, http_list_sets, http_save_set};
 use roommate::handlers::{
     activate_model_pending_snapshot, build_project_report, compare_project_milestones, get_ceilings, get_doors,
     get_ffe, get_floors, get_model_latest_snapshot, get_model_pending_snapshot, get_project_adjacency,
@@ -373,6 +374,13 @@ fn build_router(state: roommate::state::Shared, hosts: HostPolicy) -> Router {
         .route(
             "/api/reports/projects/{project}/{report}",
             get(http_get_report).put(http_save_report).delete(http_delete_report),
+        )
+        // Saved filter sets: the viewer's plan filters kept with the project, beside the saved reports and for the same
+        // reason (a person's kept view of the data, not a policy).
+        .route("/api/filters/projects/{project}", get(http_list_sets))
+        .route(
+            "/api/filters/projects/{project}/{set}",
+            get(http_get_set).put(http_save_set).delete(http_delete_set),
         )
         .route(
             "/projects/{project_id}/models/{model_id}/snapshots/latest",
