@@ -18,7 +18,7 @@ import { PropertyChooser } from "./PropertyChooser.js";
 import { gridErrors } from "../validation.js";
 import { select } from "./store.js";
 import { useViewer } from "./useViewer.js";
-import { panToRoom } from "./zoneRegistry.js";
+import { showRoomOnPlan } from "./zoneRegistry.js";
 
 /** Row height in CSS pixels, and the old page's own number. The window
  *  arithmetic is wrong the moment these disagree, which is why it is stated
@@ -135,7 +135,7 @@ export function Grid() {
         <label>
           <input type="checkbox" checked={showModel} onChange={(e) => setShowModel(e.target.checked)} /> Model
         </label>
-        <label title="A row click also centres the room in every zone showing its storey">
+        <label title="A row click also centres the room in every zone showing its storey, and shows its storey when no zone does">
           <input type="checkbox" checked={panTo} onChange={(e) => setPanTo(e.target.checked)} /> Pan to room
         </label>
         <span id="srcToggles">
@@ -248,7 +248,7 @@ export function Grid() {
                     downAt.current = null;
                     if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > DRAG_SLOP) return;
                     select("room", room.id);
-                    if (panTo) panToRoom(room);
+                    if (panTo) showRoomOnPlan(room);
                   }}
                 >
                   {cols.map((c) => {

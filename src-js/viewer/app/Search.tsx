@@ -10,8 +10,9 @@ import { useEffect, useMemo, useState } from "react";
 
 import { availableSearchFields, computeMatches, searchFieldLabel } from "../search.js";
 import { detectReferenceSources } from "../properties.js";
-import { setSearch } from "./store.js";
+import { select, setSearch } from "./store.js";
 import { useViewer } from "./useViewer.js";
+import { showRoomOnPlan } from "./zoneRegistry.js";
 
 export function Search() {
   const { payload, search } = useViewer();
@@ -48,6 +49,18 @@ export function Search() {
         autoComplete="off"
         value={search.query}
         onChange={(e) => setSearch(() => ({ query: e.target.value }))}
+        // Enter goes to the first match, and Escape drops the query: a search that dims
+        // the plan must have a way out and a way in that does not need the pointer.
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && search.query) {
+            setSearch(() => ({ query: "" }));
+          } else if (e.key === "Enter" && search.matches?.size) {
+            const room = (payload?.rooms ?? []).find((r) => search.matches!.has(r.id));
+            if (!room) return;
+            select("room", room.id);
+            showRoomOnPlan(room);
+          }
+        }}
       />
       <button
         className="ctl"
