@@ -395,7 +395,7 @@ impl RoommateMcp {
         Parameters(p): Parameters<SavedFilterSetsParams>,
     ) -> Result<CallToolResult, McpError> {
         let dir = self.projects_dir()?;
-        let listed = filters_api::list_sets(&dir, &p.project).map_err(filter_sets_to_mcp_error)?;
+        let listed = filters_api::list_sets(&dir, &p.project_id).map_err(filter_sets_to_mcp_error)?;
         list_result(&listed, "filter_sets", p.limit, p.offset)
     }
 
@@ -408,7 +408,7 @@ impl RoommateMcp {
         Parameters(p): Parameters<SavedFilterSetParams>,
     ) -> Result<CallToolResult, McpError> {
         let dir = self.projects_dir()?;
-        let set = filters_api::get_set(&dir, &p.project, &p.set).map_err(filter_sets_to_mcp_error)?;
+        let set = filters_api::get_set(&dir, &p.project_id, &p.set).map_err(filter_sets_to_mcp_error)?;
         json_result(&set)
     }
 

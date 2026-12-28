@@ -73,9 +73,9 @@ impl RoommateMcp {
         Parameters(p): Parameters<SaveFilterSetParams>,
     ) -> Result<CallToolResult, McpError> {
         let id = filters_api::id_for_name(&p.name);
-        let route = format!("/api/filters/projects/{}/{}", urlencode(&p.project), urlencode(&id));
+        let route = format!("/api/filters/projects/{}/{}", urlencode(&p.project_id), urlencode(&id));
         let body = serde_json::json!({ "id": id, "name": p.name, "filters": p.filters });
-        self.forward_write("save_filter_set", &p.project, reqwest::Method::PUT, route, Some(body))
+        self.forward_write("save_filter_set", &p.project_id, reqwest::Method::PUT, route, Some(body))
             .await
     }
 
@@ -87,8 +87,8 @@ impl RoommateMcp {
         &self,
         Parameters(p): Parameters<SavedFilterSetParams>,
     ) -> Result<CallToolResult, McpError> {
-        let route = format!("/api/filters/projects/{}/{}", urlencode(&p.project), urlencode(&p.set));
-        self.forward_write("delete_saved_filter_set", &p.project, reqwest::Method::DELETE, route, None)
+        let route = format!("/api/filters/projects/{}/{}", urlencode(&p.project_id), urlencode(&p.set));
+        self.forward_write("delete_saved_filter_set", &p.project_id, reqwest::Method::DELETE, route, None)
             .await
     }
 
@@ -100,8 +100,8 @@ impl RoommateMcp {
         let Some(id) = p.report.get("id").and_then(|v| v.as_str()).map(str::to_string) else {
             return Err(McpError::invalid_params("the report needs an `id`", None));
         };
-        let route = format!("/api/reports/projects/{}/{}", urlencode(&p.project), urlencode(&id));
-        self.forward_write("save_report", &p.project, reqwest::Method::PUT, route, Some(p.report))
+        let route = format!("/api/reports/projects/{}/{}", urlencode(&p.project_id), urlencode(&id));
+        self.forward_write("save_report", &p.project_id, reqwest::Method::PUT, route, Some(p.report))
             .await
     }
 
@@ -111,10 +111,10 @@ impl RoommateMcp {
     )]
     async fn delete_saved_report(
         &self,
-        Parameters(p): Parameters<SavedReportParams>,
+        Parameters(p): Parameters<DeleteReportParams>,
     ) -> Result<CallToolResult, McpError> {
-        let route = format!("/api/reports/projects/{}/{}", urlencode(&p.project), urlencode(&p.report));
-        self.forward_write("delete_saved_report", &p.project, reqwest::Method::DELETE, route, None)
+        let route = format!("/api/reports/projects/{}/{}", urlencode(&p.project_id), urlencode(&p.report));
+        self.forward_write("delete_saved_report", &p.project_id, reqwest::Method::DELETE, route, None)
             .await
     }
 
@@ -128,8 +128,8 @@ impl RoommateMcp {
         &self,
         Parameters(p): Parameters<SaveConnectionsParams>,
     ) -> Result<CallToolResult, McpError> {
-        let route = format!("/projects/{}/connections", urlencode(&p.project));
-        self.forward_write("save_connections", &p.project, reqwest::Method::PUT, route, Some(p.document))
+        let route = format!("/projects/{}/connections", urlencode(&p.project_id));
+        self.forward_write("save_connections", &p.project_id, reqwest::Method::PUT, route, Some(p.document))
             .await
     }
 
@@ -141,7 +141,7 @@ impl RoommateMcp {
         &self,
         Parameters(p): Parameters<AssignBlueprintParams>,
     ) -> Result<CallToolResult, McpError> {
-        let route = format!("/projects/{}/assignments", urlencode(&p.project));
+        let route = format!("/projects/{}/assignments", urlencode(&p.project_id));
         let mut body = serde_json::json!({ "blueprint_id": p.blueprint_id, "room_id": p.room_id });
         for (key, value) in [
             ("model_id", p.model_id.map(serde_json::Value::from)),
@@ -155,7 +155,7 @@ impl RoommateMcp {
                 body[key] = value;
             }
         }
-        self.forward_write("assign_blueprint", &p.project, reqwest::Method::POST, route, Some(body))
+        self.forward_write("assign_blueprint", &p.project_id, reqwest::Method::POST, route, Some(body))
             .await
     }
 
@@ -167,11 +167,11 @@ impl RoommateMcp {
         &self,
         Parameters(p): Parameters<AssignBlueprintManyParams>,
     ) -> Result<CallToolResult, McpError> {
-        let route = format!("/projects/{}/assignments/many", urlencode(&p.project));
+        let route = format!("/projects/{}/assignments/many", urlencode(&p.project_id));
         let body = serde_json::json!({
             "blueprint_id": p.blueprint_id, "room_ids": p.room_ids, "revision": p.revision, "note": p.note
         });
-        self.forward_write("assign_blueprint_to_rooms", &p.project, reqwest::Method::POST, route, Some(body))
+        self.forward_write("assign_blueprint_to_rooms", &p.project_id, reqwest::Method::POST, route, Some(body))
             .await
     }
 
@@ -183,8 +183,8 @@ impl RoommateMcp {
         &self,
         Parameters(p): Parameters<WriteAssignmentParams>,
     ) -> Result<CallToolResult, McpError> {
-        let route = format!("/projects/{}/assignments/{}", urlencode(&p.project), urlencode(&p.assignment));
-        self.forward_write("delete_assignment", &p.project, reqwest::Method::DELETE, route, None)
+        let route = format!("/projects/{}/assignments/{}", urlencode(&p.project_id), urlencode(&p.assignment));
+        self.forward_write("delete_assignment", &p.project_id, reqwest::Method::DELETE, route, None)
             .await
     }
 
@@ -196,9 +196,13 @@ impl RoommateMcp {
         &self,
         Parameters(p): Parameters<SettleDeviationParams>,
     ) -> Result<CallToolResult, McpError> {
-        let route = format!("/projects/{}/assignments/{}/deviation", urlencode(&p.project), urlencode(&p.assignment));
+        let route = format!(
+            "/projects/{}/assignments/{}/deviation",
+            urlencode(&p.project_id),
+            urlencode(&p.assignment)
+        );
         let body = serde_json::json!({ "action": p.action, "item_id": p.item_id });
-        self.forward_write("settle_assignment_deviation", &p.project, reqwest::Method::POST, route, Some(body))
+        self.forward_write("settle_assignment_deviation", &p.project_id, reqwest::Method::POST, route, Some(body))
             .await
     }
 
@@ -210,11 +214,11 @@ impl RoommateMcp {
         &self,
         Parameters(p): Parameters<UpdateBlueprintParams>,
     ) -> Result<CallToolResult, McpError> {
-        let route = format!("/projects/{}/blueprints/{}", urlencode(&p.project), urlencode(&p.blueprint));
+        let route = format!("/projects/{}/blueprints/{}", urlencode(&p.project_id), urlencode(&p.blueprint));
         let body = serde_json::json!({
             "base": p.base, "name": p.name, "current_revision": p.current_revision, "in_use": p.in_use
         });
-        self.forward_write("update_blueprint", &p.project, reqwest::Method::PUT, route, Some(body))
+        self.forward_write("update_blueprint", &p.project_id, reqwest::Method::PUT, route, Some(body))
             .await
     }
 
@@ -226,8 +230,8 @@ impl RoommateMcp {
         &self,
         Parameters(p): Parameters<AddRevisionParams>,
     ) -> Result<CallToolResult, McpError> {
-        let route = format!("/projects/{}/blueprints/{}/revisions", urlencode(&p.project), urlencode(&p.blueprint));
-        self.forward_write("add_blueprint_revision", &p.project, reqwest::Method::POST, route, Some(p.revision))
+        let route = format!("/projects/{}/blueprints/{}/revisions", urlencode(&p.project_id), urlencode(&p.blueprint));
+        self.forward_write("add_blueprint_revision", &p.project_id, reqwest::Method::POST, route, Some(p.revision))
             .await
     }
 
@@ -241,13 +245,13 @@ impl RoommateMcp {
     ) -> Result<CallToolResult, McpError> {
         let route = format!(
             "/projects/{}/blueprints/{}/pending/{}/accept",
-            urlencode(&p.project),
+            urlencode(&p.project_id),
             urlencode(&p.item),
             p.pending
         );
         self.forward_write(
             "accept_pending_revision",
-            &p.project,
+            &p.project_id,
             reqwest::Method::POST,
             route,
             Some(serde_json::json!({ "base": p.base })),
@@ -265,13 +269,13 @@ impl RoommateMcp {
     ) -> Result<CallToolResult, McpError> {
         let route = format!(
             "/projects/{}/blueprints/{}/pending/{}/reject",
-            urlencode(&p.project),
+            urlencode(&p.project_id),
             urlencode(&p.item),
             p.pending
         );
         self.forward_write(
             "reject_pending_revision",
-            &p.project,
+            &p.project_id,
             reqwest::Method::POST,
             route,
             Some(serde_json::json!({ "base": p.base })),
@@ -287,10 +291,10 @@ impl RoommateMcp {
         &self,
         Parameters(p): Parameters<ImportTagRulesParams>,
     ) -> Result<CallToolResult, McpError> {
-        let route = format!("/projects/{}/tagrules/import", urlencode(&p.project));
+        let route = format!("/projects/{}/tagrules/import", urlencode(&p.project_id));
         self.forward_write(
             "import_tag_rules",
-            &p.project,
+            &p.project_id,
             reqwest::Method::POST,
             route,
             Some(serde_json::json!({ "rules": p.rules })),
@@ -303,8 +307,8 @@ impl RoommateMcp {
         description = "Delete one tag rule (the id list_tag_rules gives). A later Revit push may observe and recreate it. Off unless the server was started with --allow-writes."
     )]
     async fn delete_tag_rule(&self, Parameters(p): Parameters<WriteTagRuleParams>) -> Result<CallToolResult, McpError> {
-        let route = format!("/projects/{}/tagrules/{}", urlencode(&p.project), urlencode(&p.rule));
-        self.forward_write("delete_tag_rule", &p.project, reqwest::Method::DELETE, route, None)
+        let route = format!("/projects/{}/tagrules/{}", urlencode(&p.project_id), urlencode(&p.rule));
+        self.forward_write("delete_tag_rule", &p.project_id, reqwest::Method::DELETE, route, None)
             .await
     }
 
@@ -315,11 +319,12 @@ impl RoommateMcp {
     async fn delete_sheet(&self, Parameters(p): Parameters<DeleteSheetParams>) -> Result<CallToolResult, McpError> {
         let route = format!(
             "/projects/{}/sheets/{}?base={}",
-            urlencode(&p.project),
+            urlencode(&p.project_id),
             urlencode(&p.sheet),
             urlencode(&p.base)
         );
-        self.forward_write("delete_sheet", &p.project, reqwest::Method::DELETE, route, None).await
+        self.forward_write("delete_sheet", &p.project_id, reqwest::Method::DELETE, route, None)
+            .await
     }
 
     /// Accept a pending sheet push -- `.../sheets/{sheet}/pending/{pending}/accept`.
@@ -332,13 +337,13 @@ impl RoommateMcp {
     ) -> Result<CallToolResult, McpError> {
         let route = format!(
             "/projects/{}/sheets/{}/pending/{}/accept",
-            urlencode(&p.project),
+            urlencode(&p.project_id),
             urlencode(&p.item),
             p.pending
         );
         self.forward_write(
             "accept_sheet_push",
-            &p.project,
+            &p.project_id,
             reqwest::Method::POST,
             route,
             Some(serde_json::json!({ "base": p.base })),
@@ -356,13 +361,13 @@ impl RoommateMcp {
     ) -> Result<CallToolResult, McpError> {
         let route = format!(
             "/projects/{}/sheets/{}/pending/{}/reject",
-            urlencode(&p.project),
+            urlencode(&p.project_id),
             urlencode(&p.item),
             p.pending
         );
         self.forward_write(
             "reject_sheet_push",
-            &p.project,
+            &p.project_id,
             reqwest::Method::POST,
             route,
             Some(serde_json::json!({ "base": p.base })),
@@ -380,13 +385,13 @@ impl RoommateMcp {
         &self,
         Parameters(p): Parameters<UpdateSettingsParams>,
     ) -> Result<CallToolResult, McpError> {
-        let route = format!("/api/settings/projects/{}", urlencode(&p.project));
+        let route = format!("/api/settings/projects/{}", urlencode(&p.project_id));
         if !p.settings.is_object() {
             return Err(McpError::invalid_params("`settings` must be a JSON object of top-level sections", None));
         }
         let mut body = p.settings;
-        body["project_id"] = serde_json::Value::String(p.project.clone());
-        self.forward_write("update_project_settings", &p.project, reqwest::Method::PUT, route, Some(body))
+        body["project_id"] = serde_json::Value::String(p.project_id.clone());
+        self.forward_write("update_project_settings", &p.project_id, reqwest::Method::PUT, route, Some(body))
             .await
     }
 
@@ -416,10 +421,10 @@ impl RoommateMcp {
     ) -> Result<CallToolResult, McpError> {
         let route = format!(
             "/projects/{}/models/{}/snapshots/pending/activate",
-            urlencode(&p.project),
+            urlencode(&p.project_id),
             urlencode(&p.model_id)
         );
-        self.forward_write("activate_pending_snapshot", &p.project, reqwest::Method::POST, route, None)
+        self.forward_write("activate_pending_snapshot", &p.project_id, reqwest::Method::POST, route, None)
             .await
     }
 }
