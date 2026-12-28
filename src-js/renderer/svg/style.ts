@@ -10,7 +10,7 @@
 // nothing in a file opened outside this page.
 
 import type { PlanAppearance } from "../seam.js";
-import { CEILING_DASH, FLOOR_DASH, FOOTPRINT_ALPHA, HOLE_DASH, LAYER_THEME_COLOUR, usableColour, W_OUTLINE } from "../style.js";
+import { CEILING_DASH, FLOOR_DASH, FOOTPRINT_ALPHA, HOLE_DASH, LAYER_THEME_COLOUR, usableColour, WALL_FILL_INK_SHARE, W_OUTLINE } from "../style.js";
 
 /** The theme, as literal colours read from the page. */
 export interface ExportPalette {
@@ -21,6 +21,11 @@ export interface ExportPalette {
   error: string;
   rule: string;
 }
+
+/** The poche, opaque for the reason the screen's is (overlapping pieces). `color-mix` keeps it a function of the two palette
+ *  colours the file already carries; an editor without it shows the ink, which is still a wall. */
+const wallFillColour = (pal: { ink: string; paper: string }) =>
+  `color-mix(in srgb, ${pal.ink} ${WALL_FILL_INK_SHARE * 100}%, ${pal.paper})`;
 
 const ring = "fill: none; stroke-linejoin: round; vector-effect: non-scaling-stroke;";
 
@@ -43,6 +48,8 @@ export function exportStyle(pal: ExportPalette, appearance: PlanAppearance = {})
     .${cls}-rect { fill: ${fill}; fill-opacity: ${FOOTPRINT_ALPHA}; }
     .${cls}-mark { fill: ${line}; }`;
   };
+  const wall = `
+    .wall { fill: ${wallFillColour(pal)}; stroke: ${pal.ink}; stroke-width: ${W_OUTLINE}; stroke-linejoin: round; vector-effect: non-scaling-stroke; }`;
   const outline = (layer: "spaces" | "ceilings" | "floors", cls: string, dash?: readonly [number, number]) =>
     `
     .${cls} { ${ring} stroke: ${or(appearance[layer]?.line, theme(layer))}; stroke-width: ${W_OUTLINE};${dash ? ` stroke-dasharray: ${dash[0]} ${dash[1]};` : ""} }`;
@@ -57,6 +64,6 @@ export function exportStyle(pal: ExportPalette, appearance: PlanAppearance = {})
       "ceilings",
       "ceiling",
       CEILING_DASH,
-    )}${outline("spaces", "space")}${glyph("doors", "door")}${glyph("windows", "window")}${glyph("ffe", "ffe")}
+    )}${outline("spaces", "space")}${wall}${glyph("doors", "door")}${glyph("windows", "window")}${glyph("ffe", "ffe")}
   `;
 }

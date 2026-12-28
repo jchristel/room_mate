@@ -347,7 +347,7 @@ const initial: ViewerState = {
   showErrors: false,
   spacesModels: [],
   ffeModels: [],
-  roomContents: { doors: true, windows: true, ffe: true, ceilings: false, floors: false },
+  roomContents: { doors: true, windows: true, ffe: true, ceilings: false, floors: false, walls: false },
   layersRevision: 0,
   loadingLayers: {},
   roomsLoading: false,
@@ -413,7 +413,7 @@ export function newZone(id: string, from?: ZoneRow): ZoneRow {
     areasTier: from?.areasTier ?? 0,
     layers: from
       ? { ...from.layers }
-      : { doors: true, windows: true, ffe: true, spaces: false, ceilings: false, floors: false },
+      : { doors: true, windows: true, ffe: true, spaces: false, ceilings: false, floors: false, walls: false },
     showRooms: from?.showRooms ?? true,
     showLabels: from?.showLabels ?? true,
     showRouteTags: from?.showRouteTags ?? false,

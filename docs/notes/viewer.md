@@ -171,6 +171,11 @@ Both were reported as five separate viewer bugs on a large real project and are 
   tiny, because the object is). GL and SVG share `placeElementTags`. A large real project's ceilings and
   floors carry no `type_name`, so the default `$type_name` prints nothing there until a
   property is named.
+- **Walls are a Layers-menu overlay, default OFF and polled only when on** (`/walls`, the surfaces read; 2026-12-28, drawn in Chromium against House A:
+  the walls fill the gaps between the rooms' outlines). The GL painter fills every footprint piece with an OPAQUE mix of ink and paper
+  (`WALL_FILL_INK_SHARE`) and outlines every ring, UNDER the room fills: a wall's pieces overlap (one per layer or opening), so a translucent fill
+  would be darker wherever two cross. **A wall's footprint is worked out at read time** (`service::surfaces::footprint_without`): its pieces are unioned (they overlap and abut, which drew a seam across every opening) and the door and window footprints on its storey are subtracted, since the plan shows the opening and not the wall. The stored pieces are untouched. The `/walls` ETag follows the walls only, so a door pushed alone is not seen by a client that already holds the walls. The SVG export draws a `walls` group. **Not done yet**: picking and the inspector, element tags, hover and appearance settings, and
+  the room's "In this room" list (`bounds_rooms` is served, nothing reads it). The checkbox exists in the Layers menu, which is where the tests drive it.
 - **Settings that name a property are checked against the data** (`settings_check`, logged
   once at startup and returned as `findings` on `GET /api/settings/projects/{id}`; the
   page puts a red triangle on the setting and its section). Room label, colour plans,

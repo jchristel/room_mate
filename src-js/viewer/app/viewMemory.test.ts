@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { newZone } from "./store.js";
 import { restoreView, snapshotView } from "./viewMemory.js";
 
-const contents = { doors: true, windows: true, ffe: true, ceilings: false, floors: false };
+const contents = { doors: true, windows: true, ffe: true, ceilings: false, floors: false, walls: false };
 
 describe("a remembered view", () => {
   it("comes back as it was left: level, colour, layers and what a click reaches", () => {

@@ -245,6 +245,8 @@ export function Zone({ zone }: { zone: ZoneRow }) {
           showCeilings: layers.ceilings,
           floors: on("floors"),
           showFloors: layers.floors,
+          walls: on("walls"),
+          showWalls: layers.walls,
           reach: reachLayer ?? undefined,
           tags: tagsRequest(tagSettings, zone.tags, (entity, el) =>
             typePropertiesOf(layerPayload(entity) as Parameters<typeof typePropertiesOf>[0], el as { type_properties_ref?: number | null }),

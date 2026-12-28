@@ -99,7 +99,7 @@ export function restoreView(raw: unknown): { zones: ZoneRow[]; roomContents: Par
       ffeModelsOff: Array.isArray(entry.ffeModelsOff) ? entry.ffeModelsOff.filter((m): m is string => typeof m === "string") : [],
     };
   });
-  const contents = isObject(raw.roomContents) ? flags({ doors: true, windows: true, ffe: true, ceilings: false, floors: false } satisfies Record<ContentsEntity, boolean>, raw.roomContents) : {};
+  const contents = isObject(raw.roomContents) ? flags({ doors: true, windows: true, ffe: true, ceilings: false, floors: false, walls: false } satisfies Record<ContentsEntity, boolean>, raw.roomContents) : {};
   return { zones, roomContents: contents };
 }
 

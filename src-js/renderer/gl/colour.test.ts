@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { overrideOr, parseColour, withAlpha } from "./colour.js";
+import { mixColour, overrideOr, parseColour, withAlpha } from "./colour.js";
 
 describe("parseColour", () => {
   it("parses 6-digit hex, which is what tokens.css authors", () => {
@@ -64,5 +64,16 @@ describe("overrideOr", () => {
     expect(overrideOr("not a colour", THEME)).toBe(THEME);
     expect(overrideOr("#12345", THEME)).toBe(THEME);
     expect(overrideOr("oklch(0.7 0.1 200)", THEME)).toBe(THEME);
+  });
+});
+
+describe("mixColour", () => {
+  it("is the first colour at 0, the second at 1, and always opaque", () => {
+    expect(mixColour([1, 1, 1, 0.2], [0, 0, 0, 0.5], 0)).toEqual([1, 1, 1, 1]);
+    expect(mixColour([1, 1, 1, 0.2], [0, 0, 0, 0.5], 1)).toEqual([0, 0, 0, 1]);
+  });
+  it("takes the given share of the second colour", () => {
+    const [r, g, b] = mixColour([1, 1, 1, 1], [0.2, 0.4, 0.6, 1], 0.5);
+    expect([r, g, b].map((v) => Math.round(v * 100) / 100)).toEqual([0.6, 0.7, 0.8]);
   });
 });

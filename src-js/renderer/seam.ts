@@ -35,7 +35,7 @@
 // seam.
 
 import type { TagsRequest } from "./elementTags.js";
-import type { Ceiling, Door, Floor, Item, Rect, Room, Space, WindowOpening } from "./types.js";
+import type { Ceiling, Door, Floor, Item, Rect, Room, Space, Wall, WindowOpening } from "./types.js";
 
 /** Search state, applied WITHOUT a re-render. Preserving that property is an
  *  explicit obligation: a search can match thousands of rooms, and a keystroke
@@ -176,6 +176,15 @@ export interface PaintRequest {
   floors?: readonly Floor[] | undefined;
   /** Whether to draw them. Absent means yes when `floors` is non-empty. */
   showFloors?: boolean | undefined;
+
+  /**
+   * Walls for this level, drawn as FILLED footprints under the rooms (the poche of the plan), each piece filled and
+   * outlined. Painted beneath the room fills: a room's own boundary stops at the wall's finish face, so nothing
+   * overlaps, and a wall drawn over a room would hide its edge.
+   */
+  walls?: readonly Wall[] | undefined;
+  /** Whether to draw them. Absent means yes when `walls` is non-empty. */
+  showWalls?: boolean | undefined;
 
   /**
    * A reach heat map for this level: the walk from some start points, as a

@@ -23,7 +23,7 @@ import { pointsAttr } from "../geometry.js";
 import { buildDoorGlyph } from "../gl/doorGlyph.js";
 import { buildItemGlyph } from "../gl/itemGlyph.js";
 import { buildWindowGlyph } from "../gl/windowGlyph.js";
-import type { Ceiling, Door, Floor, Item, Loop, Space, WindowOpening } from "../types.js";
+import type { Ceiling, Door, Floor, Item, Loop, Space, Wall, WindowOpening } from "../types.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -36,6 +36,7 @@ export interface OverlayLayers {
   spaces?: readonly Space[] | undefined;
   ceilings?: readonly Ceiling[] | undefined;
   floors?: readonly Floor[] | undefined;
+  walls?: readonly Wall[] | undefined;
 }
 
 /** Glyph coordinates are computed, not read, so they carry float noise to 17
@@ -95,6 +96,9 @@ function surface(svg: SVGElement, id: string, cls: string, elements: readonly Ce
 /** The ring layers: floors, ceilings, spaces. Painted over the rooms and under
  *  the glyphs. */
 export function paintSurfaces(svg: SVGElement, layers: OverlayLayers): void {
+  // Walls first: the poche sits under everything else drawn here. Their rooms are painted before this runs, so
+  // in the file a wall lies OVER the room fills; the wall's `fill-opacity` is 1 only where it meets no room.
+  surface(svg, "walls", "wall", layers.walls);
   surface(svg, "floors", "floor", layers.floors);
   surface(svg, "ceilings", "ceiling", layers.ceilings);
   // The OUTER ring only, as on screen: a space's holes are not drawn there.

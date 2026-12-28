@@ -22,11 +22,11 @@
 
 import { Application, Container } from "pixi.js";
 import { resolveRoomAppearance } from "../appearance.js";
-import { CEILING_DASH, FLOOR_DASH, FOOTPRINT_ALPHA, HOLE_DASH, LAYER_THEME_COLOUR, W_OUTLINE } from "../style.js";
+import { CEILING_DASH, FLOOR_DASH, FOOTPRINT_ALPHA, HOLE_DASH, LAYER_THEME_COLOUR, WALL_FILL_INK_SHARE, W_OUTLINE } from "../style.js";
 import { flip, pointsAttr } from "../geometry.js";
 import type { ElementRef, HighlightState, PaintRequest, Pick, PlanAppearance, PlanRenderer } from "../seam.js";
-import type { Ceiling, Door, Floor, Item, Loop, Rect, Room, Space, WindowOpening } from "../types.js";
-import { overrideOr, parseColour, readPalette, withAlpha, type PlanPalette, type Rgba } from "./colour.js";
+import type { Ceiling, Door, Floor, Item, Loop, Rect, Room, Space, Wall, WindowOpening } from "../types.js";
+import { mixColour, overrideOr, parseColour, readPalette, withAlpha, type PlanPalette, type Rgba } from "./colour.js";
 import { FillBatch, type FillMesh, type VertexRange } from "./fills.js";
 import { buildElementTags, buildLabels, buildReachTags, type RoomLabel } from "./labels.js";
 import { placeElementTags, type PlacedTag, type TagEntity } from "../elementTags.js";
@@ -144,6 +144,9 @@ export class GlPlanRenderer implements PlanRenderer {
   #spaceLines: LineMesh | null = null;
   #ceilingLines: LineMesh | null = null;
   #floorLines: LineMesh | null = null;
+  /** Walls: a filled footprint (the poche) and its outline. */
+  #wallFills: FillMesh | null = null;
+  #wallLines: LineMesh | null = null;
   #labelContainer: Container | null = null;
   #labels: RoomLabel[] = [];
 
@@ -293,6 +296,13 @@ export class GlPlanRenderer implements PlanRenderer {
     const opts = this.#lastPaint;
     if (opts.showFloors === false) return [];
     return opts.floors ?? [];
+  }
+
+  /** The walls this paint was given, after the `showWalls` toggle. */
+  #activeWalls(): readonly Wall[] {
+    const opts = this.#lastPaint;
+    if (opts.showWalls === false) return [];
+    return opts.walls ?? [];
   }
 
   /** The windows this paint was given, after the `showWindows` toggle. */
@@ -612,6 +622,8 @@ export class GlPlanRenderer implements PlanRenderer {
     this.#spaceLines?.destroy();
     this.#ceilingLines?.destroy();
     this.#floorLines?.destroy();
+    this.#wallFills?.destroy();
+    this.#wallLines?.destroy();
     this.#labelContainer?.destroy({ children: true });
     this.#grid = null;
     this.#fills = null;
@@ -626,6 +638,8 @@ export class GlPlanRenderer implements PlanRenderer {
     this.#spaceLines = null;
     this.#ceilingLines = null;
     this.#floorLines = null;
+    this.#wallFills = null;
+    this.#wallLines = null;
     this.#labelContainer = null;
   }
 
@@ -924,6 +938,28 @@ export class GlPlanRenderer implements PlanRenderer {
     }
     this.#floorLines = floorBatch.isEmpty ? null : floorBatch.build({ dash: FLOOR_DASH });
 
+    // Walls: the poche of the plan. Every piece of a wall's footprint is filled and every ring outlined, as for a
+    // floor, and for the same reason (a wall is a LIST of pieces: one per layer or opening, overlapping).
+    //
+    // The fill is OPAQUE (ink mixed into the paper), never translucent: the pieces of one wall overlap, and a
+    // translucent fill would be darker wherever two of them cross and draw a seam through the wall.
+    // A wall no room names is drawn the same as one that does: an exterior wall is still a wall.
+    const wallFillBatch = new FillBatch();
+    const wallLineBatch = new LineBatch();
+    const wallInk = pal.ink;
+    const wallFill = mixColour(pal.paper, wallInk, WALL_FILL_INK_SHARE);
+    for (const wall of this.#activeWalls()) {
+      for (const piece of wall.polygons ?? []) {
+        if (piece.loops?.length) wallFillBatch.push({ loops: piece.loops } as unknown as Room, wallFill);
+        for (const ring of piece.loops ?? []) {
+          if (!ring.points?.length) continue;
+          wallLineBatch.push(ringSegments(ring.points.map(flip)), wallInk, W_OUTLINE);
+        }
+      }
+    }
+    this.#wallFills = wallFillBatch.isEmpty ? null : wallFillBatch.build();
+    this.#wallLines = wallLineBatch.isEmpty ? null : wallLineBatch.build();
+
     // The three outline layers' pick indexes, from the SAME filtered lists the
     // rings above were drawn from, and from the same rings: every piece and
     // hole of a ceiling or floor, only the outer ring of a space. What can be
@@ -942,6 +978,9 @@ export class GlPlanRenderer implements PlanRenderer {
     // Paint order is child order, and it mirrors the SVG document exactly:
     // grid behind, then fills, then the strokes that sit on them, then labels.
     if (this.#grid) { this.#grid.mesh.label = "grid"; this.#root.addChild(this.#grid.mesh); }
+    // Walls under everything but the grid: a room's own fill and outline stop at the wall's finish face, so a
+    // wall never covers one, and a wall drawn over a room would hide its own boundary.
+    if (this.#wallFills) { this.#wallFills.mesh.label = "wall-fills"; this.#root.addChild(this.#wallFills.mesh); }
     if (this.#fills) { this.#fills.mesh.label = "fills"; this.#root.addChild(this.#fills.mesh); }
     if (this.#holeLines) { this.#holeLines.mesh.label = "holes"; this.#root.addChild(this.#holeLines.mesh); }
     if (this.#outlines) { this.#outlines.mesh.label = "outlines"; this.#root.addChild(this.#outlines.mesh); }
@@ -953,6 +992,7 @@ export class GlPlanRenderer implements PlanRenderer {
     // Floors below ceilings, where a floor is: where both are on and coincide,
     // the dot shows through the dash's gaps, and the dash does not vanish into
     // a dotted line drawn over it.
+    if (this.#wallLines) { this.#wallLines.mesh.label = "wall-lines"; this.#root.addChild(this.#wallLines.mesh); }
     if (this.#floorLines) { this.#floorLines.mesh.label = "floors"; this.#root.addChild(this.#floorLines.mesh); }
     if (this.#ceilingLines) { this.#ceilingLines.mesh.label = "ceilings"; this.#root.addChild(this.#ceilingLines.mesh); }
     if (this.#spaceLines) { this.#spaceLines.mesh.label = "spaces"; this.#root.addChild(this.#spaceLines.mesh); }
@@ -1225,7 +1265,7 @@ export class GlPlanRenderer implements PlanRenderer {
    * element layer.
    */
   #worldMeshes(): FillMesh[] {
-    return [this.#fills, this.#hoverMesh, this.#doorMesh, this.#windowMesh, this.#ffeMesh, this.#reachMesh].filter(
+    return [this.#wallFills, this.#fills, this.#hoverMesh, this.#doorMesh, this.#windowMesh, this.#ffeMesh, this.#reachMesh].filter(
       (m): m is FillMesh => m !== null,
     );
   }
@@ -1264,6 +1304,7 @@ export class GlPlanRenderer implements PlanRenderer {
     // A LINE mesh, so it takes the dpr here for the reason the spaces one does.
     this.#ceilingLines?.setView(eff, devW, devH, dpr);
     this.#floorLines?.setView(eff, devW, devH, dpr);
+    this.#wallLines?.setView(eff, devW, devH, dpr);
     for (const mesh of this.#worldMeshes()) mesh.setView(eff, devW, devH);
     // Labels live in world space, so the scene transform carries them. This is
     // the ONE place a container transform is used, and it is correct here
