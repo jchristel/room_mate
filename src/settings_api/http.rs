@@ -95,8 +95,9 @@ pub async fn http_get_project_resolved(
 /// `POST /api/settings/projects` (create)
 pub async fn http_create_project(
     State(state): State<Shared>,
-    Json(settings): Json<Settings>,
+    Json(incoming): Json<serde_json::Value>,
 ) -> Result<Json<SaveResponse>, (StatusCode, String)> {
+    let settings = settings_from_json(incoming).map_err(to_http)?;
     let settings = save_project(&state, None, settings).map_err(to_http)?;
     Ok(Json(SaveResponse { applied: true, settings }))
 }

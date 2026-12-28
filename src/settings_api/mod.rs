@@ -939,6 +939,37 @@ name_property = "Department"
         std::fs::remove_dir_all(&dir).ok();
     }
 
+    /// A key the settings do not have is refused, naming it, at the top level and inside a section: serde alone
+    /// dropped it and the save answered `applied`, so a misspelt setting looked changed (found 2026-12-28).
+    #[test]
+    fn test_update_refuses_a_key_the_settings_do_not_have() {
+        let dir = temp_dir("merge-unknown");
+        std::fs::write(dir.join("p1.toml"), DOORS_TOML).unwrap();
+
+        let top = merge_over_stored(&dir, "p1", serde_json::json!({ "project_id": "p1", "hoverr": {} }));
+        let Err(SettingsError::Invalid(message)) = top else {
+            panic!("a misspelt section must be refused")
+        };
+        assert!(message.contains("hoverr") && message.contains("nothing was saved"), "{message}");
+
+        let inner = merge_over_stored(
+            &dir,
+            "p1",
+            serde_json::json!({ "project_id": "p1", "doors": { "comparison_key": "Mark", "comparison_kee": "x" } }),
+        );
+        let Err(SettingsError::Invalid(message)) = inner else {
+            panic!("a misspelt key must be refused")
+        };
+        assert!(message.contains("doors.comparison_kee"), "{message}");
+
+        // What the file already holds, sent back whole, is every key there is: a round trip is never refused.
+        let stored = get_project_file(&dir, "p1").unwrap().1;
+        let again = merge_over_stored(&dir, "p1", serde_json::to_value(&stored).unwrap()).unwrap();
+        assert_eq!(again.doors.comparison_key.as_deref(), Some("$id"));
+
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
     /// A commented file in the shape the real project files take: a header
     /// block, a comment on a scalar, one on a table, and one on each entry of
     /// an array-of-tables.
