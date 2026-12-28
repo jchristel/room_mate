@@ -86,6 +86,28 @@ class IngestReply(unittest.TestCase):
         self.assertFalse(report.say_ingest("rooms", held, result))
 
 
+class PropertyResult(object):
+    """duHast's `Result` as the pins have it: `message_as_list` is a property, not a method."""
+
+    def __init__(self, lines):
+        self.message_as_list = list(lines)
+
+
+class MessagesOf(unittest.TestCase):
+    def test_the_lines_are_read_whether_message_as_list_is_a_property_or_a_method(self):
+        self.assertEqual(["a", "b"], report.messages_of(PropertyResult(["a", "b"])))
+        self.assertEqual(["a"], report.messages_of(FakeResult(["a"])))
+        self.assertEqual([], report.messages_of(None))
+
+    def test_finish_prints_what_a_property_result_holds(self):
+        out, sink = collect()
+        report.begin(None, sink)
+        result = PropertyResult(["boom [FAILED]"])
+        result.status = False
+        report.finish(result, "export")
+        self.assertIn("boom [FAILED]", out)
+
+
 class ServerFailure(unittest.TestCase):
     def setUp(self):
         import tempfile

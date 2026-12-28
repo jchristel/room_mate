@@ -68,7 +68,7 @@ def _unattended(doc, title, what, say, body):
     try:
         task_log.name_run(getattr(doc, "Title", None))
         report_build(return_value)
-        for line in return_value.message_as_list():
+        for line in run_report.messages_of(return_value):
             sink(line)
         run_report.begin(return_value, sink=sink, title=title)
         server_config.set_project_reader(lambda: project_settings.server_of(project_settings.read_text(doc)))
