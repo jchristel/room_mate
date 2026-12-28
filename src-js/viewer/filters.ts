@@ -26,11 +26,11 @@ import { isEmptyPropValue, tieredValue } from "./properties.js";
 import { matchesAll } from "../ui/match.js";
 
 export type FilterEntity = ElementEntity | "rooms";
-export type Operator = "is" | "is not" | "contains" | "empty" | "not empty" | ">" | "<";
+export type Operator = "is" | "is not" | "contains" | "does not contain" | "empty" | "not empty" | ">" | "<";
 export type FilterAction = "colour" | "hide" | "only";
 export type FilterTarget = "self" | "rooms";
 
-export const OPERATORS: readonly Operator[] = ["is", "is not", "contains", "empty", "not empty", ">", "<"];
+export const OPERATORS: readonly Operator[] = ["is", "is not", "contains", "does not contain", "empty", "not empty", ">", "<"];
 export const FILTER_ENTITIES: readonly FilterEntity[] = ["doors", "windows", "ffe", "spaces", "ceilings", "floors", "walls", "rooms"];
 
 export interface Condition {
@@ -139,6 +139,9 @@ export function conditionHolds(c: Condition, value: string | null): boolean {
       return !has || value!.trim().toLowerCase() !== c.value.trim().toLowerCase();
     case "contains":
       return has && matchesAll(value!, c.value);
+    case "does not contain":
+      // An element with no value for the property does not contain the text, so it passes (as `is not` does).
+      return !has || !matchesAll(value!, c.value);
     case ">":
     case "<": {
       if (!has) return false;

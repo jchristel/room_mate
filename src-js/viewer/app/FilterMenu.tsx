@@ -246,8 +246,8 @@ function FilterRow({
             }}
           >
             <option value="self">these {rule.entity === "ffe" ? "FF&E" : ENTITY_LABEL[rule.entity].toLowerCase()}</option>
-            <option value="any">rooms holding any</option>
-            <option value="none">rooms holding none</option>
+            <option value="any">the rooms holding any of these</option>
+            <option value="none">the rooms holding none of these</option>
           </select>
         )}
       </div>

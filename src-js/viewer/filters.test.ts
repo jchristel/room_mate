@@ -22,6 +22,9 @@ describe("conditionHolds", () => {
     expect(conditionHolds({ property: "p", op: "empty", value: "" }, "None")).toBe(true);
     expect(conditionHolds({ property: "p", op: "is", value: "chair a" }, "Chair A")).toBe(true);
     expect(conditionHolds({ property: "p", op: "contains", value: "air a" }, "Chair A")).toBe(true);
+    expect(conditionHolds({ property: "p", op: "does not contain", value: "chair" }, "Chair A")).toBe(false);
+    expect(conditionHolds({ property: "p", op: "does not contain", value: "table" }, "Chair A")).toBe(true);
+    expect(conditionHolds({ property: "p", op: "does not contain", value: "table" }, null)).toBe(true);
     expect(conditionHolds({ property: "p", op: ">", value: "3" }, "4.5 m")).toBe(true);
     expect(conditionHolds({ property: "p", op: ">", value: "3" }, "wide")).toBe(false);
   });
