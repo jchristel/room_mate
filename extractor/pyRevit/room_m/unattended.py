@@ -94,8 +94,8 @@ def _unattended(doc, title, what, say, body):
 def export_unattended(doc, project_id, entities=None, phase_name=None, levels=None, nested=None, docs=None, say=None):
     """The Export button's push (`export_all_entry`) without its window.
 
-    - `entities`: the keys to push (`rooms`, `doors`, `windows`, `ffe`, `spaces`, `ceilings`, `floors`, `walls`), or
-      None for every one. The rooms push goes first and a failed one holds the rest back, as in the window.
+    - `entities`: the keys to push (`rooms`, `doors`, `windows`, `ffe`, `ffe_by_space`, `spaces`, `ceilings`, `floors`,
+      `walls`), or None for what `Check all` ticks (every one but `ffe_by_space`; both FF&E keys is refused). The rooms push goes first and a failed one holds the rest back, as in the window.
     - `phase_name`: one phase the models share. Left out, the one shared phase is taken; several is refused and named.
     - `levels`: None for whole models, or level NAMES to send level-scoped pushes of (the window's Levels choice).
     - `nested`: the entity keys whose shared nested families are pushed (None: what the single-entity buttons do).

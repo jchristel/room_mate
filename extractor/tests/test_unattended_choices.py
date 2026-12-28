@@ -29,7 +29,16 @@ class QuietForms(unittest.TestCase):
 
 
 class Entities(unittest.TestCase):
-    def test_none_is_every_entity_and_a_choice_keeps_the_order_of_the_known(self):
+    def test_none_is_what_check_all_ticks_so_ffe_by_space_is_left_out(self):
+        self.assertEqual((["rooms", "ffe"], []), c.choose_entities(None, ["rooms", "ffe", "ffe_by_space"]))
+
+    def test_both_ways_of_identifying_ffe_are_refused_as_in_the_window(self):
+        chosen, problems = c.choose_entities(["ffe", "ffe_by_space"], ["rooms", "ffe", "ffe_by_space"])
+        self.assertEqual([], chosen)
+        self.assertIn("room OR by space", problems[0])
+        self.assertEqual((["ffe_by_space"], []), c.choose_entities(["ffe_by_space"], ["rooms", "ffe", "ffe_by_space"]))
+
+    def test_a_choice_keeps_the_order_of_the_known(self):
         self.assertEqual((["rooms", "doors"], []), c.choose_entities(None, ["rooms", "doors"]))
         self.assertEqual((["rooms", "doors"], []), c.choose_entities(["doors", "rooms"], ["rooms", "doors", "ffe"]))
 
