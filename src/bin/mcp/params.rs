@@ -521,7 +521,7 @@ pub(super) struct DeleteReportParams {
 pub(super) struct ReportColumnsParams {
     /// Project id to ask about.
     pub(super) project: String,
-    /// Which entity: rooms, doors, windows, ceilings, floors, spaces or ffe.
+    /// Which entity: rooms, doors, windows, ceilings, floors, walls, spaces or ffe.
     pub(super) entity: String,
 }
 
@@ -533,7 +533,7 @@ pub(super) struct ReportColumnsParams {
 pub(super) struct BuildReportParams {
     /// Project id to report on.
     pub(super) project: String,
-    /// Which entity: rooms, doors, windows, ceilings, floors, spaces or ffe.
+    /// Which entity: rooms, doors, windows, ceilings, floors, walls, spaces or ffe.
     pub(super) entity: String,
     /// Report the entity BY ROOM rather than as a flat schedule. Not available
     /// for rooms (they are the other side of the join) or spaces (their match

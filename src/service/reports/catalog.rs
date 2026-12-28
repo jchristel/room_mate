@@ -57,7 +57,7 @@ pub(super) fn intrinsics(entity: Entity) -> Vec<ColumnInfo> {
             text("$from_room"),
             text("$to_room"),
         ],
-        Entity::Ceilings | Entity::Floors => vec![
+        Entity::Ceilings | Entity::Floors | Entity::Walls => vec![
             text("$id"),
             text("$type_name"),
             text("$type_id"),
@@ -97,6 +97,8 @@ pub(super) fn measures(entity: Entity) -> Vec<ColumnInfo> {
             ColumnInfo { name: "match_key".to_string(), kind: "measure", value_type: "text" },
             ColumnInfo { name: "ambiguous_key".to_string(), kind: "measure", value_type: "text" },
         ],
+        // A wall's room link is Revit's boundary, not a measured overlap, so there is no number to offer: an
+        // `overlap_area` of 0.00 on every row would read as a finding about the wall.
         _ => Vec::new(),
     }
 }
@@ -156,7 +158,7 @@ pub(super) fn reference_labels(state: &AppState, project: Option<&str>, entity: 
         Entity::Spaces => crate::settings::ReferenceEntity::Spaces,
         // No source declares a surface today; the day one does, this is where
         // it starts being offered.
-        Entity::Ceilings | Entity::Floors => return Vec::new(),
+        Entity::Ceilings | Entity::Floors | Entity::Walls => return Vec::new(),
     };
     let mut out = Vec::new();
     for (name, source) in &bundle.reference {

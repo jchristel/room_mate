@@ -86,6 +86,17 @@ export const ENTITIES: EntityDef[] = [
     byRoom: true,
   },
   {
+    id: "walls",
+    label: "Walls",
+    one: "wall",
+    many: "walls",
+    columns: ["$id", "$type_name", "$level"],
+    // No measures: a wall's room is the one Revit's room boundary names, so the server measured no overlap.
+    measures: [],
+    defaultMeasures: [],
+    byRoom: true,
+  },
+  {
     id: "ffe",
     label: "FF&E",
     one: "item",

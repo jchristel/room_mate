@@ -382,6 +382,11 @@ pub fn compare_milestones(
     let Some(bundle) = registry.settings_for(project) else {
         return Ok(ComparisonResponse::not_configured(baseline));
     };
+    // Every name asked for must be a milestone of this project, whatever is configured: a project with no comparison
+    // key reads nothing below, so a misspelt baseline would otherwise come back as a calm "not configured".
+    for name in std::iter::once(baseline).chain(others.iter().map(String::as_str)) {
+        super::entity_scope::require_milestone(&registry, Some(project), Some(name))?;
+    }
     // Doors are configured independently, so they are compared before the room
     // key check below rather than after it: a project that compares doors but
     // has no *room* comparison key still gets its door diff, instead of the
@@ -607,7 +612,9 @@ mod tests {
     /// list empty. The reachable dRofus-absent / key-unset state.
     #[test]
     fn test_compare_no_key_configured() {
-        let bundle = make_bundle(None, &["Area"], vec![]);
+        let ts = "2026-06-01T00:00:00Z";
+        // The milestones exist (a name the project lacks is refused, whatever is configured); only the key is missing.
+        let bundle = make_bundle(None, &["Area"], vec![milestone("Base", "m1", ts), milestone("Later", "m1", ts)]);
         let (state, dir) = state_with(bundle, "no-key");
 
         let result = compare_milestones(&state, "p1", "Base", &["Later".to_string()]).unwrap();
@@ -1303,12 +1310,34 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
+    /// A milestone name the project lacks is refused for the baseline and for any other, even where no key is
+    /// configured and nothing would be read: the calm "not configured" answer hid a misspelt name.
+    #[test]
+    fn test_compare_refuses_a_milestone_the_project_lacks() {
+        let ts = "2026-06-01T00:00:00Z";
+        let bundle = make_bundle(None, &["Area"], vec![milestone("Base", "m1", ts)]);
+        let (state, dir) = state_with(bundle, "ghost-baseline");
+        let Err(ServiceError::Invalid(message)) = compare_milestones(&state, "p1", "Bse", &["Base".to_string()]) else {
+            panic!("a ghost baseline must be refused");
+        };
+        assert!(message.contains("'Bse'") && message.contains("Base"), "{message}");
+        assert!(matches!(
+            compare_milestones(&state, "p1", "Base", &["Latr".to_string()]),
+            Err(ServiceError::Invalid(_))
+        ));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
     /// The converse: a project comparing rooms but not doors gets a full room
     /// diff and an honest "not configured" for doors.
     #[test]
     fn test_rooms_compare_when_doors_have_no_comparison_key() {
         let base_ts = "2026-06-01T00:00:00Z";
-        let bundle = make_bundle(Some("Number"), &["Area"], vec![milestone("Base", "m1", base_ts)]);
+        let bundle = make_bundle(
+            Some("Number"),
+            &["Area"],
+            vec![milestone("Base", "m1", base_ts), milestone("Later", "m1", base_ts)],
+        );
         let (state, dir) = state_with(bundle, "rooms-only");
         state
             .set_snapshot(payload_at("m1", base_ts, vec![make_room("r1", &[("Number", "101"), ("Area", "10")])]))

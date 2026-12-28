@@ -1,4 +1,4 @@
-//! MCP tools: Entity reads: the projects and buildings, each entity (rooms, doors, windows, FF&E, spaces, ceilings, floors) and the reports.
+//! MCP tools: Entity reads: the projects and buildings, each entity (rooms, doors, windows, FF&E, spaces, ceilings, floors, walls) and the reports.
 //! One `#[tool]` per HTTP read route; the router is joined with the others in `RoommateMcp::new`.
 
 use super::*;

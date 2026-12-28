@@ -157,6 +157,35 @@ pub fn plan_reads(
     plan
 }
 
+/// Refuse a milestone name the project does not have.
+///
+/// **A name no milestone carries answered an empty read**, the same "0 rooms" a real milestone with nothing pinned gives,
+/// so a typo (or a name from another project) looked like a finding about the model. Found 2026-12-28 by the MCP tests.
+/// Only when the request names a project: with none, a milestone is looked up per project and one lacking it
+/// contributes nothing, which is the documented cross-project behaviour. A project with no settings has no
+/// milestones to name wrongly, so it keeps the soft answer too.
+pub fn require_milestone(
+    registry: &SettingsRegistry,
+    project: Option<&str>,
+    milestone: Option<&str>,
+) -> Result<(), ServiceError> {
+    let (Some(project), Some(wanted)) = (project, milestone) else {
+        return Ok(());
+    };
+    let Some(bundle) = registry.settings_for(project) else {
+        return Ok(());
+    };
+    if bundle.milestones.iter().any(|m| m.name == wanted) {
+        return Ok(());
+    }
+    let have: Vec<&str> = bundle.milestones.iter().map(|m| m.name.as_str()).collect();
+    Err(ServiceError::Invalid(if have.is_empty() {
+        format!("project '{project}' has no milestone '{wanted}': it has none")
+    } else {
+        format!("project '{project}' has no milestone '{wanted}': it has {}", have.join(", "))
+    }))
+}
+
 /// Scope one entity's stored snapshots to the request, substituting a
 /// milestone's pinned snapshot for a model's latest where one is pinned.
 ///
@@ -170,8 +199,10 @@ pub fn scope_snapshots<P: SnapshotEnvelope + serde::de::DeserializeOwned>(
     project: Option<&str>,
     milestone: Option<&str>,
 ) -> Result<Vec<(ModelKey, P)>, ServiceError> {
+    let registry = state.settings();
+    require_milestone(&registry, project, milestone)?;
     let index = state.model_index().map_err(ServiceError::Internal)?;
-    let plan = plan_reads(&index, &state.settings(), kind, project, milestone);
+    let plan = plan_reads(&index, &registry, kind, project, milestone);
     read_planned(state, kind, plan, milestone)
 }
 
@@ -345,6 +376,36 @@ mod tests {
             levels: vec![],
             doors: vec![],
         }
+    }
+
+    /// A milestone name the named project does not have is refused, listing the ones it has; with no project the name is
+    /// looked up per project and stays soft, and a project with no settings has nothing to name wrongly.
+    #[test]
+    fn test_a_milestone_the_project_lacks_is_refused_only_when_a_project_is_named() {
+        let registry = SettingsRegistry::from_bundles(
+            HashMap::from([("p1".to_string(), bundle(vec![milestone("M", &[], &[]), milestone("N", &[], &[])]))]),
+            None,
+        );
+        assert!(require_milestone(&registry, Some("p1"), Some("M")).is_ok());
+        assert!(require_milestone(&registry, Some("p1"), None).is_ok());
+        assert!(
+            require_milestone(&registry, None, Some("nope")).is_ok(),
+            "no project: looked up per project"
+        );
+        assert!(
+            require_milestone(&registry, Some("unregistered"), Some("nope")).is_ok(),
+            "no settings, nothing to name"
+        );
+        let Err(ServiceError::Invalid(message)) = require_milestone(&registry, Some("p1"), Some("Mx")) else {
+            panic!("a ghost milestone must be refused");
+        };
+        assert!(message.contains("'Mx'") && message.contains("M, N"), "{message}");
+
+        let none = SettingsRegistry::from_bundles(HashMap::from([("p2".to_string(), bundle(vec![]))]), None);
+        let Err(ServiceError::Invalid(message)) = require_milestone(&none, Some("p2"), Some("M")) else {
+            panic!("a project with no milestones has none to name");
+        };
+        assert!(message.contains("it has none"), "{message}");
     }
 
     /// The rules the two loops this replaced applied, stated once: registered

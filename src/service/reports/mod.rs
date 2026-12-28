@@ -34,7 +34,7 @@ use std::sync::Arc;
 
 use serde::Serialize;
 
-use crate::contract::{CeilingPayload, DoorPayload, FloorPayload, PropertyPresence, WindowPayload};
+use crate::contract::{CeilingPayload, DoorPayload, FloorPayload, PropertyPresence, WallPayload, WindowPayload};
 use crate::settings::BuiltinPropertyDef;
 use crate::state::AppState;
 use crate::storage::SnapshotKind;
@@ -69,6 +69,7 @@ pub enum Entity {
     Windows,
     Ceilings,
     Floors,
+    Walls,
     Spaces,
     Ffe,
 }
@@ -81,6 +82,7 @@ impl Entity {
             "windows" => Entity::Windows,
             "ceilings" => Entity::Ceilings,
             "floors" => Entity::Floors,
+            "walls" => Entity::Walls,
             "spaces" => Entity::Spaces,
             "ffe" => Entity::Ffe,
             _ => return None,
@@ -95,6 +97,7 @@ impl Entity {
             Entity::Windows => "window",
             Entity::Ceilings => "ceiling",
             Entity::Floors => "floor",
+            Entity::Walls => "wall",
             Entity::Spaces => "space",
             Entity::Ffe => "item",
         }
@@ -110,6 +113,7 @@ impl Entity {
             Entity::Windows => SnapshotKind::Windows,
             Entity::Ceilings => SnapshotKind::Ceilings,
             Entity::Floors => SnapshotKind::Floors,
+            Entity::Walls => SnapshotKind::Walls,
             Entity::Spaces => SnapshotKind::Spaces,
             Entity::Ffe => SnapshotKind::Ffe,
         };
@@ -239,6 +243,7 @@ pub fn build_report(
     }
 
     check_intrinsics(def)?;
+    check_columns(state, scope, def)?;
 
     let registry = state.settings();
     let builtin: Vec<BuiltinPropertyDef> = scope
@@ -333,6 +338,70 @@ fn check_intrinsics(def: &ReportDefinition) -> Result<(), ServiceError> {
     Ok(())
 }
 
+/// Refuse a plain column no element carries.
+///
+/// **An unknown property used to read as an empty column**, which looks exactly like a field the data leaves blank
+/// (`check_intrinsics` is the same rule for `$` names, found the same way). Found 2026-12-28 by the MCP tests:
+/// `no_such_column` came back as a full column of nothing. The names are the ones `column_catalog` offers.
+///
+/// **Where it cannot know, it lets the name through**: a side whose snapshots carry no property dictionary (stored
+/// before the codec) offers nothing to compare with, a milestone reads older snapshots whose properties the latest
+/// ones may have dropped, and `source.label` of a configured source names a joined record the dictionary never sees.
+fn check_columns(state: &AppState, scope: &ReportScope<'_>, def: &ReportDefinition) -> Result<(), ServiceError> {
+    // A measure is the join's own number, a code fact (`measures`), so a stranger is refused whatever the data
+    // holds: `overlap_area` on a wall (whose room is Revit's, not measured) came back as a column of blanks.
+    let offered: Vec<String> = measures(def.entity).into_iter().map(|c| c.name).collect();
+    if let Some(bad) = def.measures.iter().find(|m| !offered.contains(m)) {
+        return Err(ServiceError::Invalid(format!(
+            "unknown {} measure \"{bad}\"; the measures for {} are: {}",
+            def.entity.one(),
+            def.entity.one(),
+            if offered.is_empty() { "none".to_string() } else { offered.join(", ") }
+        )));
+    }
+    if scope.milestone.is_some() {
+        return Ok(());
+    }
+    let registry = state.settings();
+    let bundle = scope.project.and_then(|p| registry.settings_for(p));
+    let sources: Vec<&str> = bundle.map(|b| b.reference.keys().map(String::as_str).collect()).unwrap_or_default();
+    let builtin: Vec<&str> = bundle
+        .map(|b| b.builtin_properties.iter().map(|d| d.canonical.as_str()).collect())
+        .unwrap_or_default();
+    let catalog = column_catalog(state, scope.project, def.entity);
+
+    let sides = [
+        (&def.columns, &catalog.entity, def.entity.one()),
+        (if def.by_room { &def.room_columns } else { &NO_COLUMNS }, &catalog.rooms, "room"),
+    ];
+    for (asked, offered, what) in sides {
+        let properties: Vec<&str> = offered.iter().filter(|c| c.kind == "property").map(|c| c.name.as_str()).collect();
+        if properties.is_empty() {
+            continue;
+        }
+        for name in asked {
+            let known = name.starts_with('$')
+                || builtin.contains(&name.as_str())
+                || offered.iter().any(|c| &c.name == name)
+                || name.split_once('.').is_some_and(|(source, _)| sources.contains(&source));
+            if !known {
+                let shown: Vec<&str> = properties.iter().take(20).copied().collect();
+                return Err(ServiceError::Invalid(format!(
+                    "unknown {what} column \"{name}\": nothing in this project carries a property of that name. \
+                     {} {what} propert{} in all, the first {}: {} (the report columns list names them all)",
+                    properties.len(),
+                    if properties.len() == 1 { "y" } else { "ies" },
+                    shown.len(),
+                    shown.join(", ")
+                )));
+            }
+        }
+    }
+    Ok(())
+}
+
+const NO_COLUMNS: Vec<String> = Vec::new();
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -366,6 +435,7 @@ mod tests {
     fn test_only_the_entities_that_carry_an_attribution_join_rooms() {
         assert!(Entity::Ceilings.joins_rooms());
         assert!(Entity::Floors.joins_rooms());
+        assert!(Entity::Walls.joins_rooms());
         assert!(Entity::Doors.joins_rooms());
         assert!(Entity::Ffe.joins_rooms());
         assert!(Entity::Spaces.joins_rooms());
@@ -1079,6 +1149,54 @@ mod tests {
         assert!(names.contains(&"$to_room"), "intrinsics too: {names:?}");
     }
 
+    /// A plain column nothing carries is refused with what exists, on the entity side and on the room side of a
+    /// by-room report; a real one, a `$` intrinsic and a `source.label` of a configured source are not, and a
+    /// milestone read cannot know the older snapshots' properties so it lets the name through.
+    #[test]
+    fn test_a_column_no_element_carries_is_refused_with_what_exists() {
+        let state = state_with(
+            vec![room("r1", "ENTRY", &[("Number", "G01"), ("Department", "Circulation")])],
+            vec![door("d1", Some("r1"), &[("Mark", "D-01"), ("Fire Rating", "60")])],
+        );
+
+        let mut def = definition(Entity::Doors, false);
+        def.columns = vec!["$id".to_string(), "Mark".to_string(), "Fire Rating".to_string()];
+        assert!(build_report(&state, &scope(), &def).is_ok(), "real names and an intrinsic pass");
+
+        def.columns = vec!["Mark".to_string(), "Fire Ratting".to_string()];
+        let Err(ServiceError::Invalid(message)) = build_report(&state, &scope(), &def) else {
+            panic!("a misspelt property must be refused");
+        };
+        assert!(message.contains("\"Fire Ratting\"") && message.contains("Fire Rating, Mark"), "{message}");
+
+        // A ROOM property is not a door column, and the room side asks the rooms' own vocabulary.
+        def.columns = vec!["Department".to_string()];
+        assert!(build_report(&state, &scope(), &def).is_err());
+        let mut by_room = definition(Entity::Doors, true);
+        by_room.room_columns = vec!["Department".to_string(), "Mark".to_string()];
+        let Err(ServiceError::Invalid(message)) = build_report(&state, &scope(), &by_room) else {
+            panic!("a door property is not a room column");
+        };
+        assert!(message.contains("room column \"Mark\""), "{message}");
+
+        let mut walls = definition(Entity::Walls, true);
+        walls.measures = vec!["overlap_area".to_string()];
+        let Err(ServiceError::Invalid(message)) = build_report(&state, &scope(), &walls) else {
+            panic!("a measure a wall does not have must be refused");
+        };
+        assert!(message.contains("wall measure \"overlap_area\"") && message.contains("none"), "{message}");
+        let mut ceilings = definition(Entity::Ceilings, true);
+        ceilings.measures = vec!["overlap_area".to_string(), "mean_width".to_string()];
+        assert!(check_columns(&state, &scope(), &ceilings).is_ok(), "a ceiling's own measures pass");
+
+        let pinned = ReportScope { project: Some("p1"), building: None, milestone: Some("M") };
+        def.columns = vec!["Fire Ratting".to_string()];
+        assert!(
+            check_columns(&state, &pinned, &def).is_ok(),
+            "a milestone read cannot know, so it does not refuse"
+        );
+    }
+
     /// The room side is offered only for an entity that can be reported by
     /// room, and it is the ROOMS vocabulary rather than the entity's.
     #[test]
@@ -1188,11 +1306,12 @@ mod tests {
             ("windows", Entity::Windows),
             ("ceilings", Entity::Ceilings),
             ("floors", Entity::Floors),
+            ("walls", Entity::Walls),
             ("spaces", Entity::Spaces),
             ("ffe", Entity::Ffe),
         ] {
             assert_eq!(Entity::parse(name), Some(entity));
         }
-        assert_eq!(Entity::parse("walls"), None);
+        assert_eq!(Entity::parse("roofs"), None);
     }
 }
