@@ -22,8 +22,9 @@ What a flow must know:
 **Run in Revit 2026 on 2026-12-28**, through an RBP live session on the House model (a viewer-mode session: nothing is
 saved): walls (190 stored), rooms, doors, windows and FF&E (32, 26, 46, 822) in one run, three sheets, and two blueprints
 (one a pending revision of an existing name, one new), each pushed to a scratch server; and the refusals (an unknown sheet,
-room, phase or project; a room with no sheet; one sheet for two rooms; several shared phases and none named). Not run as an
-RBP task block, and not run on a workshared model opened by the batch processor.
+room, phase or project; a room with no sheet; one sheet for two rooms; several shared phases and none named). Then as the
+three RBP task blocks of the SampleCode repository (`roommate-export`, `roommate-sheets`, `roommate-blueprints`) on the
+same model, which is workshared and was opened detached from central by the batch processor.
 """
 
 from duHast.Utilities.Objects.result import Result
