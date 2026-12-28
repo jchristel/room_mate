@@ -27,7 +27,7 @@
 //! LLM to push a full room snapshot isn't a realistic flow, and the HTTP
 //! server remains the ingest path.
 //!
-//! The mutating tools (`upload_reference`, and the twenty-one of `tools_writes`, off unless `--allow-writes`) don't break that rule: it never
+//! The mutating tools (`upload_reference`, and the twenty-two of `tools_writes`, off unless `--allow-writes`) don't break that rule: it never
 //! writes this process's state or the store — it reads a CSV file and
 //! *forwards it over HTTP* to the running server (`--server-url`, default the
 //! shared default address), which stays the single writer and hot-swaps

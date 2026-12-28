@@ -175,6 +175,21 @@ impl RoommateMcp {
             .await
     }
 
+    /// Dismiss a room task -- `POST /projects/{project}/tasks/{task}/dismiss`.
+    ///
+    /// **The only room-task write offered, on purpose.** A task is what Revit later writes into the model, and
+    /// `tasks_unattended` applies a queued one with nobody at Revit, so a tool that CREATED or re-sent one would be a
+    /// path from a chat to a model write. Dismissing only takes a task out of what Revit will be handed: it is the
+    /// other direction. Decided 2026-12-28; the rest of the room-task writes are left to the person at Revit.
+    #[tool(
+        description = "Dismiss one room task (the id list_tasks gives), so Revit is no longer handed it: a queued task is never applied, and the task stays in the list as dismissed. Nothing in the model is changed or undone: a task that already ran keeps what it placed. Dismiss an in_progress task only when its Revit session is gone, since a report that arrives later for a dismissed task is refused. A task already dismissed is refused. This tool cannot create, re-send or change a task. Off unless the server was started with --allow-writes."
+    )]
+    async fn dismiss_task(&self, Parameters(p): Parameters<TaskParams>) -> Result<CallToolResult, McpError> {
+        let route = format!("/projects/{}/tasks/{}/dismiss", urlencode(&p.project_id), urlencode(&p.task_id));
+        self.forward_write("dismiss_task", &p.project_id, reqwest::Method::POST, route, None)
+            .await
+    }
+
     /// Delete an assignment -- `DELETE /projects/{project}/assignments/{assignment}`.
     #[tool(
         description = "Remove one room's blueprint assignment (the id list_assignments gives). The room's own overrides and additions go with it. Nothing in Revit is changed. Off unless the server was started with --allow-writes."
