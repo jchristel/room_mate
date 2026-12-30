@@ -23,10 +23,7 @@ Pure: the caller reads Revit and fetches the server's answer, so this is testabl
 
 import json
 
-try:
-    from urllib import quote
-except ImportError:  # CPython 3
-    from urllib.parse import quote
+from room_m.quoting import quote
 
 CAPTURE_URL = "/projects/{}/blueprints/capture?model_id={}&room_id={}"
 

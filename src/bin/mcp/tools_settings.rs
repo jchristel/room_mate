@@ -67,4 +67,14 @@ impl RoommateMcp {
             settings_api::resolve_project_file(&dir, &p.project_id).map_err(settings_to_mcp_error)?;
         json_result(&serde_json::json!({ "file": file, "settings": settings }))
     }
+
+    /// The property names each entity's stored data carries -- see `settings_check::property_names`.
+    #[tool(
+        description = "List the property names one project's stored data carries, per entity (rooms, doors, windows, ffe, spaces, ceilings, floors, walls). \
+                          These are the names a hover, an element tag or a room label can read; an entity with nothing stored, or only snapshots written before the \
+                          property dictionary, has an empty list (\"cannot tell\", never an error). Takes the project id the DATA carries (see list_projects)."
+    )]
+    fn list_property_names(&self, Parameters(p): Parameters<ProjectIdParams>) -> Result<CallToolResult, McpError> {
+        json_result(&roommate::settings_check::property_names(&self.state, &p.project_id))
+    }
 }

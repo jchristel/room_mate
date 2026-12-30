@@ -1,6 +1,6 @@
 [package]
 name = "roommate"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 
 [lints]
@@ -70,5 +70,6 @@ geo = "0.33.1"
 # feature is the tests' `oneshot`, which is why this was a dev-dependency until
 # the cache-control layer needed the crate at build time too.
 tower = { version = "0.5", features = ["util"] }
+serde_ignored = "0.1.14"
 
 [dev-dependencies]

@@ -14,6 +14,7 @@
 
 import type { BuildingRow, MilestoneRow, ProjectRow, RoomsPayload } from "./api.js";
 import type { ElementEntity } from "../elementUrls.js";
+import type { FilterRule } from "../filters.js";
 import type { ColourPlan } from "../colour.js";
 import type { ElementKind } from "../../renderer/seam.js";
 import type { FilterState } from "../properties.js";
@@ -30,6 +31,7 @@ import { newEdit, pickForEdit, type ConnectionsDoc, type PassageReport, type Zon
 import { doneRoomIds, newRlsTool, pickAuto, pickRoom as pickRlsRoom, type RlsToolState } from "../rlsTool.js";
 import { newBlueprintTool, pickRoom as pickBlueprintRoom, type BlueprintToolState } from "../blueprintTool.js";
 import { newReach, pickSource, type ReachState } from "../reach.js";
+import { newView, pickEye, type ViewState } from "../view.js";
 import { newRoute, pickEndpoint, type PlanPoint, type RouteResult, type RouteState } from "../route.js";
 
 /** What the page is doing, in the words the old page's zone meta used. Not an
@@ -56,6 +58,9 @@ export interface ZoneRow {
    *  `edit`: all three claim a room pick. While it is on and has an answer, the
    *  zone draws the heat map. */
   reach: ReachState | null;
+  /** This zone's view tool, or `null` when it is off: one eye clicked on the plan and the region it can see at an
+   *  eye height, from the server. Exclusive with the other tools, which all claim a room pick. */
+  view: ViewState | null;
   /** This zone's blueprint tool, or `null` when it is off: a blueprint laid into a clicked room as a
    *  ghost, to choose its rotation and assign it. Exclusive with the other three tools, which all
    *  claim a room pick. Presentation only; it is not in the SVG export. */
@@ -203,6 +208,10 @@ export interface ViewerState {
    *  before the chooser existed until it is asked. Ticking one is also what
    *  FETCHES that layer when no zone draws it — see `layerWanted`. */
   roomContents: Readonly<Record<ContentsEntity, boolean>>;
+  /** The plan filters (`../filters.ts`): rules that colour or hide things and colour the rooms that hold them. PAGE
+   *  state, applied by every zone, and kept per project in the saved view. A rule naming a layer makes that layer
+   *  FETCH (`layerWanted`) without drawing it, since "rooms holding a ceiling" needs the ceilings. */
+  filters: readonly FilterRule[];
   /** The room search: one query, one field set, one match set for the page.
    *
    *  `matches` is `null` for NO QUERY and an empty set for a query that matched
@@ -347,7 +356,8 @@ const initial: ViewerState = {
   showErrors: false,
   spacesModels: [],
   ffeModels: [],
-  roomContents: { doors: true, windows: true, ffe: true, ceilings: false, floors: false },
+  roomContents: { doors: true, windows: true, ffe: true, ceilings: false, floors: false, walls: false },
+  filters: [],
   layersRevision: 0,
   loadingLayers: {},
   roomsLoading: false,
@@ -413,21 +423,22 @@ export function newZone(id: string, from?: ZoneRow): ZoneRow {
     areasTier: from?.areasTier ?? 0,
     layers: from
       ? { ...from.layers }
-      : { doors: true, windows: true, ffe: true, spaces: false, ceilings: false, floors: false },
+      : { doors: true, windows: true, ffe: true, spaces: false, ceilings: false, floors: false, walls: false },
     showRooms: from?.showRooms ?? true,
     showLabels: from?.showLabels ?? true,
     showRouteTags: from?.showRouteTags ?? false,
     showReachTags: from?.showReachTags ?? false,
-    tags: from ? { ...from.tags } : { ffe: false, spaces: false, ceilings: false, floors: false },
+    tags: from ? { ...from.tags } : { ffe: false, spaces: false, ceilings: false, floors: false, walls: false },
     pickable: from
       ? { ...from.pickable }
-      : { room: true, door: true, window: true, item: true, space: false, ceiling: false, floor: false, area: true },
+      : { room: true, door: true, window: true, item: true, space: false, ceiling: false, floor: false, wall: false, area: true },
     spacesModel: from?.spacesModel ?? "",
     ffeModelsOff: from ? [...from.ffeModelsOff] : [],
     // A copy of a zone does not copy an unfinished question.
     route: null,
     edit: null,
     reach: null,
+    view: null,
     blueprint: null,
     rls: null,
   };
@@ -520,6 +531,11 @@ export function setZoneSpacesModel(id: string, model: string): void {
   setState({ zones: state.zones.map((z) => (z.id === id ? { ...z, spacesModel: model } : z)) });
 }
 
+/** Replace the plan filters. The list is the whole answer: order is precedence. */
+export function setFilters(filters: readonly FilterRule[]): void {
+  setState({ filters });
+}
+
 /** Change which related types the room panel lists. */
 export function setRoomContents(entity: ContentsEntity, on: boolean): void {
   setState({ roomContents: { ...state.roomContents, [entity]: on } });
@@ -537,6 +553,7 @@ export function setRoomContents(entity: ContentsEntity, on: boolean): void {
  */
 export function layerWanted(entity: ElementEntity): boolean {
   if (state.zones.some((z) => z.layers[entity])) return true;
+  if (state.filters.some((f) => f.on && f.entity === entity)) return true;
   return entity !== "spaces" && state.roomContents[entity];
 }
 
@@ -589,6 +606,7 @@ export function select(
       if (zone.route) patchZoneRoute(target, pickEndpoint(zone.route, id, at));
       else if (zone.edit) patchZoneEdit(target, pickForEdit(zone.edit, id, at));
       else if (zone.reach) patchZoneReach(target, pickSource(zone.reach, id, at));
+      else if (zone.view) patchZoneView(target, pickEye(zone.view, id, at));
       else if (zone.blueprint) patchZoneBlueprint(target, pickBlueprintRoom(zone.blueprint, id));
       else if (zone.rls)
         patchZoneRls(
@@ -603,7 +621,7 @@ export function select(
 
 /** Whether a zone has a room-picking tool on. */
 function hasTool(z: ZoneRow): boolean {
-  return z.route !== null || z.edit !== null || z.reach !== null || z.blueprint !== null || z.rls !== null;
+  return z.route !== null || z.edit !== null || z.reach !== null || z.view !== null || z.blueprint !== null || z.rls !== null;
 }
 
 /** Which zone's tool a room pick is for, or `null` for none.
@@ -626,7 +644,7 @@ function toolTarget(zoneId: string | null): string | null {
 export function setZoneRouteMode(id: string, on: boolean): void {
   setState({
     zones: state.zones.map((z) =>
-      z.id === id ? { ...z, route: on ? (z.route ?? newRoute()) : null, edit: on ? null : z.edit, reach: on ? null : z.reach, blueprint: on ? null : z.blueprint, rls: on ? null : z.rls } : z,
+      z.id === id ? { ...z, route: on ? (z.route ?? newRoute()) : null, edit: on ? null : z.edit, reach: on ? null : z.reach, view: on ? null : z.view, blueprint: on ? null : z.blueprint, rls: on ? null : z.rls } : z,
     ),
     toolFocus: on ? id : state.toolFocus,
   });
@@ -636,7 +654,7 @@ export function setZoneRouteMode(id: string, on: boolean): void {
 export function setZoneEditMode(id: string, on: boolean): void {
   setState({
     zones: state.zones.map((z) =>
-      z.id === id ? { ...z, edit: on ? (z.edit ?? newEdit()) : null, route: on ? null : z.route, reach: on ? null : z.reach, blueprint: on ? null : z.blueprint, rls: on ? null : z.rls } : z,
+      z.id === id ? { ...z, edit: on ? (z.edit ?? newEdit()) : null, route: on ? null : z.route, reach: on ? null : z.reach, view: on ? null : z.view, blueprint: on ? null : z.blueprint, rls: on ? null : z.rls } : z,
     ),
     toolFocus: on ? id : state.toolFocus,
   });
@@ -646,10 +664,27 @@ export function setZoneEditMode(id: string, on: boolean): void {
 export function setZoneReachMode(id: string, on: boolean): void {
   setState({
     zones: state.zones.map((z) =>
-      z.id === id ? { ...z, reach: on ? (z.reach ?? newReach()) : null, route: on ? null : z.route, edit: on ? null : z.edit, blueprint: on ? null : z.blueprint, rls: on ? null : z.rls } : z,
+      z.id === id ? { ...z, reach: on ? (z.reach ?? newReach()) : null, route: on ? null : z.route, edit: on ? null : z.edit, view: on ? null : z.view, blueprint: on ? null : z.blueprint, rls: on ? null : z.rls } : z,
     ),
     toolFocus: on ? id : state.toolFocus,
   });
+}
+
+/** Turn one zone's view tool on (fresh) or off, and the other tools off. */
+export function setZoneViewMode(id: string, on: boolean): void {
+  setState({
+    zones: state.zones.map((z) =>
+      z.id === id
+        ? { ...z, view: on ? (z.view ?? newView()) : null, route: on ? null : z.route, edit: on ? null : z.edit, reach: on ? null : z.reach, blueprint: on ? null : z.blueprint, rls: on ? null : z.rls }
+        : z,
+    ),
+    toolFocus: on ? id : state.toolFocus,
+  });
+}
+
+/** Replace one zone's view state; a no-op when its tool is off. */
+export function patchZoneView(id: string, next: ViewState): void {
+  setState({ zones: state.zones.map((z) => (z.id === id && z.view ? { ...z, view: next } : z)) });
 }
 
 /** Turn one zone's blueprint tool on (fresh) or off, and the other tools off. */
@@ -657,7 +692,7 @@ export function setZoneBlueprintMode(id: string, on: boolean): void {
   setState({
     zones: state.zones.map((z) =>
       z.id === id
-        ? { ...z, blueprint: on ? (z.blueprint ?? newBlueprintTool()) : null, route: on ? null : z.route, edit: on ? null : z.edit, reach: on ? null : z.reach, rls: on ? null : z.rls }
+        ? { ...z, blueprint: on ? (z.blueprint ?? newBlueprintTool()) : null, route: on ? null : z.route, edit: on ? null : z.edit, reach: on ? null : z.reach, view: on ? null : z.view, rls: on ? null : z.rls }
         : z,
     ),
     toolFocus: on ? id : state.toolFocus,
@@ -669,7 +704,7 @@ export function setZoneRlsMode(id: string, on: boolean): void {
   setState({
     zones: state.zones.map((z) =>
       z.id === id
-        ? { ...z, rls: on ? (z.rls ?? newRlsTool()) : null, route: on ? null : z.route, edit: on ? null : z.edit, reach: on ? null : z.reach, blueprint: on ? null : z.blueprint }
+        ? { ...z, rls: on ? (z.rls ?? newRlsTool()) : null, route: on ? null : z.route, edit: on ? null : z.edit, reach: on ? null : z.reach, view: on ? null : z.view, blueprint: on ? null : z.blueprint }
         : z,
     ),
     toolFocus: on ? id : state.toolFocus,

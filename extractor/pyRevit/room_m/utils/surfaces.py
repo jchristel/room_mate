@@ -64,3 +64,69 @@ def host_offsets(doc, category, built_in_parameter):
 
     values = get_built_in_parameter_double_by_element_id(doc, category, built_in_parameter)
     return dict((str(element_id), value) for element_id, value in values.items())
+
+
+def wall_extents(doc):
+    """`{wall id: (z_base, z_top_min, z_top_max)}`, each in Revit's internal feet ABOVE THE WALL'S OWN LEVEL (the base
+    constraint), for every wall of `doc` whose height could be measured.
+
+    **Measured from the geometry, not worked out from the wall's parameters**, for the reason `Surface::z_base` gives:
+    74 of House A's 190 walls have their top attached to a roof or a floor and 21 their base, and the parameters then
+    say nothing about where the wall ends up. The base is the lowest point of the solid, the top's maximum its highest
+    point, and the top's minimum the lowest vertex of an upward facing planar face (a flat top has one value; a top that
+    follows a roof has the eaves). A wall with no solid (a curtain wall) falls back to its bounding box, and one with
+    neither is absent from the map: a missing wall is "not measured", never zero. Relative to the level so the numbers
+    mean what `height_offset` means, and so they do not depend on which coordinate system an elevation is quoted in.
+    Never raises for one wall: an unreadable wall is left out."""
+    from Autodesk.Revit.DB import BuiltInCategory, FilteredElementCollector, GeometryInstance, Options, PlanarFace, Solid
+
+    options = Options()
+    out = {}
+
+    def solids_of(geometry, found):
+        for item in geometry:
+            if item is None:
+                continue
+            if isinstance(item, Solid):
+                if item.Volume > 0:
+                    found.append(item)
+            elif isinstance(item, GeometryInstance):
+                placed = item.GetInstanceGeometry()
+                if placed is not None:
+                    solids_of(placed, found)
+        return found
+
+    for wall in FilteredElementCollector(doc).OfCategory(BuiltInCategory.OST_Walls).WhereElementIsNotElementType():
+        try:
+            level = doc.GetElement(wall.LevelId)
+            if level is None:
+                continue
+            # Geometry is in project coordinates, and Level.Elevation is the shared one (361.7 ft against 1.5 on
+            # House A), so the wall is measured from ProjectElevation: the level on the geometry's own axis.
+            floor = level.ProjectElevation
+            geometry = wall.get_Geometry(options)
+            solids = solids_of(geometry, []) if geometry is not None else []
+            zs, tops = [], []
+            for solid in solids:
+                for edge in solid.Edges:
+                    curve = edge.AsCurve()
+                    zs.append(curve.GetEndPoint(0).Z)
+                    zs.append(curve.GetEndPoint(1).Z)
+                for face in solid.Faces:
+                    if isinstance(face, PlanarFace) and face.FaceNormal.Z > 0.1:
+                        for loop in face.GetEdgesAsCurveLoops():
+                            for curve in loop:
+                                tops.append(curve.GetEndPoint(0).Z)
+            if zs:
+                low, high = min(zs), max(zs)
+                top_min = min(tops) if tops else high
+            else:
+                box = wall.get_BoundingBox(None)
+                if box is None:
+                    continue
+                low, high = box.Min.Z, box.Max.Z
+                top_min = high
+            out[str(wall.Id.Value)] = (low - floor, top_min - floor, high - floor)
+        except Exception:
+            continue
+    return out

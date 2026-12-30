@@ -43,6 +43,7 @@ export const LAYER_THEME_COLOUR = {
   spaces: "accent",
   ceilings: "ink",
   floors: "ink",
+  walls: "ink",
 } as const;
 
 /**
@@ -60,3 +61,6 @@ export function usableColour(css: string | null | undefined): string | null {
   if (!key) return null;
   return /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(key) || /^rgba?\([^)]+\)$/i.test(key) ? key : null;
 }
+
+/** How much of the ink a wall's opaque fill takes (the rest is paper), on screen and in the SVG export. */
+export const WALL_FILL_INK_SHARE = 0.3;

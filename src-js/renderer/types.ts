@@ -146,6 +146,16 @@ export interface Ceiling {
 export type Floor = Ceiling;
 
 /**
+ * One wall, as `/walls` returns it: the SAME `Surface` record as a ceiling or floor, so an alias again. What is a
+ * wall's own is `bounds_rooms` (and `rooms`, which for a wall is that list as Revit named it): the rooms whose
+ * boundary the wall is, never measured. `polygons` is a list of footprint PIECES (a wall has one per layer or
+ * opening, and they overlap), drawn as they come and never reduced to the first.
+ *
+ * **Drawn as a solid, filled footprint** -- a wall is the poche of a plan -- under the room outlines.
+ */
+export type Wall = Ceiling & { bounds_rooms?: readonly string[] | undefined };
+
+/**
  * One door, as `/doors` returns it — a SUBSET, on the same terms as `Room`.
  *
  * A door is not a room with different fields. The two that matter here:

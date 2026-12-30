@@ -39,7 +39,7 @@ export function ExportMenu({
   plan: ColourPlan | null;
   errorRooms: ReadonlySet<string>;
 }) {
-  const { payload, scope, showErrors, appearance, connections, savedRoutes, tagSettings } = useViewer();
+  const { payload, scope, showErrors, appearance, connections, savedRoutes, tagSettings, filters } = useViewer();
   const [excluded, setExcluded] = useState<ReadonlySet<string>>(new Set());
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [report, setReport] = useState<string | null>(null);
@@ -94,6 +94,7 @@ export function ExportMenu({
           showLabels: zone.showLabels,
           showRooms: zone.showRooms,
           layers: zone.layers,
+          filters,
           spacesModel: zone.spacesModel,
           ffeModelsOff: zone.ffeModelsOff,
           appearance,

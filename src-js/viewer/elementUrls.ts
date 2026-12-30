@@ -16,7 +16,7 @@ import type { Level } from "../renderer/types.js";
 import type { Scope } from "./scope.js";
 
 /** The entities served per storey. `spaces` also takes `?model=`. */
-export type ElementEntity = "doors" | "windows" | "ffe" | "spaces" | "ceilings" | "floors";
+export type ElementEntity = "doors" | "windows" | "ffe" | "spaces" | "ceilings" | "floors" | "walls";
 
 /**
  * One element read's URL, or `null` while the storeys are unknown.

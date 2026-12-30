@@ -23,6 +23,23 @@ pub(super) fn reports_to_mcp_error(err: roommate::reports_api::ReportsError) -> 
     }
 }
 
+/// `FilterSetsError` -> `McpError`, split as `reports_to_mcp_error` is.
+pub(super) fn filter_sets_to_mcp_error(err: roommate::filters_api::FilterSetsError) -> McpError {
+    use roommate::filters_api::FilterSetsError;
+    match err {
+        FilterSetsError::NotFileBacked => McpError::internal_error(
+            "this MCP server was not started with --project-settings, so it has no saved filter sets to read"
+                .to_string(),
+            None,
+        ),
+        FilterSetsError::NotFound(msg) | FilterSetsError::Invalid(msg) => McpError::invalid_params(msg, None),
+        FilterSetsError::Internal(e) => {
+            tracing::error!("saved filter sets error: {e:#}");
+            McpError::internal_error("internal error".to_string(), None)
+        }
+    }
+}
+
 pub(super) fn connections_to_mcp_error(err: roommate::connections::ConnectionsError) -> McpError {
     use roommate::connections::ConnectionsError;
     match err {

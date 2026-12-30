@@ -24,12 +24,14 @@ use std::collections::BTreeSet;
 use crate::contract::{
     CeilingPayload, DoorModelEnvelope, DoorStreamEnvelope, DoorsUpload, FloorPayload, ModelToShared, Opening, Project,
     Room, RoomBoundary, RoomModelEnvelope, RoomPayload, RoomsUpload, Snapshot, StreamDoor, StreamEnvelope, StreamRoom,
-    StreamSurface, Surface, SurfaceStreamEnvelope, SurfaceUploadParts, SUPPORTED_DOOR_SCHEMA, SUPPORTED_SCHEMA,
+    StreamSurface, Surface, SurfaceStreamEnvelope, SurfaceUploadParts, WallPayload, SUPPORTED_DOOR_SCHEMA,
+    SUPPORTED_SCHEMA,
 };
 use crate::service::adjacency;
 use crate::service::areas;
 use crate::service::comparison::{self, ComparisonResponse};
 use crate::service::connectivity;
+use crate::service::field_of_view;
 use crate::service::items;
 use crate::service::milestones::MilestonesResponse;
 use crate::service::projects::{BuildingsResponse, ProjectSummary};
@@ -2449,6 +2451,46 @@ impl From<SurfaceOutcome> for FloorIngestResponse {
     }
 }
 
+/// One model's result on a walls push. `FloorModelIngestResult` with its count key renamed, and
+/// nothing else.
+#[derive(Debug, Serialize)]
+pub struct WallModelIngestResult {
+    pub model_id: String,
+    pub wall_count: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub quarantined: Option<String>,
+}
+
+/// The body of a walls push response.
+#[derive(Debug, Serialize)]
+pub struct WallIngestResponse {
+    pub accepted: bool,
+    pub wall_count: usize,
+    pub snapshot_taken_at: String,
+    pub snapshot_id_generated: bool,
+    pub models: Vec<WallModelIngestResult>,
+}
+
+impl From<SurfaceOutcome> for WallIngestResponse {
+    fn from(o: SurfaceOutcome) -> Self {
+        Self {
+            accepted: !o.any_quarantined,
+            wall_count: o.total,
+            snapshot_taken_at: o.snapshot_taken_at,
+            snapshot_id_generated: o.snapshot_id_generated,
+            models: o
+                .models
+                .into_iter()
+                .map(|m| WallModelIngestResult {
+                    model_id: m.model_id,
+                    wall_count: m.count,
+                    quarantined: m.quarantined,
+                })
+                .collect(),
+        }
+    }
+}
+
 /// What a finished surface push amounts to, before it is named for an entity
 /// -- `IngestOutcome`'s role, plus the quarantine these entities have and
 /// openings do not.
@@ -2715,6 +2757,26 @@ pub async fn ingest_floors_stream(
     Ok((outcome.status(), Json(outcome.into())))
 }
 
+/// Buffered walls ingest (`POST /walls`). Every rule is the floors one: an empty push is accepted, a
+/// disagreeing phase is quarantined, and a walls push may arrive before its rooms (the room ids it
+/// names are Revit's, and an unknown one is a reported state, not a refusal).
+pub async fn ingest_walls(
+    State(state): State<Shared>,
+    Json(upload): Json<crate::contract::WallsUpload>,
+) -> Result<(StatusCode, Json<WallIngestResponse>), (StatusCode, String)> {
+    let outcome = ingest_surface_parts::<WallPayload>(&state, upload.into_parts())?;
+    Ok((outcome.status(), Json(outcome.into())))
+}
+
+/// Streaming NDJSON walls ingest.
+pub async fn ingest_walls_stream(
+    State(state): State<Shared>,
+    body: Body,
+) -> Result<(StatusCode, Json<WallIngestResponse>), (StatusCode, String)> {
+    let outcome = ingest_surface_stream::<WallPayload>(&state, body).await?;
+    Ok((outcome.status(), Json(outcome.into())))
+}
+
 /// What a `/ceilings` or `/floors` read is scoped to.
 ///
 /// No `?filter=` and no `?building=`, and both omissions are deliberate rather
@@ -2798,6 +2860,16 @@ pub async fn get_floors(
     Query(query): Query<SurfacesQuery>,
 ) -> Result<Response, (StatusCode, String)> {
     get_surfaces::<FloorPayload, surfaces::FloorsResult>(&state, &headers, &query)
+}
+
+/// The walls read: the surfaces read under its own key, with each wall's rooms taken from Revit's own
+/// boundary segments (`Surface::bounds_rooms`) rather than measured.
+pub async fn get_walls(
+    State(state): State<Shared>,
+    headers: HeaderMap,
+    Query(query): Query<SurfacesQuery>,
+) -> Result<Response, (StatusCode, String)> {
+    get_surfaces::<WallPayload, surfaces::WallsResult>(&state, &headers, &query)
 }
 
 /// The windows read. The doors read with two lookups changed, which is the
@@ -3160,6 +3232,55 @@ pub async fn post_project_reach(
     };
     let result = reach::assemble_reach(&state, &project_id, &scope, &sources, limit_mm, spacing_mm)
         .map_err(map_service_error)?;
+    match result {
+        None => Ok(StatusCode::NO_CONTENT.into_response()),
+        Some(result) => Ok(Json(result).into_response()),
+    }
+}
+
+/// Where the eye is and how far it sees: a POST body, like reach, because the eye is a room and a point.
+#[derive(Deserialize)]
+pub struct FieldOfViewBody {
+    pub room_id: String,
+    /// Only needed when `room_id` exists in more than one model.
+    #[serde(default)]
+    pub model_id: Option<String>,
+    /// Where in the room, in the plan frame (feet); both or neither (neither is the room's centre).
+    #[serde(default)]
+    pub x: Option<f64>,
+    #[serde(default)]
+    pub y: Option<f64>,
+    /// Above the room's floor, in mm; 1700 when absent.
+    #[serde(default)]
+    pub eye_height_mm: Option<f64>,
+    /// How far to look, in mm; 30000 when absent.
+    #[serde(default)]
+    pub range_mm: Option<f64>,
+    /// The fan's size; 720 when absent.
+    #[serde(default)]
+    pub rays: Option<usize>,
+    /// Whether doors let the view through; true when absent.
+    #[serde(default)]
+    pub doors_open: Option<bool>,
+    #[serde(default)]
+    pub building: Option<String>,
+    #[serde(default)]
+    pub milestone: Option<String>,
+}
+
+/// What an eye at a point can see at a height, and what the walls hide -- see `service::field_of_view`. 204 when no
+/// rooms have ever been pushed.
+pub async fn post_project_field_of_view(
+    State(state): State<Shared>,
+    Path(project_id): Path<String>,
+    Json(body): Json<FieldOfViewBody>,
+) -> Result<Response, (StatusCode, String)> {
+    let eye = field_of_view::eye(&body.room_id, body.model_id.as_deref(), body.x, body.y).map_err(map_service_error)?;
+    let look = field_of_view::params(body.eye_height_mm, body.range_mm, body.rays, body.doors_open)
+        .map_err(map_service_error)?;
+    let scope = field_of_view::FovScope { building: body.building.as_deref(), milestone: body.milestone.as_deref() };
+    let result =
+        field_of_view::assemble_field_of_view(&state, &project_id, &scope, &eye, &look).map_err(map_service_error)?;
     match result {
         None => Ok(StatusCode::NO_CONTENT.into_response()),
         Some(result) => Ok(Json(result).into_response()),
@@ -3566,6 +3687,10 @@ mod tests {
             type_properties: Default::default(),
             type_id: None,
             type_name: None,
+            bounds_rooms: vec![],
+            z_base: None,
+            z_top_min: None,
+            z_top_max: None,
         }
     }
 
@@ -3813,6 +3938,52 @@ mod tests {
         let ceiling_rooms = ceilings["ceilings"][0]["rooms"].as_array().expect("rooms list");
         assert_eq!(ceiling_rooms.len(), 1, "and the same geometry as a ceiling agrees");
         assert_eq!(ceiling_rooms[0]["room_id"], "store");
+    }
+
+    /// A wall's rooms are the ones Revit named (`bounds_rooms`), read back under `walls`, with no
+    /// geometry in it: this wall lies BESIDE its room, which the overlap rule (used by floors) would
+    /// call "bounds nothing".
+    #[tokio::test]
+    async fn test_a_wall_reads_back_the_rooms_revit_named_not_a_measured_overlap() {
+        let state: Shared = std::sync::Arc::new(AppState::new(Box::new(MemStore::new()), single_project("p1"), None));
+        let mut wall = a_surface_over("w1", square(10.0, 0.0, 20.0, 0.5));
+        wall.bounds_rooms = vec!["room-a".to_string(), "room-b".to_string()];
+        let upload = crate::contract::WallsUpload {
+            schema_version: crate::contract::SUPPORTED_WALL_SCHEMA,
+            project: Project { id: "p1".to_string(), name: "P".to_string() },
+            snapshot: Snapshot { taken_at: "2026-12-28T00:00:00Z".to_string() },
+            phase: Some("New Construction".to_string()),
+            models: vec![crate::contract::WallModelUpload {
+                envelope: surface_model("m1"),
+                walls: vec![wall, a_surface_over("w2", square(30.0, 0.0, 40.0, 0.5))],
+            }],
+        };
+        let (status, body) = ingest_walls(State(state.clone()), Json(upload)).await.expect("walls accepted");
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body.0.wall_count, 2);
+
+        let response = get_walls(
+            State(state),
+            HeaderMap::new(),
+            Query(SurfacesQuery {
+                project: Some("p1".to_string()),
+                milestone: None,
+                storey_elevations: None,
+                storey_level_ids: None,
+            }),
+        )
+        .await
+        .expect("read");
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.expect("body");
+        let json: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+        assert!(json.get("walls").is_some() && json.get("floors").is_none(), "answers under `walls`");
+        let walls = json["walls"].as_array().unwrap();
+        let rooms = walls.iter().find(|w| w["id"] == "w1").unwrap()["rooms"].as_array().unwrap().clone();
+        let ids: Vec<&str> = rooms.iter().map(|r| r["room_id"].as_str().unwrap()).collect();
+        assert_eq!(ids, ["room-a", "room-b"], "Revit's list, in Revit's order");
+        assert_eq!(rooms[0]["model_id"], "m1");
+        assert!(walls.iter().find(|w| w["id"] == "w2").unwrap()["rooms"].as_array().unwrap().is_empty());
     }
 
     fn spaces_upload(model: &str, ts: &str, phase: Option<&str>, spaces: Vec<Room>) -> crate::contract::SpacesUpload {

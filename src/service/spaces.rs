@@ -202,6 +202,7 @@ pub fn assemble_spaces(state: &AppState, scope: &SpaceScope<'_>) -> Result<Optio
         return Ok(None);
     }
     let registry = state.settings();
+    entity_scope::require_milestone(&registry, scope.project, scope.milestone)?;
 
     // The model filter narrows the PLAN, not the parsed payloads. Applied after
     // the read, as it used to be, a picker set to one services model

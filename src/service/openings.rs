@@ -1067,6 +1067,66 @@ mod tests {
         );
     }
 
+    /// **Any number of models may hold rooms.** `Project` resolution lays every model's rooms into the shared frame and probes the
+    /// union, so five models each placed on its own offset resolve a room-less model's doors to the right model, none to "the"
+    /// rooms model. Pinned because the House A samples only ever had one or two.
+    #[test]
+    fn test_openings_resolve_against_five_models_that_all_hold_rooms() {
+        let mut bundle = bundle();
+        bundle.doors.room_resolution = crate::settings::RoomResolution::Project;
+        let state = AppState::new(Box::new(MemStore::new()), HashMap::from([("p1".to_string(), bundle)]), None);
+        let project = || Project { id: "p1".into(), name: "P".into() };
+        let level = || vec![crate::contract::Level { id: "lvl1".into(), name: "Level 1".into(), elevation: 0.0 }];
+        let offsets: Vec<f64> = (0..5).map(|i| 100.0 * f64::from(i)).collect();
+        for (i, dx) in offsets.iter().enumerate() {
+            state
+                .set_snapshot(RoomPayload {
+                    schema_version: SUPPORTED_SCHEMA,
+                    project: project(),
+                    model: Model { id: format!("arch{i}"), name: "M".into(), source: "revit".into() },
+                    snapshot: Snapshot { taken_at: "2026-01-01T00:00:00Z".into() },
+                    phase: Some("New Construction".into()),
+                    // The model's own coordinates are all the same; only its placement differs.
+                    model_to_shared: Some(ModelToShared { matrix: [1.0, 0.0, 0.0, 1.0, *dx, 0.0] }),
+                    room_boundary: Some(crate::contract::RoomBoundary::FinishFace),
+                    levels: level(),
+                    rooms: vec![room_rect("left", 0.0, 10.0), room_rect("right", 10.5, 20.0)],
+                })
+                .unwrap();
+        }
+        let doors = offsets
+            .iter()
+            .enumerate()
+            .map(|(i, dx)| Opening {
+                insertion_point: Some(crate::contract::Point2D { x: dx + 10.25, y: 5.0 }),
+                ..wall_door(&format!("d{i}"))
+            })
+            .collect();
+        state
+            .set_door_snapshot(DoorPayload {
+                schema_version: SUPPORTED_DOOR_SCHEMA,
+                project: project(),
+                model: Model { id: "facade".into(), name: "F".into(), source: "revit".into() },
+                snapshot: Snapshot { taken_at: "2026-01-01T00:00:00Z".into() },
+                phase: Some("New Construction".into()),
+                model_to_shared: Some(ModelToShared { matrix: [1.0, 0.0, 0.0, 1.0, 0.0, 0.0] }),
+                levels: level(),
+                doors,
+            })
+            .unwrap();
+
+        let result = assemble_openings::<DoorPayload>(&state, OPENING_KIND, &OpeningScope::default())
+            .unwrap()
+            .unwrap();
+        assert_eq!(result.openings.len(), 5);
+        for door in &result.openings {
+            let n = door.door.id.trim_start_matches('d');
+            let room = |id: &str| SideOrigin::Derived(RoomRef { model_id: format!("arch{n}"), room_id: id.into() });
+            assert_eq!(door.room_origin.from_room, room("left"), "door {n} is in model arch{n}'s wall");
+            assert_eq!(door.room_origin.to_room, room("right"), "door {n} is in model arch{n}'s wall");
+        }
+    }
+
     /// **A facade opening reaches centreline rooms a wall thickness away.** The
     /// interior rooms here are drawn to centrelines, which would size the step
     /// at the 15 mm floor -- and the door sits 0.25 ft from each, in a wall
@@ -1827,6 +1887,7 @@ D-101,60
             space_attachments: BTreeMap::new(),
             ceiling_attachments: BTreeMap::new(),
             floor_attachments: BTreeMap::new(),
+            wall_attachments: BTreeMap::new(),
             name: "Stage 2".to_string(),
             date: "2026-02-01".to_string(),
             reference_snapshots: BTreeMap::new(),

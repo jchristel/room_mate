@@ -17,10 +17,7 @@ accept or reject in the blueprint viewer; a new name creates the blueprint.
 
 import json
 
-try:
-    from urllib import quote
-except ImportError:  # CPython 3
-    from urllib.parse import quote
+from room_m.quoting import quote
 
 from room_m.post_common import post_gzip_json
 from room_m.post_tags import all_observations

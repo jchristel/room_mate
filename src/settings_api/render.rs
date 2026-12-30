@@ -150,6 +150,26 @@ pub(super) fn merge_over_stored(
         }
     }
 
-    serde_json::from_value(serde_json::Value::Object(merged))
-        .map_err(|e| SettingsError::Invalid(format!("settings body is not valid project settings: {e}")))
+    settings_from_json(serde_json::Value::Object(merged))
+}
+
+/// Type a JSON body as `Settings`, refusing a key the settings do not have.
+///
+/// **Serde drops an unknown key without a word**, and a save answered `applied: true` for it. Found 2026-12-28 by the
+/// MCP write-tool tests: `{"hoverr": ...}` and `{"hover": {"floorz": ...}}` both came back applied and changed nothing,
+/// so a caller (the settings page cannot misspell, but an MCP host can) believed it had changed a setting. A stored
+/// TOML file keeps ignoring unknown keys on load, on purpose, so a newer file still opens on an older server; this is
+/// the write path only, where a key the server cannot keep is a mistake worth saying so about before anything is written.
+pub(super) fn settings_from_json(body: serde_json::Value) -> Result<Settings, SettingsError> {
+    let mut unknown: Vec<String> = Vec::new();
+    let settings: Settings = serde_ignored::deserialize(body, |path| unknown.push(path.to_string()))
+        .map_err(|e| SettingsError::Invalid(format!("settings body is not valid project settings: {e}")))?;
+    if unknown.is_empty() {
+        return Ok(settings);
+    }
+    unknown.sort();
+    Err(SettingsError::Invalid(format!(
+        "settings body has keys this server does not know, so nothing was saved: {}. A misspelling? `get_project_settings` shows the keys there are",
+        unknown.join(", ")
+    )))
 }

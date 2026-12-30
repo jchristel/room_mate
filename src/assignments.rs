@@ -338,14 +338,25 @@ pub fn list_raw(projects_dir: &Path, project: &str) -> Result<Vec<Assignment>, B
 }
 
 /// The assignments with where each stands against its blueprint, for the list read.
+///
+/// **A row names its blueprint and says whether it has moved on, and that is all it asks of it**, so a blueprint is read
+/// through `blueprints::head` (not built whole), and once per list however many rooms were given it. On House A the list
+/// parsed a whole blueprint, every revision included, for each of 7 assignments, 93 ms on a debug build to answer 2 KB.
 pub fn list(projects_dir: &Path, project: &str) -> Result<Vec<AssignmentRow>, BlueprintError> {
+    let mut heads: std::collections::HashMap<String, Option<blueprints::BlueprintHead>> =
+        std::collections::HashMap::new();
     list_raw(projects_dir, project)?
         .into_iter()
         .map(|assignment| {
-            let blueprint = match blueprints::load(projects_dir, project, &assignment.blueprint_id) {
-                Ok(b) => Some(b),
-                Err(BlueprintError::NotFound(_)) => None,
-                Err(e) => return Err(e),
+            let blueprint = match heads.entry(assignment.blueprint_id.clone()) {
+                std::collections::hash_map::Entry::Occupied(e) => e.get().clone(),
+                std::collections::hash_map::Entry::Vacant(e) => e
+                    .insert(match blueprints::head(projects_dir, project, &assignment.blueprint_id) {
+                        Ok(h) => Some(h),
+                        Err(BlueprintError::NotFound(_)) => None,
+                        Err(e) => return Err(e),
+                    })
+                    .clone(),
             };
             Ok(AssignmentRow {
                 blueprint_name: blueprint.as_ref().map(|b| b.name.clone()),
@@ -794,6 +805,31 @@ mod tests {
         blueprints::remove_for_test(&tmp, "p", &a);
         let rows = list(&tmp, "p").unwrap();
         assert!(rows[0].blueprint_missing && rows[0].blueprint_name.is_none() && !rows[0].newer_revision);
+    }
+
+    /// Several rooms on one blueprint, one on a blueprint that is gone: each row says what the blueprint's own file says, a
+    /// missing one is a reported state and a corrupt one is an error, as `blueprints::load` would have said.
+    #[test]
+    fn test_the_list_names_each_blueprint_once_whatever_its_state() {
+        let tmp = temp_dir(&format!("{:?}", std::thread::current().id()).replace(['(', ')'], ""));
+        let a = blueprint(&tmp, "A");
+        let b = blueprint(&tmp, "B");
+        for room in ["r1", "r2", "r3"] {
+            assign(&tmp, "p", request(&a, room)).unwrap();
+        }
+        assign(&tmp, "p", request(&b, "r4")).unwrap();
+        blueprints::remove_for_test(&tmp, "p", &b);
+        let rows = list(&tmp, "p").unwrap();
+        assert_eq!(rows.len(), 4);
+        for row in &rows {
+            let on_a = row.assignment.blueprint_id == a;
+            assert_eq!(row.blueprint_missing, !on_a);
+            assert_eq!(row.blueprint_name.as_deref(), on_a.then_some("A"));
+            assert_eq!(row.current_revision, on_a.then_some(1));
+        }
+
+        std::fs::write(tmp.join("blueprints").join("p").join(format!("{a}.json")), b"{\"name\": 3").unwrap();
+        assert!(matches!(list(&tmp, "p"), Err(BlueprintError::Internal(_))), "a corrupt file is not a gap");
     }
 
     #[test]

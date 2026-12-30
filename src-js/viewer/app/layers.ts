@@ -8,8 +8,8 @@
 // beside them; four of them had already drifted once, which is what the shared
 // `EntityPoll` module was extracted to stop.
 //
-// **Three layers are not polled while off**, and that is not symmetry for its
-// own sake: spaces, ceilings and floors each overlay the rooms they sit on, so
+// **Four layers are not polled while off**, and that is not symmetry for its
+// own sake: spaces, ceilings, floors and walls each overlay the rooms they sit on, so
 // each starts off and a reader switches it on to answer a specific question.
 // Polling a hidden overlay would cost every viewer of every project a read —
 // `/ceilings` is several MB on a large project — for a question most of them are not asking.
@@ -17,7 +17,7 @@
 import { EntityPoll, onStorey } from "./planRenderer.js";
 import { coversStorey, elementUrl, matchSuffix, visibleStoreys, type ElementEntity } from "../elementUrls.js";
 import { bumpLayers, getState, layerWanted, markLayerLoading, setState, type ZoneRow } from "./store.js";
-import type { Ceiling, Door, Floor, Item, Level, Space, WindowOpening } from "../../renderer/types.js";
+import type { Ceiling, Door, Floor, Item, Level, Space, Wall, WindowOpening } from "../../renderer/types.js";
 
 /** How a layer's storey match resolved, so its toggle can say when the answer
  *  was a guess. */
@@ -40,6 +40,7 @@ export const LAYERS: readonly LayerSpec[] = [
   { entity: "spaces", label: "Spaces", defaultOn: false, pollWhenOff: false },
   { entity: "ceilings", label: "Ceilings", defaultOn: false, pollWhenOff: false },
   { entity: "floors", label: "Floors", defaultOn: false, pollWhenOff: false },
+  { entity: "walls", label: "Walls", defaultOn: false, pollWhenOff: false },
 ];
 
 /** What each entity's list holds. The paint request types every layer
@@ -52,6 +53,7 @@ export interface ElementOf {
   spaces: Space;
   ceilings: Ceiling;
   floors: Floor;
+  walls: Wall;
 }
 
 export interface ElementPayload {

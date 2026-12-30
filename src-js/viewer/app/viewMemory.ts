@@ -11,6 +11,7 @@
 // state it cannot leave. A saved LEVEL that the project no longer has is harmless: the zone resolves it against the payload
 // (`resolveLevel`) and falls back to the first.
 
+import { restoreFilters, type FilterRule } from "../filters.js";
 import { MAX_ZONES, newZone, type ContentsEntity, type ViewerState, type ZoneRow } from "./store.js";
 
 const VERSION = 1;
@@ -38,10 +39,11 @@ export interface SavedView {
   v: number;
   zones: SavedZone[];
   roomContents: ViewerState["roomContents"];
+  filters: FilterRule[];
 }
 
 /** What to keep of the page now. Pure. */
-export function snapshotView(s: Pick<ViewerState, "zones" | "roomContents">): SavedView {
+export function snapshotView(s: Pick<ViewerState, "zones" | "roomContents" | "filters">): SavedView {
   return {
     v: VERSION,
     zones: s.zones.map((z) => ({
@@ -60,6 +62,7 @@ export function snapshotView(s: Pick<ViewerState, "zones" | "roomContents">): Sa
       ffeModelsOff: [...z.ffeModelsOff],
     })),
     roomContents: { ...s.roomContents },
+    filters: s.filters.map((f) => ({ ...f, conditions: f.conditions.map((c) => ({ ...c })) })),
   };
 }
 
@@ -76,7 +79,7 @@ function flags<T extends Record<string, boolean>>(base: T, saved: unknown): T {
 const text = (x: unknown): string | null => (typeof x === "string" ? x : null);
 
 /** Zones as they were left, or `null` when there is nothing usable to restore. Pure: reads nothing but its argument. */
-export function restoreView(raw: unknown): { zones: ZoneRow[]; roomContents: Partial<ViewerState["roomContents"]> } | null {
+export function restoreView(raw: unknown): { zones: ZoneRow[]; roomContents: Partial<ViewerState["roomContents"]>; filters: FilterRule[] } | null {
   if (!isObject(raw) || raw.v !== VERSION || !Array.isArray(raw.zones) || raw.zones.length === 0) return null;
   const zones = raw.zones.slice(0, MAX_ZONES).map((entry, i) => {
     const base = newZone(`zone-${i}`);
@@ -99,8 +102,8 @@ export function restoreView(raw: unknown): { zones: ZoneRow[]; roomContents: Par
       ffeModelsOff: Array.isArray(entry.ffeModelsOff) ? entry.ffeModelsOff.filter((m): m is string => typeof m === "string") : [],
     };
   });
-  const contents = isObject(raw.roomContents) ? flags({ doors: true, windows: true, ffe: true, ceilings: false, floors: false } satisfies Record<ContentsEntity, boolean>, raw.roomContents) : {};
-  return { zones, roomContents: contents };
+  const contents = isObject(raw.roomContents) ? flags({ doors: true, windows: true, ffe: true, ceilings: false, floors: false, walls: false } satisfies Record<ContentsEntity, boolean>, raw.roomContents) : {};
+  return { zones, roomContents: contents, filters: restoreFilters(raw.filters) };
 }
 
 export function loadView(projectId: string): ReturnType<typeof restoreView> {

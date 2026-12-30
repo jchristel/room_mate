@@ -26,6 +26,7 @@ pub mod comparison;
 pub mod connectivity;
 pub mod elevation_facing;
 pub mod entity_scope;
+pub mod field_of_view;
 pub mod geodesic;
 pub mod hosted_face;
 pub mod items;
@@ -54,6 +55,7 @@ pub mod snapshots;
 pub mod spaces;
 pub mod stacking;
 pub mod surface_attribution;
+mod surface_footprint;
 pub mod surfaces;
 pub mod task_build;
 pub mod type_table;
@@ -109,6 +111,7 @@ pub(crate) fn scope_cursor(
 
     let index = state.model_index().map_err(ServiceError::Internal)?;
     let registry = state.settings();
+    entity_scope::require_milestone(&registry, project, milestone)?;
 
     // The plan the read itself opens, per kind -- not a second derivation of it.
     // See `entity_scope::plan_reads` for why that is the correctness property

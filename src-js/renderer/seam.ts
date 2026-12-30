@@ -35,7 +35,7 @@
 // seam.
 
 import type { TagsRequest } from "./elementTags.js";
-import type { Ceiling, Door, Floor, Item, Rect, Room, Space, WindowOpening } from "./types.js";
+import type { Ceiling, Door, Floor, Item, Rect, Room, Space, Wall, WindowOpening } from "./types.js";
 
 /** Search state, applied WITHOUT a re-render. Preserving that property is an
  *  explicit obligation: a search can match thousands of rooms, and a keystroke
@@ -66,6 +66,7 @@ export interface PlanAppearance {
   spaces?: { line?: string | null } | undefined;
   ceilings?: { line?: string | null } | undefined;
   floors?: { line?: string | null } | undefined;
+  walls?: { line?: string | null } | undefined;
 }
 
 /** Everything needed to draw a level. Mirrors the appearance context plus the
@@ -178,6 +179,21 @@ export interface PaintRequest {
   showFloors?: boolean | undefined;
 
   /**
+   * A colour for one element, from the viewer's plan filters: a CSS colour replaces the layer's own, `null` leaves it.
+   * Asked once per element at build time. Rooms are not here: a room's colour is `colourFor`.
+   */
+  elementColour?: ElementColours | undefined;
+
+  /**
+   * Walls for this level, drawn as FILLED footprints under the rooms (the poche of the plan), each piece filled and
+   * outlined. Painted beneath the room fills: a room's own boundary stops at the wall's finish face, so nothing
+   * overlaps, and a wall drawn over a room would hide its edge.
+   */
+  walls?: readonly Wall[] | undefined;
+  /** Whether to draw them. Absent means yes when `walls` is non-empty. */
+  showWalls?: boolean | undefined;
+
+  /**
    * A reach heat map for this level: the walk from some start points, as a
    * translucent colour per grid cell.
    *
@@ -224,6 +240,18 @@ export interface ReachLayer {
  * the two share `id` and `loops` and would otherwise be told apart by
  * duck-typing on a field that both may carry.
  */
+/** One layer's per-element colour. */
+export type ElementColour<E> = (element: E) => string | null;
+export interface ElementColours {
+  doors?: ElementColour<Door> | undefined;
+  windows?: ElementColour<WindowOpening> | undefined;
+  ffe?: ElementColour<Item> | undefined;
+  spaces?: ElementColour<Space> | undefined;
+  ceilings?: ElementColour<Ceiling> | undefined;
+  floors?: ElementColour<Floor> | undefined;
+  walls?: ElementColour<Wall> | undefined;
+}
+
 export type Pick =
   | { kind: "room"; room: Room }
   | { kind: "door"; door: Door }
@@ -231,7 +259,8 @@ export type Pick =
   | { kind: "item"; item: Item }
   | { kind: "space"; space: Space }
   | { kind: "ceiling"; ceiling: Ceiling }
-  | { kind: "floor"; floor: Floor };
+  | { kind: "floor"; floor: Floor }
+  | { kind: "wall"; wall: Wall };
 
 /** A kind of thing the plan can mark: the `kind`s of `Pick`, by construction. */
 export type ElementKind = Pick["kind"];

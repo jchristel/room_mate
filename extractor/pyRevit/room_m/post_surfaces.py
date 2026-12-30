@@ -20,7 +20,7 @@
 #
 #
 
-"""Translate a run's duHast CEILING or FLOOR exports onto their v1 contracts,
+"""Translate a run's duHast CEILING, FLOOR or WALL exports onto their v1 contracts,
 and push them -- written once and bound to an entity by `SurfacePush`.
 
 Ceilings were the only slab for one entity's worth of time, and this was
@@ -158,8 +158,8 @@ def pieces_from_polygon(polygons):
     return pieces
 
 
-def translate_surface(element, offsets):
-    """Map one duHast ceiling or floor object onto the contract's `Surface`.
+def translate_surface(element, offsets, extents=None):
+    """Map one duHast ceiling, floor or wall object onto the contract's `Surface`.
 
     **Never returns None.** `translate_room` drops an unplaced room because
     there is nothing to draw and nothing else a room contributes; a slab with no
@@ -170,7 +170,7 @@ def translate_surface(element, offsets):
     type_props = element.get("type_properties", {}) or {}
     level = element.get("level", {}) or {}
 
-    return {
+    surface = {
         "id": str(props.get("id", "unknown")),
         "level_id": str(level.get("id", "unknown")),
         # NOT `level.get("offset_from_level")`. duHast carries that, but as
@@ -186,6 +186,16 @@ def translate_surface(element, offsets):
         "type_id": str(type_props.get("id")) if type_props.get("id") is not None else None,
         "type_name": None,
     }
+    # A WALL's own field: the rooms whose boundary it is, as Revit's room boundary segments name them. Left
+    # off a ceiling or floor (duHast puts none on them), so those pushes are byte for byte what they were.
+    # A WALL's measured heights, in feet above its level (`utils.surfaces.wall_extents`); absent where not measured
+    heights = (extents or {}).get(str(props.get("id")))
+    if heights is not None:
+        surface["z_base"], surface["z_top_min"], surface["z_top_max"] = heights
+    bounding_rooms = element.get("bounding_room_ids")
+    if bounding_rooms:
+        surface["bounds_rooms"] = [str(room_id) for room_id in bounding_rooms]
+    return surface
 
 
 def translate(push, run_envelope, entries):
@@ -205,7 +215,7 @@ def translate(push, run_envelope, entries):
 
         out_elements = []
         for element in elements_source.get(push.list_key, []):
-            out_element = translate_surface(element, contribution["offsets"])
+            out_element = translate_surface(element, contribution["offsets"], contribution.get("extents"))
             if in_selected_phase(out_element, contribution["allowed_ids"]):
                 out_elements.append(out_element)
         per_model.append(out_elements)
@@ -253,7 +263,7 @@ def post_payload_stream(push, run_envelope, entries):
             model_id = block["id"]
             for element in contribution["elements"].get(push.list_key, []):
                 out_element = translate_surface(
-                    duhast_object_to_plain(element), contribution["offsets"]
+                    duhast_object_to_plain(element), contribution["offsets"], contribution.get("extents")
                 )
                 if not in_selected_phase(out_element, contribution["allowed_ids"]):
                     continue

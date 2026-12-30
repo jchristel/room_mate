@@ -14,10 +14,7 @@ revision is accepted (plan decision 27). Pushing the same sheet again replaces i
 
 import json
 
-try:
-    from urllib import quote
-except ImportError:  # CPython 3
-    from urllib.parse import quote
+from room_m.quoting import quote
 
 from room_m import task_log
 from room_m.batches import batches, kilobytes

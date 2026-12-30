@@ -401,6 +401,7 @@ pub(crate) fn scope_payloads<'r>(
     // Planned against the caller's registry, not a fresh `state.settings()`:
     // this read holds one settings snapshot for the whole request, and the
     // models chosen must come from the same snapshot as the bundles attached.
+    super::entity_scope::require_milestone(registry, project, milestone)?;
     let index = state.model_index().map_err(ServiceError::Internal)?;
     let plan = super::entity_scope::plan_reads(&index, registry, SnapshotKind::Rooms, project, milestone);
     let stored: Vec<(ModelKey, RoomPayload)> =
@@ -518,6 +519,7 @@ mod tests {
                     space_attachments: BTreeMap::new(),
                     ceiling_attachments: BTreeMap::new(),
                     floor_attachments: BTreeMap::new(),
+                    wall_attachments: BTreeMap::new(),
                     name: "Design Freeze".to_string(),
                     date: "2026-06-30".to_string(),
                     reference_snapshots: drofus_ts
@@ -1128,6 +1130,7 @@ mod tests {
                 space_attachments: BTreeMap::new(),
                 ceiling_attachments: BTreeMap::new(),
                 floor_attachments: BTreeMap::new(),
+                wall_attachments: BTreeMap::new(),
                 name: "Design Freeze".to_string(),
                 date: "2026-06-30".to_string(),
                 reference_snapshots: drofus_ts
@@ -1198,11 +1201,13 @@ mod tests {
         assert_eq!(result.rooms.len(), 1, "only the pinned model contributes");
         assert_eq!(result.rooms[0].room.name, "Pinned");
 
-        // A milestone name this project never defined matches nothing.
-        let unknown = assemble_rooms(&state, &scope(Some("p1"), Some("Nonexistent")))
-            .unwrap()
-            .expect("store has data");
-        assert!(unknown.rooms.is_empty());
+        // A milestone name this project never defined is refused, naming the ones it has: an empty list would read as
+        // a finding about the model.
+        let Err(ServiceError::Invalid(message)) = assemble_rooms(&state, &scope(Some("p1"), Some("Nonexistent")))
+        else {
+            panic!("a ghost milestone must be refused");
+        };
+        assert!(message.contains("'Nonexistent'") && message.contains("Design Freeze"), "{message}");
 
         std::fs::remove_dir_all(&dir).ok();
     }
@@ -1879,6 +1884,7 @@ mod tests {
                     space_attachments: BTreeMap::new(),
                     ceiling_attachments: BTreeMap::new(),
                     floor_attachments: BTreeMap::new(),
+                    wall_attachments: BTreeMap::new(),
                     name: "Design Freeze".to_string(),
                     date: "2026-06-30".to_string(),
                     reference_snapshots: std::collections::BTreeMap::from([(

@@ -27,6 +27,8 @@ import { detectReferenceSources } from "../properties.js";
 import type { Scope } from "../scope.js";
 import { LAYERS, storeyElements, typePropertiesOf, type ElementPayload, type StoreyMatch } from "./layers.js";
 import { tagsRequest, type TagSettings } from "../elementTags.js";
+import { elementColours, evaluateFilters, type FilterRule } from "../filters.js";
+import { entitiesUsed, makeFilterWorld } from "./filterWorld.js";
 import type { TagEntity } from "../../renderer/elementTags.js";
 import { fittedBounds } from "./planRenderer.js";
 import { appendRouteTags, appendRoutes } from "./routeExport.js";
@@ -85,6 +87,8 @@ export interface ExportOptions {
   /** The zone's tag toggles: each route hop's length, and each reach cell's walk. */
   routeTags?: boolean;
   reachTags?: boolean;
+  /** The page's plan filters, applied as on screen. */
+  filters?: readonly FilterRule[] | undefined;
   /** The zone's element tags: what they say (the project's) and which are on. */
   tags?: { settings: TagSettings; on: Readonly<Record<TagEntity, boolean>> } | undefined;
 }
@@ -97,6 +101,8 @@ export interface LevelOverlays {
   /** The payload each layer was read from: a tag resolves an element's type
    *  properties against the response the element came from. */
   payloads?: Partial<Record<ElementEntity, ElementPayload>>;
+  /** Every layer a filter names, on this storey, drawn or not: what the filters are evaluated against. */
+  lists?: Partial<Record<ElementEntity, readonly unknown[]>>;
 }
 
 /**
@@ -178,13 +184,25 @@ export function buildLevelSvg(
 
   const sources = detectReferenceSources(payload);
   const ctx = opts.plan ? buildColourContext(rooms, opts.plan, sources) : null;
+  // The plan filters, evaluated over this level's own fetch exactly as the screen evaluates them over its storey.
+  const outcome = evaluateFilters(opts.filters ?? [], makeFilterWorld(rooms, overlays.lists ?? {}, overlays.payloads ?? {}));
+  const drawnLayers: OverlayLayers = { ...overlays.layers };
+  if (outcome.active) {
+    for (const entity of Object.keys(drawnLayers) as ElementEntity[]) {
+      const list = drawnLayers[entity as keyof OverlayLayers] as readonly object[] | undefined;
+      if (list) (drawnLayers as Record<string, unknown>)[entity] = list.filter((el) => !outcome.hidden(entity, el));
+    }
+  }
+  const planColour = opts.plan && ctx ? (room: Room) => colourForRoom(room, opts.plan!, ctx, sources) : null;
+  const colourFor = outcome.active ? (room: Room) => outcome.roomColour(room) ?? planColour?.(room) ?? null : planColour;
   paintLevel(svg, rooms, fitted, {
-    ...(opts.plan && ctx ? { colourFor: (room: Room) => colourForRoom(room, opts.plan!, ctx, sources) } : {}),
+    ...(colourFor ? { colourFor } : {}),
     errorRoomIds: opts.errorRoomIds,
     showErrors: opts.showErrors,
     showLabels: opts.showLabels,
     showRooms: opts.showRooms,
-    ...overlays.layers,
+    ...drawnLayers,
+    ...(outcome.active ? { elementColour: elementColours(outcome) } : {}),
     ...(reach ? { reach } : {}),
     ...(opts.tags
       ? {
@@ -218,7 +236,9 @@ export async function fetchLevelOverlays(
   // A payload that declares no levels asks unscoped, as the polls do: its
   // levels are synthesised from room ids and mean nothing to the server.
   const storeys = payload.levels?.length ? [level] : [];
-  const on = LAYERS.filter((l) => opts.layers[l.entity]);
+  // The layers the zone draws, and those a filter tests (fetched to be tested, not necessarily drawn).
+  const used = new Set(entitiesUsed(opts.filters ?? []));
+  const on = LAYERS.filter((l) => opts.layers[l.entity] || used.has(l.entity));
   const results = await Promise.all(
     on.map(async (layer) => {
       const url = elementUrl(layer.entity, scope, storeys);
@@ -233,14 +253,18 @@ export async function fetchLevelOverlays(
     }),
   );
 
-  const overlays: LevelOverlays = { layers: {}, matches: {}, payloads: {} };
+  const overlays: LevelOverlays = { layers: {}, matches: {}, payloads: {}, lists: {} };
   for (const { entity, body } of results) {
+    const drawn = opts.layers[entity];
     if (body === "failed") {
-      overlays.matches[entity] = "failed";
+      if (drawn) overlays.matches[entity] = "failed";
       continue;
     }
     if (body) overlays.payloads![entity] = body;
     const { kept, match } = storeyElements(entity, body, level.id);
+    overlays.lists![entity] = kept;
+    // A layer read only to be tested is neither drawn nor named in the file's description.
+    if (!drawn) continue;
     // A 204 is "this scope holds none", which is an exact answer, not a guess.
     overlays.matches[entity] = body === null ? "exact" : match;
     // The services-model filter is applied after the read, exactly as the

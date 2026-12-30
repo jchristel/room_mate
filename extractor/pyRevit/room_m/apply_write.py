@@ -67,6 +67,7 @@ from duHast.Revit.Common.parameter_set_utils import set_parameter_without_transa
 from room_m import apply_geometry as geo
 from room_m import apply_update
 from room_m import placed_check
+from room_m.report import messages_of
 from room_m import wall_face
 from room_m import task_log
 from room_m import task_plan
@@ -488,7 +489,7 @@ class TaskWriter(object):
                 result = set_parameter_without_transaction_wrapper_by_name(instance, name, value)
                 if not result.status:
                     notes.append("{}: parameter '{}' could not be set to '{}': {}".format(
-                        label, name, value, "; ".join(result.message_as_list()) or "Revit refused it"))
+                        label, name, value, "; ".join(messages_of(result)) or "Revit refused it"))
             except Exception as e:
                 task_log.exception("could not set parameter {} of {}".format(name, label))
                 notes.append("{}: parameter '{}' could not be set to '{}': {}".format(label, name, value, e))

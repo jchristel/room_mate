@@ -28,4 +28,4 @@ export type HoverProperties = {
  * Rooms. Model properties only: a joined reference field is not on the
  * wire for every read this has to serve.
  */
-rooms?: string | null, doors?: string | null, windows?: string | null, ffe?: string | null, spaces?: string | null, ceilings?: string | null, floors?: string | null, };
+rooms?: string | null, doors?: string | null, windows?: string | null, ffe?: string | null, spaces?: string | null, ceilings?: string | null, floors?: string | null, walls?: string | null, };

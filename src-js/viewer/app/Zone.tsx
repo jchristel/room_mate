@@ -29,9 +29,13 @@ import { BlueprintPanel } from "./BlueprintPanel.js";
 import { RlsOverlay } from "./RlsOverlay.js";
 import { RlsPanel } from "./RlsPanel.js";
 import { ReachPanel } from "./ReachPanel.js";
+import { ViewPanel } from "./ViewPanel.js";
+import { ViewOverlay } from "./ViewOverlay.js";
+import { DropMenu } from "./DropMenu.js";
 import { layerFor } from "../reach.js";
 import { LayerMenu } from "./LayerMenu.js";
 import { SelectionFilter } from "./SelectionFilter.js";
+import { FilterMenu } from "./FilterMenu.js";
 import { ExportMenu } from "./ExportMenu.js";
 import { loadAreas } from "./areasData.js";
 import { watchRoomTasks } from "./taskData.js";
@@ -43,11 +47,14 @@ import { watchRoomCompliance } from "./complianceData.js";
 import { BLUEPRINT_PLAN, DOCUMENTS_KEY, SHEETS_PLAN, documentColourForRoom, isDocumentsPlan } from "../roomDocuments.js";
 import { watchRoomDocuments } from "./documentData.js";
 import { tierNames } from "../areas.js";
-import { elementsOnStorey, layerPayload, typePropertiesOf, zoneAwaitsLayers, type ElementOf } from "./layers.js";
+import { elementsOnStorey, layerPayload, typePropertiesOf, zoneAwaitsLayers, type ElementOf, type ElementPayload } from "./layers.js";
+import type { ElementEntity } from "../elementUrls.js";
 import { tagsRequest } from "../elementTags.js";
+import { elementColours, evaluateFilters, NO_FILTERS } from "../filters.js";
+import { entitiesUsed, makeFilterWorld } from "./filterWorld.js";
 import { onStoreysChanged } from "./poll.js";
 import { fittedBounds, GlPlanRenderer, type PlanRendererInstance } from "./planRenderer.js";
-import { closePickList, setZoneAreas, setZoneBlueprintMode, setZoneColourPlan, setZoneEditMode, setZoneLevel, setZoneReachMode, setZoneRlsMode, setZoneRouteMode, type ZoneRow } from "./store.js";
+import { closePickList, setZoneAreas, setZoneBlueprintMode, setZoneColourPlan, setZoneEditMode, setZoneLevel, setZoneReachMode, setZoneViewMode, setZoneRlsMode, setZoneRouteMode, type ZoneRow } from "./store.js";
 import { useViewer } from "./useViewer.js";
 import { wirePlanGestures } from "./gestures.js";
 import { register, unregister, type ZoneHandle } from "./zoneRegistry.js";
@@ -82,6 +89,7 @@ export function Zone({ zone }: { zone: ZoneRow }) {
     roomTasks,
     roomDocuments,
     roomCompliance,
+    filters,
   } = useViewer();
   // This zone's own visibility, since C1 — see `ZoneRow.layers`.
   const { layers, showRooms, showLabels, spacesModel, ffeModelsOff } = zone;
@@ -171,6 +179,19 @@ export function Zone({ zone }: { zone: ZoneRow }) {
   const roomsPending = status === "starting" || roomsLoading;
   const loading = roomsPending || zoneAwaitsLayers(zone, levelId);
 
+  // The plan filters, evaluated for this storey. The lists are loaded for every layer a rule names, drawn or not.
+  const filterOutcome = useMemo(() => {
+    if (!filters.some((f) => f.on)) return NO_FILTERS;
+    const lists: Partial<Record<ElementEntity, readonly unknown[]>> = {};
+    const payloads: Partial<Record<ElementEntity, ElementPayload | null>> = {};
+    for (const entity of entitiesUsed(filters)) {
+      lists[entity] = elementsOnStorey(entity, levelId).kept;
+      payloads[entity] = layerPayload(entity) as ElementPayload | null;
+    }
+    return evaluateFilters(filters, makeFilterWorld(rooms, lists, payloads));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `layersRevision` stands for "a layer's data moved"
+  }, [filters, rooms, levelId, layersRevision]);
+
   // Paint. The dependency list is what decides a repaint, and `payload` changes
   // identity only when the poll saw a new revision — so a quiet system never
   // repaints, exactly as the old page's revision check achieves.
@@ -201,8 +222,12 @@ export function Zone({ zone }: { zone: ZoneRow }) {
       // elevation -- `elementsOnStorey`. A layer switched off contributes an
       // empty list rather than being left out, so the renderer clears what it
       // drew last time.
-      const on = <E extends keyof ElementOf>(entity: E): readonly ElementOf[E][] =>
-        layers[entity] ? elementsOnStorey(entity, levelId).kept : [];
+      const on = <E extends keyof ElementOf>(entity: E): readonly ElementOf[E][] => {
+        if (!layers[entity]) return [];
+        const kept = elementsOnStorey(entity, levelId).kept;
+        // A filter may hide an element: it leaves the list, so it is neither drawn nor clickable.
+        return filterOutcome.active ? kept.filter((el) => !filterOutcome.hidden(entity, el)) : kept;
+      };
       // The services-model filter is applied HERE, not in the request: the read
       // is unscoped since C1, because two zones may choose different models and
       // one request cannot serve both. `""` is every model.
@@ -220,6 +245,21 @@ export function Zone({ zone }: { zone: ZoneRow }) {
       // built ONCE per paint -- two of the three modes need a property of the
       // whole level before any room can be coloured.
       const ctx = plan ? buildColourContext(rooms, plan, sources) : null;
+      // A filter's room colour comes first: it is the most specific answer a person has asked for, and a plan that
+      // beat it would make the filter do nothing on the rooms the plan colours.
+      const planColourFor: ((room: Room) => string | null) | undefined =
+        plan && ctx
+          ? (room) => colourForRoom(room, plan, ctx, sources)
+          : byTasks && roomTasks
+            ? (room) => taskColourForRoom(room, roomTasks)
+            : byCompliance && roomCompliance
+              ? (room) => complianceColourForRoom(room, roomCompliance)
+              : byDocuments && roomDocuments
+                ? (room) => documentColourForRoom(room, byDocuments, roomDocuments)
+                : undefined;
+      const colourFor = filterOutcome.active
+        ? (room: Room) => filterOutcome.roomColour(room) ?? planColourFor?.(room) ?? null
+        : planColourFor;
       const build = () =>
         renderer.paint(rooms, handle.fitted, {
           showLabels,
@@ -227,12 +267,8 @@ export function Zone({ zone }: { zone: ZoneRow }) {
           appearance,
           errorRoomIds: errorRooms,
           showErrors,
-          ...(plan && ctx ? { colourFor: (room: Room) => colourForRoom(room, plan, ctx, sources) } : {}),
-          ...(byTasks && roomTasks ? { colourFor: (room: Room) => taskColourForRoom(room, roomTasks) } : {}),
-          ...(byCompliance && roomCompliance ? { colourFor: (room: Room) => complianceColourForRoom(room, roomCompliance) } : {}),
-          ...(byDocuments && roomDocuments
-            ? { colourFor: (room: Room) => documentColourForRoom(room, byDocuments, roomDocuments) }
-            : {}),
+          ...(colourFor ? { colourFor } : {}),
+          elementColour: filterOutcome.active ? elementColours(filterOutcome) : undefined,
           doors: on("doors"),
           showDoors: layers.doors,
           windows: on("windows"),
@@ -245,6 +281,8 @@ export function Zone({ zone }: { zone: ZoneRow }) {
           showCeilings: layers.ceilings,
           floors: on("floors"),
           showFloors: layers.floors,
+          walls: on("walls"),
+          showWalls: layers.walls,
           reach: reachLayer ?? undefined,
           tags: tagsRequest(tagSettings, zone.tags, (entity, el) =>
             typePropertiesOf(layerPayload(entity) as Parameters<typeof typePropertiesOf>[0], el as { type_properties_ref?: number | null }),
@@ -275,7 +313,7 @@ export function Zone({ zone }: { zone: ZoneRow }) {
     // The GL context is created asynchronously; painting before it exists draws
     // nothing and looks exactly like a broken payload.
     void renderer.ready.then(draw);
-  }, [payload, levelId, rooms, layers, reachLayer, showRooms, showLabels, appearance, spacesModel, ffeModelsOff, layersRevision, plan, byTasks, roomTasks, byDocuments, roomDocuments, byCompliance, roomCompliance, sources, errorRooms, showErrors, zone.tags, tagSettings]);
+  }, [payload, levelId, rooms, layers, reachLayer, showRooms, showLabels, appearance, spacesModel, ffeModelsOff, layersRevision, filterOutcome, plan, byTasks, roomTasks, byDocuments, roomDocuments, byCompliance, roomCompliance, sources, errorRooms, showErrors, zone.tags, tagSettings]);
 
   // Search is applied to what is ALREADY drawn -- never by re-rendering. A
   // search can match thousands of rooms, and a keystroke must not re-upload a
@@ -345,6 +383,7 @@ export function Zone({ zone }: { zone: ZoneRow }) {
         </select>
         <LayerMenu zone={zone} />
         <SelectionFilter zone={zone} />
+        <FilterMenu zone={zone} outcome={filterOutcome} />
         {/* Per zone, because it is presentation: two zones on one level under
             two plans is the comparison this picker exists for. Hidden when the
             project declares none, which is the ordinary case. */}
@@ -418,20 +457,36 @@ export function Zone({ zone }: { zone: ZoneRow }) {
         >
           Areas
         </button>
-        <button
-          className={`route-toggle${zone.route ? " on" : ""}`}
-          title="Pick a start room and an end room on this zone, and show the shortest route through doors"
-          onClick={() => setZoneRouteMode(zone.id, zone.route === null)}
+        {/* Route, Reach and View all answer "how do people get from, or see from, here": one menu, one tool at a time.
+            The button names the tool that is on, so the menu does not hide which one is. */}
+        <DropMenu
+          on={zone.route !== null || zone.reach !== null || zone.view !== null}
+          label={zone.route ? "Distance: Route" : zone.reach ? "Distance: Reach" : zone.view ? "Distance: View" : "Distance"}
+          title="Route between two rooms, how far a walk reaches, or what an eye can see"
+          closeOnPick
         >
-          Route
-        </button>
-        <button
-          className={`route-toggle${zone.reach ? " on" : ""}`}
-          title="Colour the plan by how far a walk reaches from chosen rooms (a hose reel, an exit)"
-          onClick={() => setZoneReachMode(zone.id, zone.reach === null)}
-        >
-          Reach
-        </button>
+          <button
+            className={`menu-item${zone.route ? " on" : ""}`}
+            title="Pick a start room and an end room on this zone, and show the shortest route through doors"
+            onClick={() => setZoneRouteMode(zone.id, zone.route === null)}
+          >
+            Route
+          </button>
+          <button
+            className={`menu-item${zone.reach ? " on" : ""}`}
+            title="Colour the plan by how far a walk reaches from chosen rooms (a hose reel, an exit)"
+            onClick={() => setZoneReachMode(zone.id, zone.reach === null)}
+          >
+            Reach
+          </button>
+          <button
+            className={`menu-item${zone.view ? " on" : ""}`}
+            title="Click a point and see what an eye there can see at a height, and what the walls hide"
+            onClick={() => setZoneViewMode(zone.id, zone.view === null)}
+          >
+            View
+          </button>
+        </DropMenu>
         <button
           className={`route-toggle${zone.blueprint ? " on" : ""}`}
           title="Lay a blueprint into a room as a ghost, choose which rotation fits, and assign it"
@@ -482,6 +537,7 @@ export function Zone({ zone }: { zone: ZoneRow }) {
       </div>
       <RoutePanel zone={zone} />
       <ReachPanel zone={zone} />
+      <ViewPanel zone={zone} />
       <BlueprintPanel zone={zone} />
       <RlsPanel zone={zone} rooms={rooms} />
       <OpenZonePanel zone={zone} />
@@ -503,6 +559,7 @@ export function Zone({ zone }: { zone: ZoneRow }) {
           <SavedRoutesOverlay zoneId={zone.id} levelId={levelId} />
           {/* Above the footprints: a route is the thing being asked about. */}
           <RouteOverlay zoneId={zone.id} levelId={levelId} route={zone.route} />
+          <ViewOverlay zoneId={zone.id} levelId={levelId} view={zone.view} />
           <BlueprintOverlay zoneId={zone.id} levelId={levelId} tool={zone.blueprint} />
           <RlsOverlay levelId={levelId} tool={zone.rls} />
         </svg>

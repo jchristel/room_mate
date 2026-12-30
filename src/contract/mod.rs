@@ -39,6 +39,7 @@ pub mod openings;
 pub mod property_codec;
 pub mod spaces;
 pub mod surfaces;
+pub mod walls;
 pub mod windows;
 
 pub use ceilings::{CeilingModelUpload, CeilingPayload, CeilingsUpload, SUPPORTED_CEILING_SCHEMA};
@@ -55,6 +56,7 @@ pub use surfaces::{
     StreamSurface, Surface, SurfaceEnvelope, SurfaceModelEnvelope, SurfacePolygon, SurfaceStreamEnvelope,
     SurfaceUploadParts,
 };
+pub use walls::{WallModelUpload, WallPayload, WallsUpload, SUPPORTED_WALL_SCHEMA};
 pub use windows::{
     StreamWindow, WindowModelEnvelope, WindowPayload, WindowStreamEnvelope, WindowsUpload, SUPPORTED_WINDOW_SCHEMA,
 };

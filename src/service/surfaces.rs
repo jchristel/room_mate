@@ -27,7 +27,7 @@ use std::sync::Arc;
 use serde::Serialize;
 
 use crate::contract::PropertyPresence;
-use crate::contract::{CeilingPayload, FloorPayload, Level, PropertyMap, Surface, SurfaceEnvelope};
+use crate::contract::{CeilingPayload, FloorPayload, Level, PropertyMap, Surface, SurfaceEnvelope, WallPayload};
 use crate::settings::{BuiltinPropertyDef, RoomResolution};
 use crate::state::{AppState, ModelKey};
 use crate::storage::SnapshotKind;
@@ -47,6 +47,7 @@ use super::{entity_scope, ServiceError};
 pub enum SurfaceKind {
     Ceilings,
     Floors,
+    Walls,
 }
 
 /// The payload type's own kind -- the one place a payload and a
@@ -63,6 +64,10 @@ impl SurfacePayloadKind for FloorPayload {
     const KIND: SurfaceKind = SurfaceKind::Floors;
 }
 
+impl SurfacePayloadKind for WallPayload {
+    const KIND: SurfaceKind = SurfaceKind::Walls;
+}
+
 impl SurfaceKind {
     pub fn of<P: SurfacePayloadKind>() -> Self {
         P::KIND
@@ -72,6 +77,7 @@ impl SurfaceKind {
         match self {
             SurfaceKind::Ceilings => SnapshotKind::Ceilings,
             SurfaceKind::Floors => SnapshotKind::Floors,
+            SurfaceKind::Walls => SnapshotKind::Walls,
         }
     }
 
@@ -81,6 +87,7 @@ impl SurfaceKind {
         match self {
             SurfaceKind::Ceilings => crate::contract::SUPPORTED_CEILING_SCHEMA,
             SurfaceKind::Floors => crate::contract::SUPPORTED_FLOOR_SCHEMA,
+            SurfaceKind::Walls => crate::contract::SUPPORTED_WALL_SCHEMA,
         }
     }
 
@@ -89,6 +96,7 @@ impl SurfaceKind {
         match self {
             SurfaceKind::Ceilings => "ceiling",
             SurfaceKind::Floors => "floor",
+            SurfaceKind::Walls => "wall",
         }
     }
 }
@@ -231,6 +239,49 @@ impl From<Assembled> for FloorsResult {
     }
 }
 
+/// The whole `/walls` body: the ceilings body under its own key.
+#[derive(Debug, Clone, Serialize)]
+pub struct WallsResult {
+    pub revision: String,
+    pub phase_by_model: BTreeMap<String, BTreeMap<String, Option<String>>>,
+    pub levels_by_model: BTreeMap<String, Vec<Level>>,
+    pub walls: Vec<SurfaceResponse>,
+    /// Each distinct type-property bag once; see `service::type_table`.
+    pub type_property_sets: Vec<Arc<PropertyMap>>,
+}
+
+impl From<Assembled> for WallsResult {
+    fn from(mut a: Assembled) -> Self {
+        Self {
+            type_property_sets: tabulate_surfaces(&mut a.surfaces),
+            revision: a.revision,
+            phase_by_model: a.phase_by_model,
+            levels_by_model: a.levels_by_model,
+            walls: a.surfaces,
+        }
+    }
+}
+
+/// The rooms a WALL bounds, as Revit named them in its own boundary segments (`Surface::bounds_rooms`).
+///
+/// **Authored, not measured**, which is the one place a wall's read departs from a slab's: a wall lies
+/// alongside a room, never over it, so the overlap rule would find nothing. The three measurement fields
+/// are 0.0 because nothing was measured, and a consumer that sorts on them gets the order Revit listed.
+fn authored_rooms(surface: &Surface, model_id: &str) -> Vec<SurfaceRoom> {
+    surface
+        .bounds_rooms
+        .iter()
+        .map(|room_id| SurfaceRoom {
+            room_id: room_id.clone(),
+            model_id: model_id.to_string(),
+            overlap_area: 0.0,
+            fraction_of_element: 0.0,
+            fraction_of_room: 0.0,
+            mean_width: 0.0,
+        })
+        .collect()
+}
+
 /// Assemble a ceilings or floors read, or `None` when no snapshot of that kind
 /// exists at all — the same "nothing pushed" signal every other entity returns.
 pub fn assemble_surfaces<P: SurfacePayloadKind>(
@@ -282,6 +333,13 @@ pub fn assemble_surfaces<P: SurfacePayloadKind>(
         );
     }
 
+    // Phase 2b -- the openings that are cut out of a wall's footprint.
+    let openings = if kind == SurfaceKind::Walls {
+        super::surface_footprint::opening_footprints(state, scope)?
+    } else {
+        BTreeMap::new()
+    };
+
     // Phase 3 -- derive.
     let mut surfaces: Vec<SurfaceResponse> = Vec::new();
     for (_key, payload) in &scoped {
@@ -305,14 +363,32 @@ pub fn assemble_surfaces<P: SurfacePayloadKind>(
             // the elevation is what crosses. A surface naming a level its model
             // does not declare is attributed to nothing rather than to every
             // room at every height.
-            let rooms = candidates
-                .and_then(|c| {
-                    let elevation = c.elevation_of(&model.id, &surface.level_id)?;
-                    Some(attribute(surface, elevation, c.rooms_in_model(&model.id)))
-                })
-                .unwrap_or_default();
+            let rooms = if kind == SurfaceKind::Walls {
+                authored_rooms(surface, &model.id)
+            } else {
+                candidates
+                    .and_then(|c| {
+                        let elevation = c.elevation_of(&model.id, &surface.level_id)?;
+                        Some(attribute(surface, elevation, c.rooms_in_model(&model.id)))
+                    })
+                    .unwrap_or_default()
+            };
 
             let mut surface = surface.clone();
+            // A wall's pieces are the faces of its underside, which overlap and abut (one per layer or opening), so a
+            // reader that drew them as they come would draw a seam across every door. Worked out here, in the model's
+            // own frame, and never stored: the stored pieces stay what Revit said.
+            //
+            // **Doors and windows are cut out of it**: the plan shows the opening, not the wall that has one, so every
+            // door and window footprint on the wall's own storey of its own model is subtracted. A wall is not told
+            // which openings it hosts (no host id is exported), so this is geometry, and a footprint that only grazes
+            // a wall removes only the part it covers.
+            if kind == SurfaceKind::Walls {
+                let cutters = openings
+                    .get(&(project_id.clone(), model.id.clone(), surface.level_id.clone()))
+                    .map_or(&[][..], Vec::as_slice);
+                surface.polygons = super::surface_footprint::footprint_without(&surface.polygons, cutters);
+            }
             if let Some(transform) = model_frame {
                 // Every piece, not just the first: placing one of them would put
                 // the rest in the wrong frame.

@@ -269,6 +269,10 @@ mod tests {
             type_properties: Default::default(),
             type_id: None,
             type_name: None,
+            bounds_rooms: vec![],
+            z_base: None,
+            z_top_min: None,
+            z_top_max: None,
         }
     }
 

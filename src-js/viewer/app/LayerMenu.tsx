@@ -37,10 +37,14 @@ export function LayerMenu({ zone }: { zone: ZoneRow }) {
         <input type="checkbox" checked={zone.showRooms} onChange={(e) => setZoneLayer(zone.id, { showRooms: e.target.checked })} />{" "}
         Rooms
       </label>
-      <label>
-        <input type="checkbox" checked={zone.showLabels} onChange={(e) => setZoneLayer(zone.id, { showLabels: e.target.checked })} />{" "}
-        Labels
-      </label>
+      {/* Room labels sit under Rooms as a layer's element tags sit under the layer, and for the same reason: text on
+          rooms nobody can see is a floating caption. */}
+      {zone.showRooms ? (
+        <label className="sub">
+          <input type="checkbox" checked={zone.showLabels} onChange={(e) => setZoneLayer(zone.id, { showLabels: e.target.checked })} />{" "}
+          Labels
+        </label>
+      ) : null}
       <label title="Write each hop's length on the routes, and the walk so far in brackets">
         <input type="checkbox" checked={zone.showRouteTags} onChange={(e) => setZoneLayer(zone.id, { showRouteTags: e.target.checked })} />{" "}
         Route tags
@@ -60,7 +64,7 @@ export function LayerMenu({ zone }: { zone: ZoneRow }) {
             {layerToggleLabel(layer, zone.levelId)}
           </label>
           {/* A layer's tag: the text written on each element, sized to it. Offered for
-              the four layers that have a settings entry for it, and only while the
+              the layers that have a settings entry for it, and only while the
               layer is on, since text on an element nobody can see is a floating caption. */}
           {isTagEntity(layer.entity) && zone.layers[layer.entity] ? (
             <label className="sub" title="Write each element's tag on it, as set in the project's Element tags">

@@ -73,6 +73,7 @@ pub enum SnapshotKind {
     Spaces,
     Ceilings,
     Floors,
+    Walls,
 }
 
 impl SnapshotKind {
@@ -89,7 +90,7 @@ impl SnapshotKind {
     /// `position` below is what puts the guard back: it is an exhaustive match,
     /// so a new variant fails to compile there, and the test pairs the two so a
     /// variant left out of this array is caught rather than merely discouraged.
-    pub const ALL: [SnapshotKind; 7] = [
+    pub const ALL: [SnapshotKind; 8] = [
         SnapshotKind::Rooms,
         SnapshotKind::Doors,
         SnapshotKind::Windows,
@@ -97,6 +98,7 @@ impl SnapshotKind {
         SnapshotKind::Spaces,
         SnapshotKind::Ceilings,
         SnapshotKind::Floors,
+        SnapshotKind::Walls,
     ];
 
     /// This kind's index in [`ALL`](Self::ALL).
@@ -121,6 +123,7 @@ impl SnapshotKind {
             SnapshotKind::Spaces => 4,
             SnapshotKind::Ceilings => 5,
             SnapshotKind::Floors => 6,
+            SnapshotKind::Walls => 7,
         }
     }
 
@@ -136,6 +139,7 @@ impl SnapshotKind {
             SnapshotKind::Spaces => Some("spaces"),
             SnapshotKind::Ceilings => Some("ceilings"),
             SnapshotKind::Floors => Some("floors"),
+            SnapshotKind::Walls => Some("walls"),
         }
     }
 
@@ -149,6 +153,7 @@ impl SnapshotKind {
             SnapshotKind::Spaces => "spaces",
             SnapshotKind::Ceilings => "ceilings",
             SnapshotKind::Floors => "floors",
+            SnapshotKind::Walls => "walls",
         }
     }
 }
@@ -395,6 +400,9 @@ pub struct ModelEntry {
     /// index would make "this model has floors but no ceilings" unanswerable.
     #[serde(default)]
     pub floors: Vec<String>,
+    /// Walls, on the same terms: its own list, so "this model has walls but no floors" is answerable.
+    #[serde(default)]
+    pub walls: Vec<String>,
 }
 
 impl ModelEntry {
@@ -409,6 +417,7 @@ impl ModelEntry {
             SnapshotKind::Spaces => &self.spaces,
             SnapshotKind::Ceilings => &self.ceilings,
             SnapshotKind::Floors => &self.floors,
+            SnapshotKind::Walls => &self.walls,
         }
     }
 
@@ -421,6 +430,7 @@ impl ModelEntry {
             SnapshotKind::Spaces => &mut self.spaces,
             SnapshotKind::Ceilings => &mut self.ceilings,
             SnapshotKind::Floors => &mut self.floors,
+            SnapshotKind::Walls => &mut self.walls,
         }
     }
 }
@@ -742,7 +752,7 @@ mod tests {
     /// went wrong once already.
     #[test]
     fn test_all_kinds_agree_with_their_positions() {
-        assert_eq!(SnapshotKind::ALL.len(), 7, "extend ALL when adding a kind");
+        assert_eq!(SnapshotKind::ALL.len(), 8, "extend ALL when adding a kind");
         for (index, kind) in SnapshotKind::ALL.iter().enumerate() {
             assert_eq!(kind.position(), index, "{} is in the wrong slot of ALL", kind.label());
         }

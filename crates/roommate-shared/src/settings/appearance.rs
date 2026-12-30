@@ -69,6 +69,11 @@ pub struct Appearance {
     #[serde(default, skip_serializing_if = "OutlineAppearance::is_default")]
     pub floors: OutlineAppearance,
 
+    /// Walls: the plan footprint. Only the outline colour is settable; the fill is always an opaque mix of that ink
+    /// and the paper, so the pieces of one wall (which overlap) never show a seam.
+    #[serde(default, skip_serializing_if = "OutlineAppearance::is_default")]
+    pub walls: OutlineAppearance,
+
     /// The blueprint box: the outline a blueprint's items are written against, drawn in the
     /// blueprint viewer (where its nodes are edited) and over the plan by the Blueprint tool.
     /// Theme default: a blue, so it is never mistaken for the room outline it sits on.
@@ -87,6 +92,7 @@ impl Appearance {
             && self.spaces.is_default()
             && self.ceilings.is_default()
             && self.floors.is_default()
+            && self.walls.is_default()
             && self.blueprint_box.is_none()
     }
 }
@@ -224,6 +230,8 @@ pub struct HoverProperties {
     pub ceilings: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub floors: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub walls: Option<String>,
 }
 
 impl HoverProperties {
@@ -237,6 +245,7 @@ impl HoverProperties {
             && self.spaces.is_none()
             && self.ceilings.is_none()
             && self.floors.is_none()
+            && self.walls.is_none()
     }
 }
 
@@ -257,6 +266,8 @@ pub struct ElementTags {
     pub ceilings: TagSettings,
     #[serde(default = "TagSettings::surface")]
     pub floors: TagSettings,
+    #[serde(default = "TagSettings::surface")]
+    pub walls: TagSettings,
 }
 
 impl Default for ElementTags {
@@ -266,6 +277,7 @@ impl Default for ElementTags {
             spaces: TagSettings::spaces(),
             ceilings: TagSettings::surface(),
             floors: TagSettings::surface(),
+            walls: TagSettings::surface(),
         }
     }
 }

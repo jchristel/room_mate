@@ -9,7 +9,7 @@
 // The colours default to the layer's own line colour, so a tag reads as part of the
 // layer it labels; the swatch shows that colour while the setting is unset.
 
-import { Block, Field, OptionalColour, Warn } from "../fields.js";
+import { Block, entityListId, Field, OptionalColour, Warn } from "../fields.js";
 import { StringList } from "../stringList.js";
 import type { ElementTags, Settings, TagSettings } from "../types.js";
 
@@ -21,6 +21,7 @@ const ENTITIES: readonly { key: keyof ElementTags; label: string; fallback: stri
   { key: "spaces", label: "Spaces", fallback: ACCENT, placeholder: "Actual Supply Airflow" },
   { key: "ceilings", label: "Ceilings", fallback: INK, placeholder: "Type Mark" },
   { key: "floors", label: "Floors", fallback: INK, placeholder: "Type Mark" },
+  { key: "walls", label: "Walls", fallback: INK, placeholder: "Type Mark" },
 ];
 
 export function TagsSection({
@@ -55,6 +56,7 @@ export function TagsSection({
             <StringList
               values={tag.fields}
               placeholder={e.placeholder}
+              list={entityListId(e.key)}
               onChange={(fields) => editTag(e.key, (t) => ({ ...t, fields }))}
             />
             <div className="tag-colours">
