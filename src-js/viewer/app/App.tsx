@@ -37,7 +37,7 @@ export function App() {
   // double the request rate against a server this page polls every 2s.
   useEffect(() => startPolling(), []);
 
-  const { zones, status, payload, updatedAt } = useViewer();
+  const { zones, status, serverError, payload, updatedAt } = useViewer();
 
   return (
     <>
@@ -54,6 +54,14 @@ export function App() {
             <p className="lostBanner">
               Cannot reach the RoomMate server.{" "}
               {payload && updatedAt ? `The plan shows data received at ${updatedAt.toLocaleTimeString()} and may be out of date.` : "Check that it is running."}
+              <button type="button" className="ctl" onClick={() => void tick()}>
+                Try again
+              </button>
+            </p>
+          ) : status === "server error" ? (
+            <p className="lostBanner">
+              The RoomMate server answered with an error ({serverError}), so this could not be read.
+              {payload && updatedAt ? ` The plan still shows data received at ${updatedAt.toLocaleTimeString()}, which may not match the pickers.` : ""}
               <button type="button" className="ctl" onClick={() => void tick()}>
                 Try again
               </button>

@@ -13,7 +13,7 @@
 // match. The fine outline sits behind it, dashed, since that is what "inside the room" is judged
 // against.
 
-import { useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 
 import { insertNode, moveNode, removeNode, snapNode } from "./boxEdit.js";
 import { boundsOf, corners, doorSegment, edges, frameOf, pt, type Pt } from "./geometry.js";
@@ -80,6 +80,15 @@ export function Canvas({ outline, items, doors = [], selected, showTags, tagFiel
   const shownEs = useMemo(() => edges(drag?.ring ?? ring), [drag, ring]);
   // Arrow presses move the drawn box at once and send it when they stop: one change, not one per press.
   const settling = useRef<number | undefined>(undefined);
+  const latest = useRef<(next: Pt[]) => void>(() => {});
+  // A nudge not yet sent belongs to the outline it was made on: another revision, an undo or a save drops it.
+  useEffect(
+    () => () => {
+      window.clearTimeout(settling.current);
+      setDrag(null);
+    },
+    [ring],
+  );
   const nodeKey = (e: ReactKeyboardEvent<SVGCircleElement>, i: number) => {
     if (!box) return;
     const step = e.shiftKey ? 100 : 10;
@@ -93,10 +102,11 @@ export function Canvas({ outline, items, doors = [], selected, showTags, tagFiel
       const next = moveNode(from, i, [at[0] + d[0], at[1] + d[1]]);
       setDrag({ i, ring: next, moved: true });
       window.clearTimeout(settling.current);
-      settling.current = window.setTimeout(() => void commit(next), 400);
+      settling.current = window.setTimeout(() => latest.current(next), 400);
     } else if (e.key === "Delete" || e.key === "Backspace") {
       e.preventDefault();
-      const next = removeNode(ring, i);
+      // From the box as drawn, so a nudge still waiting is kept and its timer (cleared by `commit`) cannot bring the node back.
+      const next = removeNode(drag?.ring ?? ring, i);
       if (next) void commit(next);
       else box.onRefuse("A box has at least 4 nodes.");
     }
@@ -108,6 +118,7 @@ export function Canvas({ outline, items, doors = [], selected, showTags, tagFiel
     return [q.x, -q.y];
   };
   const commit = async (next: Pt[]) => {
+    window.clearTimeout(settling.current);
     try {
       await box?.onNodes(next);
     } finally {
@@ -118,7 +129,8 @@ export function Canvas({ outline, items, doors = [], selected, showTags, tagFiel
     if (!box) return;
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
-    setDrag({ i, ring, moved: false });
+    window.clearTimeout(settling.current);
+    setDrag({ i, ring: drag?.ring ?? ring, moved: drag?.moved ?? false });
   };
   const nodeMove = (e: ReactPointerEvent<SVGCircleElement>) => {
     if (!drag) return;
@@ -127,6 +139,7 @@ export function Canvas({ outline, items, doors = [], selected, showTags, tagFiel
     const at = e.altKey ? p : snapNode(ring, drag.i, p, view.w / 100);
     setDrag({ i: drag.i, ring: moveNode(ring, drag.i, at), moved: true });
   };
+  latest.current = (next) => void commit(next);
   const nodeUp = () => {
     if (drag?.moved) void commit(drag.ring);
     else setDrag(null);

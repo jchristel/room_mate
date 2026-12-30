@@ -223,10 +223,13 @@ async function tickReads(): Promise<void> {
     await pollLayers();
     await pollRooms();
   } catch (e) {
-    setState({ status: "connection lost" });
     // `fetch` rejects with a TypeError when nothing answered. A picker left on a scope that was never read would name
-    // one thing over a plan showing another.
-    if (e instanceof TypeError) keepShownScope();
+    // one thing over a plan showing another. A server that answered with an error is left on the scope asked for:
+    // going back would clear the error at the next tick, before it was read.
+    if (e instanceof TypeError) {
+      setState({ status: "connection lost" });
+      keepShownScope();
+    } else setState({ status: "server error", serverError: e instanceof Error ? e.message : String(e) });
   }
 }
 

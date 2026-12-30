@@ -32,7 +32,7 @@ import { attentionReasons } from "./common.js";
 import { alignEdge, dominantAngle, rotatePoint } from "./boxEdit.js";
 import { sameItems } from "./draft.js";
 import { saveJson } from "../ui/file.js";
-import { Banners, useFading } from "../ui/Banner.js";
+import { Banners, isUnreachable, useFading } from "../ui/Banner.js";
 import { useSaveShortcut, useUnsavedGuard } from "../ui/unsaved.js";
 import { fileNameFor, toFile, type Imported } from "./exchange.js";
 import { pt, type Pt } from "./geometry.js";
@@ -391,7 +391,7 @@ export function App() {
         ) : (
           <>
             <main>
-              <Banners error={error} notice={notice} onRetry={error && /failed to fetch/i.test(error) ? () => location.reload() : undefined} />
+              <Banners error={error} notice={notice} onRetry={error && isUnreachable(error) ? () => location.reload() : undefined} />
               {blueprint && summary && summary.sheets === 0 ? (
                 <p className="banner attention">
                   This blueprint has {attentionReasons(summary)[0]}. It still assigns and populates rooms, but a task cannot create sheets from it.
@@ -534,6 +534,8 @@ export function App() {
                 readOnly={!!pendingView}
                 onItems={(next, msg) => {
                   setDraft(next);
+                  // A box step holds the items as they were then: going back past this edit would undo it too.
+                  setSteps([]);
                   if (msg) setNotice(msg);
                 }}
               />

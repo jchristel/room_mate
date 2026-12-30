@@ -11,7 +11,7 @@ import { useCallback, useEffect, useState } from "react";
 import * as api from "./api.js";
 import { Nav } from "../ui/Nav.js";
 import { persistSelection, seedProjectId } from "../ui/common.js";
-import { Banners, useFading } from "../ui/Banner.js";
+import { Banners, isUnreachable, useFading } from "../ui/Banner.js";
 import { RulesTab } from "./RulesTab.js";
 import { SheetsTab } from "./SheetsTab.js";
 import type { ProjectRow, RoomRow } from "./types.js";
@@ -91,7 +91,7 @@ export function App() {
         <Nav current="library" />
       </header>
       <div className="body">
-        <Banners error={error} notice={notice} onRetry={error && /failed to fetch/i.test(error) ? () => location.reload() : undefined} />
+        <Banners error={error} notice={notice} onRetry={error && isUnreachable(error) ? () => location.reload() : undefined} />
         {projectId ? (
           tab === "sheets" ? (
             <SheetsTab project={projectId} rooms={rooms} onError={onError} onNotice={onNotice} />

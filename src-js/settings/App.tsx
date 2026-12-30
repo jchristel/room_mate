@@ -223,13 +223,21 @@ export function App() {
     if (seed !== null && projects.some((p) => p.project_id === seed)) void selectProject(seed);
   }, [projects, selectProject]);
 
+  // Set by a removal just before the edit that makes it. Any other edit ends the offer to undo, because putting the
+  // old settings back would take that edit with it.
+  const removalNext = useRef(false);
   const edit = useCallback((change: (s: Settings) => Settings) => {
     // "Saved" is about what was on screen when it was said.
     setMessage(null);
+    if (removalNext.current) removalNext.current = false;
+    else setBeforeRemoval(null);
     setEditing((current) => (current ? { ...current, settings: change(current.settings) } : current));
   }, []);
 
-  const removing = useCallback(() => setBeforeRemoval(editing?.settings ?? null), [editing]);
+  const removing = useCallback(() => {
+    removalNext.current = true;
+    setBeforeRemoval(editing?.settings ?? null);
+  }, [editing]);
 
   const choose = (projectId: string) => {
     if (discardOk(dirty, "these settings")) void selectProject(projectId);

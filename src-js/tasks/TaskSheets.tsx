@@ -2,7 +2,7 @@
 // viewport goes (drag it) and which way a 3D view looks (drag the ends of its arrow). Nothing is changed until it is
 // saved; the page then shows the task the server answers with.
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 
 import { SheetsPreview } from "../ui/sheet/SheetPreview.js";
 import { aimsBody, movesBody, type Aims, type Centres, type Relocated } from "./saveBodies.js";
@@ -30,12 +30,27 @@ export function TaskSheets({ task, busy, onMoveViewports, onAimCameras, onDirty 
   const [onto, setOnto] = useState<Relocated>(new Map());
   // sheets a person chose to remove, by place; taken off when saved, and only while still empty
   const [gone, setGone] = useState<ReadonlySet<number>>(new Set());
+  // Which of the two saves is on its way: the task it answers with ends those drafts and leaves the other's.
+  const sent = useRef<{ id: string; what: "moves" | "aims" } | null>(null);
   useEffect(() => {
-    setGone(new Set());
-    setDraft(new Map());
-    setOnto(new Map());
-    setAims(new Map());
+    // A task no longer queued takes no edits, so nothing is kept for it (a failed save leaves `sent` behind).
+    const what = t.state === "queued" && sent.current?.id === t.id ? sent.current.what : null;
+    sent.current = null;
+    if (what !== "aims") {
+      setGone(new Set());
+      setDraft(new Map());
+      setOnto(new Map());
+    }
+    if (what !== "moves") setAims(new Map());
   }, [t.id, t.updated_at]);
+  const saveMoves = (body: ViewportMovesBody) => {
+    sent.current = { id: t.id, what: "moves" };
+    onMoveViewports(body);
+  };
+  const saveAims = (body: CameraAimsBody) => {
+    sent.current = { id: t.id, what: "aims" };
+    onAimCameras(body);
+  };
   const unsaved = draft.size + aims.size + onto.size + gone.size > 0;
   useEffect(() => {
     onDirty(unsaved);
@@ -121,11 +136,11 @@ export function TaskSheets({ task, busy, onMoveViewports, onAimCameras, onDirty 
             Discard moves
           </button>
           {t.kind === "create_rls" && moved ? (
-            <button type="button" disabled={busy} onClick={() => onMoveViewports({ moves: [] })}>
+            <button type="button" disabled={busy} onClick={() => saveMoves({ moves: [] })}>
               Back to the template's places
             </button>
           ) : null}
-          <button type="button" disabled={busy || !body} onClick={() => body && onMoveViewports(body)}>
+          <button type="button" disabled={busy || !body} onClick={() => body && saveMoves(body)}>
             Save positions
           </button>
         </div>
@@ -138,11 +153,11 @@ export function TaskSheets({ task, busy, onMoveViewports, onAimCameras, onDirty 
             Discard directions
           </button>
           {aimed ? (
-            <button type="button" disabled={busy} onClick={() => onAimCameras({ cameras: [] })}>
+            <button type="button" disabled={busy} onClick={() => saveAims({ cameras: [] })}>
               Back to the template's direction
             </button>
           ) : null}
-          <button type="button" disabled={busy || !aimBody} onClick={() => aimBody && onAimCameras(aimBody)}>
+          <button type="button" disabled={busy || !aimBody} onClick={() => aimBody && saveAims(aimBody)}>
             Save directions
           </button>
         </div>

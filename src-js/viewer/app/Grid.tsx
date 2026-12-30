@@ -92,7 +92,7 @@ export function Grid() {
   // source has switched off would be offering a control with no effect.
   const offered = useMemo(() => visibleColumns(columns, showModel, enabled), [columns, showModel, enabled]);
   const hiddenCols = hiddenProperties["grid"];
-  const redundant = useMemo(() => redundantColumns(payload?.rooms ?? [], offered), [payload, offered]);
+  const redundant = useMemo(() => redundantColumns(payload?.rooms ?? [], offered, errors.cells), [payload, offered, errors]);
   const cols = useMemo(
     () => offered.filter((c) => !hiddenCols?.has(c.key) && (showEmpty || !redundant.has(c.key))),
     [offered, hiddenCols, redundant, showEmpty],

@@ -26,7 +26,10 @@ export function Banners({ error, notice, onRetry }: { error: string | null; noti
 
 /** The browser's "Failed to fetch" says nothing a person can act on; every other error is the server's own text. */
 export const explain = (error: string): string =>
-  /failed to fetch|networkerror|load failed/i.test(error) ? "Cannot reach the RoomMate server. Check that it is running, then try again." : error;
+  isUnreachable(error) ? "Cannot reach the RoomMate server. Check that it is running, then try again." : error;
+
+/** Nothing answered: the three browsers' own words for it (Chrome, Firefox, Safari). */
+export const isUnreachable = (error: string): boolean => /failed to fetch|networkerror|load failed/i.test(error);
 
 /** A success notice says what just happened, so it goes once that is old news. Errors are not given to this: they stay
  *  until something changes them. */

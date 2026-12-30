@@ -145,3 +145,19 @@ describe("what the table shows", () => {
     expect([...redundantColumns(rooms, cols)]).toEqual(["p:Name", "p:Note"]);
   });
 });
+
+describe("what a cell shows", () => {
+  const room = { id: "r1", name: "Office 1", level_id: "7", loops: [], properties: { Area: { value: "14.9671295558", storage_type: "Double" }, Top: { value: "7", storage_type: "ElementId" }, Code: { value: "", storage_type: "String" } } };
+  const payload = { levels: [{ id: "7", name: "Level 2", elevation: 0 }], rooms: [room] };
+  const columns = buildColumns(payload as never, "p", []);
+
+  it("is found by its filter, and so is the stored value", () => {
+    for (const [key, typed] of [["p:Area", "14.97"], ["p:Area", "14.9671"], ["p:Top", "level 2"]] as const)
+      expect(computeRows([room as never], columns, new Map([[key, typed]]), { key: null, asc: true })).toHaveLength(1);
+  });
+
+  it("keeps a blank column that the QA report marks", () => {
+    expect(redundantColumns([room as never], columns).has("p:Code")).toBe(true);
+    expect(redundantColumns([room as never], columns, new Set(["r1\x00p:Code"])).has("p:Code")).toBe(false);
+  });
+});

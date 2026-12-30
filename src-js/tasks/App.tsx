@@ -136,7 +136,8 @@ export function App() {
   }, [projectId, selected, updatedAt, dirty]);
 
   const open = async (id: string) => {
-    if (!projectId || !mayLeave()) return;
+    // The task already open has nothing to read again, and asking to discard for it would discard nothing.
+    if (!projectId || (dirty && id === selected?.id) || !mayLeave()) return;
     setError(null);
     setNotice(null);
     try {
@@ -147,7 +148,7 @@ export function App() {
   };
 
   const act = async (what: "dismiss" | "resend") => {
-    if (!projectId || !selected) return;
+    if (!projectId || !selected || !mayLeave()) return;
     const ask = confirmText(what, [selected.state]);
     if (ask && !window.confirm(ask)) return;
     setBusy(true);

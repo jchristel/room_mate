@@ -569,7 +569,7 @@ export function Zone({ zone }: { zone: ZoneRow }) {
             `<title>`. WebGL has no elements, so it is a DOM node the hover
             code positions. */}
         <div className="plan-tip hidden" ref={tipRef} />
-        <ZoneEmpty payload={!!payload} loading={roomsPending} rooms={rooms.length} levels={levels.length} levelName={levelName} milestone={scope.milestone} projectId={scope.projectId} lost={status === "connection lost"} />
+        <ZoneEmpty payload={!!payload} loading={roomsPending} rooms={rooms.length} levels={levels.length} levelName={levelName} milestone={scope.milestone} projectId={scope.projectId} lost={status === "connection lost"} failed={status === "server error"} />
         <div className="plan-busy hidden" ref={busyRef}>
           <span>Drawing plan…</span>
         </div>
@@ -651,11 +651,14 @@ function ZoneEmpty({
   milestone,
   projectId,
   lost,
+  failed,
 }: {
   milestone: string | null;
   projectId: string | null;
   /** The server cannot be reached: the banner says so, so nothing here may blame the data. */
   lost: boolean;
+  /** The server answered with an error: the banner says so, but a milestone's own message still stands. */
+  failed: boolean;
   payload: boolean;
   loading: boolean;
   rooms: number;
@@ -674,6 +677,7 @@ function ZoneEmpty({
       </div>
     );
   }
+  if (failed && !payload) return null;
   // Not "No rooms received yet": telling a reader to POST data that is on
   // its way is advice for a problem they do not have.
   if (!payload && loading) {

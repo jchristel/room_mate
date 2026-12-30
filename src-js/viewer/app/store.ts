@@ -38,7 +38,8 @@ import { newRoute, pickEndpoint, type PlanPoint, type RouteResult, type RouteSta
  *  enum of HTTP states: "waiting for data" (a 204 — the project exists and
  *  holds no rooms) and "connection lost" are different answers to the reader,
  *  and both are ordinary rather than errors. */
-export type Status = "starting" | "ready" | "waiting for data" | "connection lost";
+/** "server error" is a server that answered and could not give the read; "connection lost" is no answer at all. */
+export type Status = "starting" | "ready" | "waiting for data" | "connection lost" | "server error";
 
 /** One zone, as far as RENDERING it goes. The view rect is deliberately not
  *  here — see `zoneRegistry.ts`: it changes on every pointer move, and holding
@@ -185,6 +186,8 @@ export interface ViewerState {
   /** The one `/rooms` payload every zone will render from (B3). */
   payload: RoomsPayload | null;
   status: Status;
+  /** What the server answered under "server error": its HTTP status, or what was wrong with the body. */
+  serverError: string;
   /** When the last changed payload landed, for the meta line. */
   updatedAt: Date | null;
   /** The zones on screen, left to right. Never empty: the page always has one,
@@ -342,6 +345,7 @@ const initial: ViewerState = {
   milestones: [],
   payload: null,
   status: "starting",
+  serverError: "",
   updatedAt: null,
   zones: [newZone("zone-0")],
   linkViews: false,

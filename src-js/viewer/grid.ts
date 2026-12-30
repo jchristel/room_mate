@@ -78,6 +78,7 @@ export function buildColumns(payload: GridPayload | null, projectId: string | nu
           // An unmatched room simply has no key for this source — empty cells,
           // never an error: an unmatched link value is a signal, not a failure.
           get: (r) => fieldOf(r, name, label),
+          show: (r) => displayValue(fieldOf(r, name, label)),
         });
       }
       continue;
@@ -88,7 +89,7 @@ export function buildColumns(payload: GridPayload | null, projectId: string | nu
       if (record) for (const k of Object.keys(record.fields ?? {})) fieldKeys.add(k);
     }
     for (const label of [...fieldKeys].sort()) {
-      cols.push({ key: `${name}:${label}`, label, source: name, get: (r) => fieldOf(r, name, label) });
+      cols.push({ key: `${name}:${label}`, label, source: name, get: (r) => fieldOf(r, name, label), show: (r) => displayValue(fieldOf(r, name, label)) });
     }
   }
   return cols;
@@ -144,12 +145,14 @@ export function displayValue(value: string): string {
  * The columns that tell a reader nothing about these rooms: empty in every one, or a model property that only repeats
  * the level or name column before it. The table leaves them out unless asked; the CSV follows the table.
  */
-export function redundantColumns(rooms: readonly Room[], columns: readonly GridColumn[]): Set<string> {
+export function redundantColumns(rooms: readonly Room[], columns: readonly GridColumn[], marked: ReadonlySet<string> = new Set()): Set<string> {
   const out = new Set<string>();
   if (rooms.length === 0) return out;
   const identity = columns.filter((c) => c.key.startsWith("$"));
   for (const c of columns) {
     if (c.key.startsWith("$")) continue;
+    // A cell the QA report marks is a finding, blank or not (`gridErrors` keys cells by room then column).
+    if (rooms.some((r) => marked.has(`${r.id}\x00${c.key}`))) continue;
     const read = c.show ?? c.get;
     // Only `Level` is compared as read: another property that names a level, an upper limit, is its own fact.
     const same = c.key === "p:Level" ? read : c.get;

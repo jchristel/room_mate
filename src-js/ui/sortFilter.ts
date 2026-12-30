@@ -10,6 +10,8 @@ export interface SortState {
 export interface Column<T> {
   key: string;
   get(row: T): string;
+  /** What the cell reads where that differs: a rounded number, a name for an id. */
+  show?(row: T): string;
 }
 
 /** `x` against `y` the way a column sorts, ascending. */
@@ -19,10 +21,13 @@ export function compareCells(x: string, y: string): number {
   return String(x).localeCompare(String(y));
 }
 
-/** `rows` after every active filter (lower-case text a cell must contain), then the sort. A new array: nothing is changed. */
+/** `rows` after every active filter (lower-case text the cell's value or its shown text must contain), then the sort. A new array: nothing is changed. */
 export function filterAndSort<T>(rows: readonly T[], columns: readonly Column<T>[], filters: ReadonlyMap<string, string>, sort: SortState): T[] {
   const active = columns.filter((c) => filters.get(c.key));
-  let out = active.length ? rows.filter((r) => active.every((c) => String(c.get(r)).toLowerCase().includes(filters.get(c.key)!))) : rows.slice();
+  const holds = (text: string, wanted: string) => String(text).toLowerCase().includes(wanted);
+  let out = active.length
+    ? rows.filter((r) => active.every((c) => holds(c.get(r), filters.get(c.key)!) || (c.show !== undefined && holds(c.show(r), filters.get(c.key)!))))
+    : rows.slice();
   const by = columns.find((c) => c.key === sort.key);
   if (by) {
     const dir = sort.asc ? 1 : -1;
