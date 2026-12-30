@@ -56,6 +56,8 @@ export interface RoomsPayload {
   levels?: Level[];
   taken_at?: string;
   schema_version?: number;
+  /** The Revit phase each model was read at: project, then model. */
+  phase_by_model?: Record<string, Record<string, string>>;
 }
 
 export const projectsUrl = "/projects";

@@ -62,7 +62,7 @@ export function Section({
   const cls = source ? ` src-${source.replace(/[^a-zA-Z0-9_-]/g, "-")}${source === "model" ? "" : " src-reference"}` : "";
   return (
     <>
-      <h4>{title}</h4>
+      <h2>{title}</h2>
       <div className={`insp-rows${cls}`}>
         {rows.map(([k, v]) => (
           <Row key={k} label={k} value={v} />

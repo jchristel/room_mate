@@ -48,7 +48,7 @@ export function AreasSection({
       hint={
         <>
           What this project&apos;s area figures mean, and how far apart two rooms may be before the gap stops being a
-          wall. Read STRATEGY-AREA-CALCULATION.md before quoting an area to anyone outside the project.
+          wall. Declare the measurement standard before quoting an area to anyone outside the project.
         </>
       }
     >

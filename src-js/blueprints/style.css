@@ -28,7 +28,7 @@ main > .hint.empty { grid-row: 1 / -1; }
 .picklist { max-height: 16rem; overflow-y: auto; }
 
 .panel { border-top: 1px solid var(--ink); margin-top: 0.75rem; padding-top: 0.5rem; display: grid; gap: 0.4rem; }
-.panel h3, .inspector h3 { font-size: 0.82rem; margin: 0; }
+.panel h2, .inspector h2 { font-size: 0.82rem; margin: 0; }
 .panel input[type="search"], .panel input[type="text"] { width: 100%; border: 1px solid var(--rule); background: var(--paper); padding: 0.25rem 0.4rem; }
 .panel label { display: grid; gap: 0.15rem; font-size: 0.7rem; }
 fieldset { border: 1px solid var(--rule); margin: 0.5rem 0; padding: 0.4rem 0.5rem; display: grid; gap: 0.4rem; }
@@ -72,7 +72,8 @@ fieldset select, fieldset input[type="number"] { width: 100%; background: var(--
 .canvas .outline { fill: rgba(255, 255, 255, 0.55); stroke: var(--ink); stroke-width: 2.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .canvas .outline-fine { fill: none; stroke: var(--ink); opacity: 0.4; stroke-width: 1; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
 .canvas .vertex { fill: var(--paper); stroke: var(--ink); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
-.canvas .vertex.node { cursor: move; fill: var(--paper); }
+.canvas .node-hit { fill: transparent; stroke: transparent; stroke-width: 2; vector-effect: non-scaling-stroke; cursor: move; }
+.canvas .node-hit:focus-visible { outline: none; stroke: var(--accent); }
 .canvas .edge-hit { stroke: transparent; stroke-width: 12; vector-effect: non-scaling-stroke; cursor: copy; }
 .canvas .edge-hit.picked { stroke: var(--accent); opacity: 0.5; stroke-width: 6; }
 .canvas .wall-hit { stroke: var(--accent); opacity: 0.35; stroke-width: 10; vector-effect: non-scaling-stroke; cursor: crosshair; }
@@ -173,7 +174,7 @@ main.impact { overflow: auto; padding: 0 16px 16px; }
 .swatch { display: inline-block; width: 0.8rem; height: 0.8rem; margin-right: 0.4rem; vertical-align: -0.1rem; border: 1px solid var(--rule, #8884); }
 .swatch.outline-only { background: transparent; border: 2px solid; }
 .swatch.dashed { background: transparent; border: 2px dashed #b9a000; }
-.room-view h3 { margin: 0.6rem 0 0.2rem; font-size: 0.9rem; }
+.room-view h2 { margin: 0.6rem 0 0.2rem; font-size: 0.9rem; }
 .room-view .legend { flex-wrap: wrap; gap: 0.9rem; margin: 0.2rem 0 0.4rem; }
 .room-view-body { display: flex; gap: 1rem; height: 26rem; min-height: 0; }
 .room-view-body .canvas { flex: 1; min-width: 0; height: 100%; border: 1px solid var(--rule, #8884); }
@@ -214,3 +215,8 @@ main.impact { overflow: auto; padding: 0 16px 16px; }
 
 .canvas:focus-visible { outline-offset: -2px; }
 .canvas .item:focus-visible polygon { stroke: var(--accent); stroke-width: 3; }
+/* The room list takes the height the window has, rather than 16rem of it. */
+.inspector .picklist { max-height: max(16rem, 55vh); }
+.resizer::before { content: ""; position: absolute; top: 0; bottom: 0; left: -3px; right: -3px; }
+/* Half a screen: the revisions drop their dates (kept in each one's hover text) so more of them are in sight. */
+@media (max-width: 75rem) { .timeline li > button:first-child span:not(.badge) { display: none; } }

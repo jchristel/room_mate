@@ -2,6 +2,8 @@
 // The live regions are always in the document and only their text changes: one added together with its text is not
 // read out by most screen readers.
 
+import { useEffect } from "react";
+
 export function Banners({ error, notice, onRetry }: { error: string | null; notice?: string | null; onRetry?: (() => void) | undefined }) {
   return (
     <>
@@ -25,3 +27,13 @@ export function Banners({ error, notice, onRetry }: { error: string | null; noti
 /** The browser's "Failed to fetch" says nothing a person can act on; every other error is the server's own text. */
 export const explain = (error: string): string =>
   /failed to fetch|networkerror|load failed/i.test(error) ? "Cannot reach the RoomMate server. Check that it is running, then try again." : error;
+
+/** A success notice says what just happened, so it goes once that is old news. Errors are not given to this: they stay
+ *  until something changes them. */
+export function useFading(notice: string | null, clear: (value: null) => void): void {
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => clear(null), 10_000);
+    return () => window.clearTimeout(timer);
+  }, [notice, clear]);
+}

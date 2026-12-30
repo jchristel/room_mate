@@ -1112,3 +1112,11 @@
   .menu-item.on { font-weight: 600; }
   .zone-toolbar .meta { font-size: 0.7rem; }
   @media (max-width: 60rem) { #inspector { max-width: 60vw; } }
+
+.skip-link { position: absolute; left: 0.5rem; top: -5rem; z-index: 30; background: var(--paper); border: 1px solid var(--ink); padding: 0.3rem 0.6rem; font-size: 0.72rem; color: var(--ink); }
+.skip-link:focus { top: 0.5rem; }
+.filter-actions button { flex: none; white-space: nowrap; font-family: var(--mono); }
+#inspector .insp-row.insp-link { min-height: 1.5rem; align-items: center; }
+/* The dividers are drawn thin and taken hold of wider. */
+#regionDrag, #bandDivide, .band-split { position: relative; }
+#regionDrag::before, #bandDivide::before, .band-split::before { content: ""; position: absolute; left: 0; right: 0; top: -4px; bottom: -4px; z-index: 4; }

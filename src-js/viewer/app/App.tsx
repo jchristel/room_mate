@@ -41,6 +41,10 @@ export function App() {
 
   return (
     <>
+      {/* First in the tab order: past the header and every plan's toolbar to the rooms, which the keyboard can walk. */}
+      <a className="skip-link" href="#gridBand">
+        Skip to the room table
+      </a>
       <SavedRoutesLayer />
       <div id="topBand">
         <Header />

@@ -47,7 +47,7 @@ export function Timeline({ blueprint, viewing, busy, onView, onSetCurrent, onVie
             const on = viewingPending === null && r.number === viewing;
             return (
               <li key={r.number} className={`rev${on ? " on" : ""}${current ? " current" : ""}`}>
-                <button type="button" onClick={() => onView(r.number)} title={r.note ?? undefined}>
+                <button type="button" onClick={() => onView(r.number)} title={[when(r.created_at), r.note].filter(Boolean).join(" · ")}>
                   <b>r{r.number}</b>
                   <span>{when(r.created_at)}</span>
                   {r.note ? <em>{r.note}</em> : null}

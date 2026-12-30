@@ -22,6 +22,18 @@ export function Search() {
   const root = useRef<HTMLDivElement | null>(null);
   const close = useCallback(() => setOpen(false), []);
   useDismiss(open, root, close);
+  const input = useRef<HTMLInputElement | null>(null);
+  // "/" goes to the search from anywhere but a box being typed in.
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const at = e.target;
+      if (e.key !== "/" || e.ctrlKey || e.metaKey || at instanceof HTMLInputElement || at instanceof HTMLTextAreaElement || at instanceof HTMLSelectElement) return;
+      e.preventDefault();
+      input.current?.focus();
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
   /** Which match Enter last went to, as an index into `ordered`; -1 before the first. Back to -1 whenever the matches change. */
   const [cursor, setCursor] = useState(-1);
   const sources = useMemo(() => detectReferenceSources(payload), [payload]);
@@ -76,6 +88,7 @@ export function Search() {
   return (
     <div className="search" ref={root}>
       <input
+        ref={input}
         type="search"
         placeholder="Search rooms…"
         aria-label="Search rooms"

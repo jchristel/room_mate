@@ -11,7 +11,7 @@ import { useCallback, useEffect, useState } from "react";
 import * as api from "./api.js";
 import { Nav } from "../ui/Nav.js";
 import { persistSelection, seedProjectId } from "../ui/common.js";
-import { Banners } from "../ui/Banner.js";
+import { Banners, useFading } from "../ui/Banner.js";
 import { RulesTab } from "./RulesTab.js";
 import { SheetsTab } from "./SheetsTab.js";
 import type { ProjectRow, RoomRow } from "./types.js";
@@ -28,6 +28,7 @@ export function App() {
   const [rooms, setRooms] = useState<RoomRow[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useFading(notice, setNotice);
 
   useEffect(() => {
     api

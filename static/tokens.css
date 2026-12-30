@@ -25,3 +25,17 @@
   --muted: #55584f;
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, monospace;
 }
+
+/* The one rule here that is not a token: every page wants it, and the browser's own placeholder grey is under 4.5:1 on
+   the paper and the fills. */
+::placeholder { color: var(--muted); opacity: 1; }
+
+/* The header's help panel (src-js/ui/Help.tsx), here for the same reason: two pages do not load ui/base.css. */
+header .links { align-items: baseline; }
+.help { position: relative; }
+.help > button { background: none; border: 0; padding: 0; min-height: 0; font: 0.72rem var(--mono); color: var(--accent); cursor: pointer; }
+.help-panel { position: absolute; right: 0; top: calc(100% + 0.4rem); z-index: 20; width: min(30rem, 92vw); max-height: 70vh; overflow: auto; background: var(--paper); border: 1px solid var(--ink); padding: 0.6rem 0.8rem; font-size: 0.72rem; color: var(--ink); text-align: left; letter-spacing: 0; text-transform: none; }
+.help-panel dl { margin: 0.3rem 0 0.7rem; }
+.help-panel dl > div { display: grid; grid-template-columns: 9rem 1fr; gap: 0.6rem; padding: 0.12rem 0; }
+.help-panel dt { font-weight: 600; }
+.help-panel dd { margin: 0; }

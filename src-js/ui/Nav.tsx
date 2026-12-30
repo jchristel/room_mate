@@ -1,6 +1,8 @@
 // The links between the pages, in one order on every page, with the current one marked rather than left out.
 // Each page used to carry its own list without itself, so every link moved as you moved between pages.
 
+import { Help } from "./Help.js";
+
 const PAGES = [
   ["viewer", "/"],
   ["blueprints", "/blueprints/"],
@@ -20,6 +22,7 @@ export function Nav({ current }: { current: PageName }) {
           {name}
         </a>
       ))}
+      <Help />
     </nav>
   );
 }

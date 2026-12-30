@@ -74,7 +74,7 @@ export function ImportBlueprint({ project, projects, existing, onImported, onCan
 
   return (
     <section className="panel">
-      <h3>Import a blueprint</h3>
+      <h2>Import a blueprint</h2>
       <p className="hint">
         Never overwrites. If this project has a blueprint of the same name, the import waits on its timeline as a pending revision for you
         to accept or reject.

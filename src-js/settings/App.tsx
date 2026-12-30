@@ -31,7 +31,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiGet, apiSend, persistSelection, seedProjectId } from "../ui/common.js";
 import { explain } from "../ui/Banner.js";
 import { Nav } from "../ui/Nav.js";
-import { discardOk, useUnsavedGuard } from "../ui/unsaved.js";
+import { discardOk, useSaveShortcut, useUnsavedGuard } from "../ui/unsaved.js";
 import { defaultSettings } from "./defaults.js";
 import { saveBody } from "./saveBody.js";
 import { AppearanceSection } from "./sections/appearance.js";
@@ -318,6 +318,10 @@ export function App() {
     }
   };
 
+  useSaveShortcut(() => {
+    if (dirty && !saving) void save();
+  });
+
   // Property names the inputs offer: the rooms' own, then each source's columns
   // as `<source>.<label>` — the namespaced vocabulary a /rooms filter and a
   // comparison key already speak.
@@ -577,9 +581,7 @@ function ProjectRow({
       <button type="button" className={active ? "active" : ""} onClick={() => onSelect(projectId)}>
         {projectId}{" "}
         {item.is_default && (
-          <span className="default-mark" title="default bundle">
-            ●
-          </span>
+          <span className="default-mark">(default)</span>
         )}
       </button>
     </li>

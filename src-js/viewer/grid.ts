@@ -22,6 +22,8 @@ export interface GridColumn {
    *  Marked rather than hidden — "not checked" is a fact about the column. */
   unmapped?: boolean;
   get: (room: Room) => string;
+  /** What the cell reads, where the stored value is a Revit internal id. The filters, sort and CSV keep `get`. */
+  show?: (room: Room) => string;
 }
 
 export interface GridPayload extends LevelSource {
@@ -54,7 +56,13 @@ export function buildColumns(payload: GridPayload | null, projectId: string | nu
   const propKeys = new Set<string>();
   for (const r of payload.rooms ?? []) for (const k of Object.keys(r.properties ?? {})) propKeys.add(k);
   for (const k of [...propKeys].sort()) {
-    cols.push({ key: `p:${k}`, label: k, source: "model", get: (r) => r.properties?.[k]?.value ?? "" });
+    cols.push({
+      key: `p:${k}`,
+      label: k,
+      source: "model",
+      get: (r) => r.properties?.[k]?.value ?? "",
+      show: (r) => readableValue(r.properties?.[k], levelName),
+    });
   }
 
   for (const name of sources) {
@@ -142,10 +150,27 @@ export function redundantColumns(rooms: readonly Room[], columns: readonly GridC
   const identity = columns.filter((c) => c.key.startsWith("$"));
   for (const c of columns) {
     if (c.key.startsWith("$")) continue;
-    const repeats = c.source === "model" && identity.some((i) => rooms.every((r) => i.get(r) === c.get(r)));
-    if (repeats || rooms.every((r) => isBlank(c.get(r)))) out.add(c.key);
+    const read = c.show ?? c.get;
+    // Only `Level` is compared as read: another property that names a level, an upper limit, is its own fact.
+    const same = c.key === "p:Level" ? read : c.get;
+    // Revit's own `Level` is the level's id, and its `Name` is the displayed name less the room number.
+    const repeats =
+      c.source === "model" &&
+      // A room that leaves it blank does not make it a different column.
+      (identity.some((i) => rooms.some((r) => !isBlank(read(r))) && rooms.every((r) => isBlank(same(r)) || i.get(r) === same(r))) ||
+        (c.key === "p:Name" && rooms.every((r) => !isBlank(c.get(r)) && `${c.get(r)} ${r.properties?.["Number"]?.value ?? ""}`.trim() === r.name)));
+    if (repeats || rooms.every((r) => isBlank(read(r)))) out.add(c.key);
   }
   return out;
+}
+
+/** A property as a person reads it: an id that names a level says the level, and Revit's "no element" id says nothing.
+ *  An id that names something the payload does not carry stays as it is, because a made-up name would be worse. */
+export function readableValue(property: { value?: string | null; storage_type?: string | null } | undefined, levelNames: ReadonlyMap<string, string>): string {
+  const value = property?.value ?? "";
+  if (property?.storage_type !== "ElementId") return displayValue(value);
+  if (value === "-1") return "";
+  return levelNames.get(value) ?? value;
 }
 
 /** Column groups for the header: consecutive columns of one source. */

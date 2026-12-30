@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { canDismiss, canResend, countByState, findingText, matchesTask, shownTasks, modelsOf, needsAttention, newestFirst, roomsLabel, shortTime, confirmText } from "./model.js";
+import { canDismiss, canResend, countByState, findingText, matchesTask, shownTasks, modelsOf, needsAttention, newestFirst, roomsLabel, shortTime, confirmText, groupTasks } from "./model.js";
 import type { TaskSummary } from "./types.js";
 
 const row = (id: string, state: TaskSummary["state"], model = "m", at = "2026-10-20T09:00:00Z"): TaskSummary => ({
@@ -109,5 +109,16 @@ describe("confirmText", () => {
 
   it("always asks before several, counted by state", () => {
     expect(confirmText("dismiss", ["queued", "failed", "in_progress"])).toContain("3 tasks? (1 queued, 1 in progress, 1 failed)");
+  });
+});
+
+describe("groupTasks", () => {
+  it("puts what went wrong first, then what has not run, then history", () => {
+    const rows = (["completed", "queued", "failed", "dismissed"] as const).map((state) => ({ state }));
+    expect(groupTasks(rows).map(([title, g]) => [title, g.map((r) => r.state)])).toEqual([
+      ["Needs attention", ["failed"]],
+      ["Waiting for Revit", ["queued"]],
+      ["Done", ["completed", "dismissed"]],
+    ]);
   });
 });

@@ -7,11 +7,12 @@
 import { fetchJson } from "./api.js";
 import { getState, setRoomDocuments } from "./store.js";
 import { indexDocuments, type DocumentRow } from "../roomDocuments.js";
+import { pollWhileVisible } from "../../ui/poll.js";
 
 const EVERY_MS = 20000;
 
 let watchers = 0;
-let timer: ReturnType<typeof setInterval> | null = null;
+let stop: (() => void) | null = null;
 let busy = false;
 
 async function read(): Promise<void> {
@@ -33,13 +34,13 @@ export function watchRoomDocuments(): () => void {
   watchers += 1;
   if (watchers === 1) {
     void read();
-    timer = setInterval(() => void read(), EVERY_MS);
+    stop = pollWhileVisible(() => void read(), EVERY_MS);
   } else if (getState().roomDocuments === null) void read();
   return () => {
     watchers -= 1;
-    if (watchers === 0 && timer !== null) {
-      clearInterval(timer);
-      timer = null;
+    if (watchers === 0 && stop !== null) {
+      stop();
+      stop = null;
       setRoomDocuments(null);
     }
   };

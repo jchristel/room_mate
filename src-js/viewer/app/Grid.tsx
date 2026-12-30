@@ -43,7 +43,7 @@ const OVERSCAN = 8;
 const DRAG_SLOP = 4;
 
 export function Grid() {
-  const { payload, scope, validation, selection, hiddenProperties, zones } = useViewer();
+  const { payload, scope, validation, selection, hiddenProperties, zones, search } = useViewer();
   const [showModel, setShowModel] = useState(true);
   /** Whether a row click also brings the room into view. Checked by default —
    *  "where is this room" is what a reader clicking a row is asking — and
@@ -123,7 +123,14 @@ export function Grid() {
           (a.name ?? a.id).localeCompare(b.name ?? b.id, undefined, { numeric: true }),
       );
   }, [payload, allLevels, shownLevel, levels]);
-  const rows = useMemo(() => computeRows(scoped, cols, filters, sort), [scoped, cols, filters, sort]);
+  // The header's search narrows the table as it dims the plan: the same match set, within the levels listed.
+  const searched = useMemo(() => (search.active && search.matches ? scoped.filter((r) => search.matches!.has(r.id)) : scoped), [scoped, search.active, search.matches]);
+  const elsewhere = search.active && search.matches ? search.matches.size - searched.length : 0;
+  const rows = useMemo(() => computeRows(searched, cols, filters, sort), [searched, cols, filters, sort]);
+  useEffect(() => {
+    setScrollTop(0);
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [search.query]);
 
   // Measured, and RE-measured on resize: the window arithmetic needs the real
   // height of the scroller, and it changes when the region is dragged, when a
@@ -148,7 +155,7 @@ export function Grid() {
   const entryId = rows.slice(first, last).find((r) => selection?.kind === "room" && selection.id === r.id)?.id ?? null;
 
   return (
-    <div id="gridBand" className={collapsed ? "collapsed" : ""}>
+    <div id="gridBand" tabIndex={-1} className={collapsed ? "collapsed" : ""}>
       <div id="gridBar" className="dataBar">
         {/* The Rooms label doubles as the collapse toggle, the same affordance
             the band-1 blocks carry — folding the table away when the plans
@@ -199,7 +206,7 @@ export function Grid() {
         <button onClick={() => downloadCsv(rows, cols, scope.projectId)} disabled={!rows.length}>
           Download CSV
         </button>
-        <span className="count" id="gridCount">{rows.length === total ? `${total} rooms` : `${rows.length} of ${total} rooms`}{!allLevels && levelName ? ` · ${levelName}` : ""}</span>
+        <span className="count" id="gridCount">{rows.length === total ? `${total} rooms` : `${rows.length} of ${total} rooms`}{!allLevels && levelName ? ` · ${levelName}` : ""}{search.active ? " · matching the search" : ""}{elsewhere > 0 && !allLevels ? ` · ${elsewhere} more on other levels` : ""}</span>
       </div>
       {cols.length === 0 ? (
         <div id="gridEmpty">No columns shown — enable Model or a reference source above, or tick some in Customize.</div>
@@ -309,7 +316,7 @@ export function Grid() {
                         className={`src-${cssIdent(c.source)}${c.source === "model" ? "" : " src-reference"}${bad ? " err" : ""}`}
                         title={v}
                       >
-                        {displayValue(v)}
+                        {c.show ? c.show(room) : displayValue(v)}
                       </td>
                     );
                   })}
@@ -317,7 +324,13 @@ export function Grid() {
               ))}
               {rows.length === 0 && total > 0 ? (
                 <tr className="none">
-                  <td colSpan={cols.length}>No rooms match the column filters. "Clear filters" above shows them all.</td>
+                  <td colSpan={cols.length}>
+                    {search.active && searched.length === 0
+                      ? elsewhere > 0
+                        ? `No match on ${levelName}. Tick "All levels" to list the ${elsewhere} on other levels.`
+                        : "No rooms match the search."
+                      : 'No rooms match the column filters. "Clear filters" above shows them all.'}
+                  </td>
                 </tr>
               ) : null}
               {after > 0 ? (

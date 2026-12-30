@@ -28,6 +28,9 @@ export function BlueprintPanel({ zone }: { zone: ZoneRow }) {
   const active = tool !== null;
   const project = scope.projectId;
   const [blueprints, setBlueprints] = useState<BlueprintRow[] | null>(null);
+  // Not the same as none: "No blueprints" for a server that did not answer sends a person off to push ones they have.
+  const [unread, setUnread] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [assignments, setAssignments] = useState<AssignmentLite[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -38,10 +41,11 @@ export function BlueprintPanel({ zone }: { zone: ZoneRow }) {
     if (!active || !project) return;
     const ac = new AbortController();
     setBlueprints(null);
-    listBlueprints(project, ac.signal).then(setBlueprints).catch(() => !ac.signal.aborted && setBlueprints([]));
+    setUnread(false);
+    listBlueprints(project, ac.signal).then(setBlueprints).catch(() => !ac.signal.aborted && setUnread(true));
     listAssignments(project, ac.signal).then(setAssignments).catch(() => undefined);
     return () => ac.abort();
-  }, [active, project]);
+  }, [active, project, attempt]);
 
   // The blueprint's outline, which a box is made of.
   const outlineOf = tool ? `${tool.blueprintId}|${tool.revision}` : "";
@@ -146,13 +150,18 @@ export function BlueprintPanel({ zone }: { zone: ZoneRow }) {
         onChange={(e) => patchZoneBlueprint(zoneId, chooseBlueprint(tool, e.target.value || null))}
         aria-label="Blueprint to lay into a room"
       >
-        <option value="">{blueprints === null ? "Reading…" : blueprints.length === 0 ? "No blueprints" : "Choose a blueprint…"}</option>
+        <option value="">{unread ? "Blueprints not read" : blueprints === null ? "Reading…" : blueprints.length === 0 ? "No blueprints" : "Choose a blueprint…"}</option>
         {blueprints?.map((b) => (
           <option key={b.id} value={b.id}>
             {b.name} (r{b.current_revision}, {b.items} items)
           </option>
         ))}
       </select>
+      {unread ? (
+        <button type="button" className="chip" title="The server did not answer. Ask for the blueprints again." onClick={() => setAttempt((n) => n + 1)}>
+          Try again
+        </button>
+      ) : null}
       <span className="routeResult">{describeTool(tool, room?.name ?? null)}</span>
       {done && unplacedItems(done).length > 0 ? (
         <label

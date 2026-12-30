@@ -28,10 +28,10 @@ import { Buffer, BufferUsage, Geometry, GlProgram, Mesh, Shader, UniformGroup } 
 import { PROJECTION_GLSL } from "./projection.js";
 
 const VERTEX = /* glsl */ `
-in vec2 aP0;        // segment start, world
+in vec2 aPosition;  // segment start, world. The name is Pixi's: see the geometry below
 in vec2 aP1;        // segment end, world
 in float aSide;     // -1 or +1: which side of the line this corner sits on
-in float aEnd;      // 0 -> at aP0, 1 -> at aP1
+in float aEnd;      // 0 -> at aPosition, 1 -> at aP1
 in vec4 aColor;
 in float aWidthPx;  // FULL stroke width in CSS pixels
 
@@ -48,7 +48,7 @@ ${PROJECTION_GLSL}
 // explicit qualifier in the source cannot be overridden.
 //
 // The failure is worth recognising by sight, because it names the wrong thing:
-// a link error surfaces as "Attribute aP0 is not present in the shader" for
+// a link error surfaces as "Attribute aPosition is not present in the shader" for
 // every attribute in the geometry, which reads like a geometry bug.
 uniform highp float uDpr;
 
@@ -56,7 +56,7 @@ out vec4 vColor;
 out float vAlongPx;
 
 void main() {
-  vec2 p0 = ndcToPx(worldToNdc(aP0));
+  vec2 p0 = ndcToPx(worldToNdc(aPosition));
   vec2 p1 = ndcToPx(worldToNdc(aP1));
 
   vec2 d = p1 - p0;
@@ -173,13 +173,13 @@ export class LineBatch {
     const buffer = new Buffer({ data, usage: BufferUsage.VERTEX | BufferUsage.COPY_DST });
     const geometry = new Geometry({
       attributes: {
-        // `aPosition` is an ALIAS of aP0 -- same buffer, same offset, no extra
-        // storage. Pixi's Mesh reads `geometry.getBuffer("aPosition")` when it
-        // computes bounds, so a geometry without one is a mesh the scene graph
-        // cannot measure. Aliasing aP0 is exact for closed rings, since every
-        // ring vertex is some segment's start point.
+        // The segment's start is called `aPosition` because Pixi's Mesh reads
+        // `geometry.getBuffer("aPosition")` when it computes bounds, and a
+        // geometry without one is a mesh the scene graph cannot measure. It is
+        // exact for closed rings, since every ring vertex is some segment's
+        // start point. A second name for it that the shader did not read drew a
+        // warning from Pixi on every plan.
         aPosition: { buffer, format: "float32x2", stride: STRIDE * 4, offset: 0 },
-        aP0: { buffer, format: "float32x2", stride: STRIDE * 4, offset: 0 },
         aP1: { buffer, format: "float32x2", stride: STRIDE * 4, offset: 2 * 4 },
         aSide: { buffer, format: "float32", stride: STRIDE * 4, offset: 4 * 4 },
         aEnd: { buffer, format: "float32", stride: STRIDE * 4, offset: 5 * 4 },
@@ -212,7 +212,7 @@ export class LineBatch {
         // two stages get different default precisions, so any float in the
         // group ends up declared `highp` in one and `mediump` in the other, and
         // GL rejects that with "Precisions of uniform 'x' differ between VERTEX
-        // and FRAGMENT shaders". The failure then reports as "Attribute aP0 is
+        // and FRAGMENT shaders". The failure then reports as "Attribute aPosition is
         // not present in the shader" for every attribute, which points nowhere
         // near the cause -- so it is worth knowing that a wall of missing
         // -attribute warnings usually means a failed link, not a bad geometry.

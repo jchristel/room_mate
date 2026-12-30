@@ -99,7 +99,7 @@ export function TaskDetail({ task, busy, onDismiss, onResend, onMoveViewports, o
 
       <TaskSheets task={t} busy={busy} onMoveViewports={onMoveViewports} onAimCameras={onAimCameras} onDirty={onDirty} />
 
-      <h3>Findings</h3>
+      <h2>Findings</h2>
       {t.findings.length === 0 ? <p className="hint">None.</p> : null}
       <ul className="findings">
         {t.findings.map((f, i) => (
@@ -109,7 +109,7 @@ export function TaskDetail({ task, busy, onDismiss, onResend, onMoveViewports, o
         ))}
       </ul>
 
-      <h3>Attempts</h3>
+      <h2>Attempts</h2>
       {t.attempts.length === 0 ? <p className="hint">No Revit session has taken this task yet.</p> : null}
       <ol className="attempts">
         {t.attempts.map((a, i) => (
@@ -133,12 +133,12 @@ export function TaskDetail({ task, busy, onDismiss, onResend, onMoveViewports, o
         <>
           {t.rls_set ? (
             <>
-              <h3>Template sheet</h3>
+              <h2>Template sheet</h2>
               <p className="hint">The set's views take their scales and the plan's framing from this library sheet; the sheets themselves are laid out as the set says above.</p>
             </>
           ) : (
             <>
-              <h3>Sheets to make ({t.sheets.length})</h3>
+              <h2>Sheets to make ({t.sheets.length})</h2>
               <p className="hint">The source sheet's number, name and id are not used for the new sheets: the Revit side generates those from the room. Tags are not in the layout: the rules below say where they go.</p>
             </>
           )}
@@ -165,7 +165,7 @@ export function TaskDetail({ task, busy, onDismiss, onResend, onMoveViewports, o
 
       {t.tag_rules.length > 0 ? (
         <>
-          <h3>Tag rules ({t.tag_rules.length})</h3>
+          <h2>Tag rules ({t.tag_rules.length})</h2>
           <p className="hint">One rule per tagged type code, viewport type and view side, the median of the tags it was learned from. Which tag is placed is the model's RLS settings, so a rule names none. Offsets are in millimetres on the sheet, in the element's own frame (along its facing, then to its left).</p>
           <table>
             <thead>
@@ -194,7 +194,7 @@ export function TaskDetail({ task, busy, onDismiss, onResend, onMoveViewports, o
 
       {t.items.length > 0 ? (
         <>
-          <h3>{t.kind === "update_room" ? `What the update does (${t.items.length})` : `Items to place (${t.items.length})`}</h3>
+          <h2>{t.kind === "update_room" ? `What the update does (${t.items.length})` : `Items to place (${t.items.length})`}</h2>
           <p className="hint">Positions are in the target model's own frame, millimetres.</p>
           <table>
             <thead>

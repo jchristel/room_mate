@@ -113,7 +113,7 @@ export function SurfaceInspector({ selection }: { selection: Selection }) {
           <Section title={`Rooms bounded (${covered.length})`} rows={covered.map((r) => [roomName(r.room_id), ""] as const)} />
         ) : (
           <>
-            <h4>Rooms bounded</h4>
+            <h2>Rooms bounded</h2>
             <Note>None: no room's boundary runs along this wall (an exterior, retaining or free-standing wall).</Note>
           </>
         )
@@ -130,7 +130,7 @@ export function SurfaceInspector({ selection }: { selection: Selection }) {
         />
       ) : (
         <>
-          <h4>Rooms covered</h4>
+          <h2>Rooms covered</h2>
           <Note>
             (unattributed) — it lies over no room on its storey. An external soffit, a slab on a level with no rooms, or
             a surface the exporter could not measure.

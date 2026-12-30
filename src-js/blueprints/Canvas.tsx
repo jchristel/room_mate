@@ -13,7 +13,7 @@
 // match. The fine outline sits behind it, dashed, since that is what "inside the room" is judged
 // against.
 
-import { useMemo, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 
 import { insertNode, moveNode, removeNode, snapNode } from "./boxEdit.js";
 import { boundsOf, corners, doorSegment, edges, frameOf, pt, type Pt } from "./geometry.js";
@@ -78,6 +78,29 @@ export function Canvas({ outline, items, doors = [], selected, showTags, tagFiel
   const [side, setSide] = useState<number | null>(null);
   const shownRing = drag?.ring ?? ring;
   const shownEs = useMemo(() => edges(drag?.ring ?? ring), [drag, ring]);
+  // Arrow presses move the drawn box at once and send it when they stop: one change, not one per press.
+  const settling = useRef<number | undefined>(undefined);
+  const nodeKey = (e: ReactKeyboardEvent<SVGCircleElement>, i: number) => {
+    if (!box) return;
+    const step = e.shiftKey ? 100 : 10;
+    const by: Partial<Record<string, Pt>> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] };
+    const d = by[e.key];
+    if (d) {
+      e.preventDefault();
+      e.stopPropagation();
+      const from = drag?.ring ?? ring;
+      const at = from[i] as Pt;
+      const next = moveNode(from, i, [at[0] + d[0], at[1] + d[1]]);
+      setDrag({ i, ring: next, moved: true });
+      window.clearTimeout(settling.current);
+      settling.current = window.setTimeout(() => void commit(next), 400);
+    } else if (e.key === "Delete" || e.key === "Backspace") {
+      e.preventDefault();
+      const next = removeNode(ring, i);
+      if (next) void commit(next);
+      else box.onRefuse("A box has at least 4 nodes.");
+    }
+  };
   const toPlan = (e: { clientX: number; clientY: number }): Pt | null => {
     const m = svg.current?.getScreenCTM();
     if (!m) return null;
@@ -249,26 +272,33 @@ export function Canvas({ outline, items, doors = [], selected, showTags, tagFiel
         );
       })}
       {shownRing.map((p, i) => (
-        <circle
-          key={`v${i}`}
-          className={`vertex${box ? " node" : ""}`}
-          style={{ stroke: boxColour }}
-          cx={p[0]}
-          cy={-p[1]}
-          r={box ? r * 1.4 : r}
-          onPointerDown={(e) => nodeDown(e, i)}
-          onPointerMove={nodeMove}
-          onPointerUp={nodeUp}
-          onDoubleClick={(e) => {
-            e.stopPropagation();
-            if (!box) return;
-            const next = removeNode(ring, i);
-            if (next) void commit(next);
-            else box.onRefuse("A box has at least 4 nodes.");
-          }}
-        >
-          {box ? <title>{`node ${i}: drag to move (Alt: no snap), double-click to remove`}</title> : null}
-        </circle>
+        <g key={`v${i}`}>
+          <circle className="vertex" style={{ stroke: boxColour }} cx={p[0]} cy={-p[1]} r={box ? r * 1.4 : r} />
+          {box ? (
+            // What is taken hold of is wider than what is drawn: 24 screen pixels, whatever the zoom.
+            <circle
+              className="node-hit"
+              tabIndex={0}
+              role="button"
+              aria-label={`Box node ${i}. Arrow keys move it, Delete removes it.`}
+              cx={p[0]}
+              cy={-p[1]}
+              r={Math.max(r * 1.4, unit * 12)}
+              onKeyDown={(e) => nodeKey(e, i)}
+              onPointerDown={(e) => nodeDown(e, i)}
+              onPointerMove={nodeMove}
+              onPointerUp={nodeUp}
+              onDoubleClick={(e) => {
+                e.stopPropagation();
+                const next = removeNode(ring, i);
+                if (next) void commit(next);
+                else box.onRefuse("A box has at least 4 nodes.");
+              }}
+            >
+              <title>{`node ${i}: drag to move (Alt: no snap), double-click to remove`}</title>
+            </circle>
+          ) : null}
+        </g>
       ))}
     </svg>
   );

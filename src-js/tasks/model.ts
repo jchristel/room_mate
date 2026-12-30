@@ -109,6 +109,17 @@ export const modelsOf = (rows: readonly TaskSummary[]): string[] => [...new Set(
 export const newestFirst = (rows: readonly TaskSummary[]): TaskSummary[] =>
   [...rows].sort((a, b) => b.created_at.localeCompare(a.created_at) || a.id.localeCompare(b.id));
 
+const GROUPS: readonly [string, readonly TaskState[]][] = [
+  ["Needs attention", ["failed", "aborted", "completed_with_warnings"]],
+  ["Waiting for Revit", ["queued", "in_progress"]],
+  ["Done", ["completed", "dismissed"]],
+];
+
+/** The list in the order it is worked: what went wrong, what has not run, then history. Empty groups are left out and
+ *  each keeps the order it was given. */
+export const groupTasks = <T extends { state: TaskState }>(rows: readonly T[]): [string, T[]][] =>
+  GROUPS.map(([title, states]) => [title, rows.filter((r) => states.includes(r.state))] as [string, T[]]).filter(([, group]) => group.length > 0);
+
 /** A finding as one sentence. The resolver's findings name items by id, which the task can turn
  *  into the item's type; a finding that carries its own message is shown as it is. */
 export function findingText(f: Finding, task: Pick<Task, "items">): string {

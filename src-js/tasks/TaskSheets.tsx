@@ -64,7 +64,7 @@ export function TaskSheets({ task, busy, onMoveViewports, onAimCameras, onDirty 
   if (previews.length === 0) return null;
   return (
     <>
-      <h3>{previews.length === 1 ? "Sheet preview" : `Sheet previews (${previews.length})`}</h3>
+      <h2>{previews.length === 1 ? "Sheet preview" : `Sheet previews (${previews.length})`}</h2>
       <p className="hint">
         {t.rls_set
           ? "The sheets as the set lays them out. Schedule and 3D sizes are estimates: Revit decides them."

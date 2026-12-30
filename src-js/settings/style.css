@@ -9,9 +9,11 @@ body {
   background: var(--paper);
   color: var(--ink);
   font-family: var(--mono);
-  display: grid;
-  grid-template-rows: auto 1fr;
+  overflow: hidden;
 }
+/* The header, then the rest of the window: without a bound here the whole document scrolls, the column round the form
+   never does, and the sticky save bar has nothing to stick to. */
+#root { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); }
 
 header {
   display: flex;
@@ -34,8 +36,10 @@ header .links a[aria-current="page"] { color: var(--ink); font-weight: 600; text
 main {
   display: grid;
   grid-template-columns: 220px 1fr;
+  grid-template-rows: minmax(0, 1fr);
   min-height: 0;
 }
+main > div { min-width: 0; min-height: 0; overflow-y: auto; }
 
 main > nav {
   border-right: 1px solid var(--ink);
@@ -67,7 +71,7 @@ button.action:hover { background: var(--fill); }
 button.action.primary { border-color: var(--accent); color: var(--accent); font-weight: 600; }
 button.action:disabled { opacity: 0.4; cursor: default; }
 
-.editor { padding: 1.25rem 1.5rem 3rem; overflow-y: auto; }
+.editor { padding: 1.25rem 1.5rem 0; }
 .placeholder { padding: 2rem; color: var(--muted); font-size: 0.8rem; }
 .not-ported { font-size: 0.7rem; color: var(--muted); max-width: 760px; margin: 0 0 1.4rem; }
 
@@ -195,7 +199,8 @@ button.link { background: none; border: 0; padding: 0; margin-right: 0.7rem; fon
 @media (max-width: 60rem) {
   main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); overflow-y: auto; }
   main > nav { border-right: 0; border-bottom: 1px solid var(--ink); max-height: 30vh; }
-  .editor { min-width: 0; overflow-x: auto; }
+  main > div { overflow: visible; }
+  .editor { min-width: 0; }
 }
 
 button, select, input:not([type="checkbox"]):not([type="radio"]):not([type="color"]) { min-height: 1.5rem; }

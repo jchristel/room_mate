@@ -159,9 +159,11 @@ export function RulesTab({ project, onError, onNotice }: Omit<TabProps, "rooms">
         <RowList>
           {shown.map((r) => (
             <Row key={r.id} on={isOn(r.id)} onClick={() => (selection.multi ? selection.toggle(r.id) : void open(r.id))}>
-              <b>{ruleLabel(r)}</b>
+              <b>
+                {ruleLabel(r)} · {r.key.viewport_type}
+              </b>
               <span>
-                {r.key.viewport_type} · {r.tag_kind} · {scopeText(r.key, names)} · {r.sample_count} sample{r.sample_count === 1 ? "" : "s"}
+                {r.tag_kind}{r.key.view_side ? ` · seen from the ${r.key.view_side}` : ""} · {scopeText(r.key, names)} · {r.sample_count} sample{r.sample_count === 1 ? "" : "s"}
               </span>
             </Row>
           ))}
@@ -219,7 +221,7 @@ export function RulesTab({ project, onError, onNotice }: Omit<TabProps, "rooms">
               <dt>Updated</dt>
               <dd>{shortTime(rule.updated_at)}</dd>
             </dl>
-            <h3>Samples ({rule.samples.length})</h3>
+            <h2>Samples ({rule.samples.length})</h2>
             <p className="hint">The answer above is the median of these. Pushing a sheet again replaces that sheet's samples.</p>
             <table>
               <thead>

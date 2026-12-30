@@ -123,9 +123,8 @@ export function IdentitySection({
         hint={
           <>
             How rooms are matched across milestones, and which of their properties the comparison reports.{" "}
-            <code>comparison.html</code> writes these too; they are shown here because a project saved from the old
-            settings page could never see them. Unset means the comparison reports &quot;no comparison key
-            configured&quot; rather than falling back to the room id.
+            The Reports page&apos;s room changes report writes these too. Unset means the comparison reports &quot;no
+            comparison key configured&quot; rather than falling back to the room id.
           </>
         }
       >

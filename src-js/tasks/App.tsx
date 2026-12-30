@@ -19,7 +19,7 @@ import { TaskDetail } from "./TaskDetail.js";
 import { TaskList } from "./TaskList.js";
 import { MultiPanel, useSelection } from "../ui/Selection.js";
 import { canDismiss, canResend, confirmText, roomsLabel, shownTasks } from "./model.js";
-import { Banners } from "../ui/Banner.js";
+import { Banners, useFading } from "../ui/Banner.js";
 import { pollWhileVisible } from "../ui/poll.js";
 import { discardOk, useUnsavedGuard } from "../ui/unsaved.js";
 import { sheetStatus, type SheetStatus } from "./sheetPreviews.js";
@@ -44,6 +44,7 @@ export function App() {
   const selection = useSelection();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  useFading(notice, setNotice);
   const [error, setError] = useState<string | null>(null);
   // Why the list could not be read, apart from why an action failed: the next good read clears it.
   const [loadError, setLoadError] = useState<string | null>(null);

@@ -263,7 +263,7 @@ export const CHECKS: CheckDef[] = [
     desc: "Rooms and reference records that do not line up: missing keys, duplicates, and each side's unmatched rows.",
     columns: ["Source", "Room", "Link value", "Finding"],
     options: [{ id: "phase", label: "Include the phase disagreement", on: true }],
-    foot: "This is what the viewer's QA band used to download. The band still shows the findings on screen.",
+    foot: "The viewer shows the same findings on screen, under its plans.",
     rows: referenceRows,
   },
   {

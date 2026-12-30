@@ -54,10 +54,11 @@ import { elementColours, evaluateFilters, NO_FILTERS } from "../filters.js";
 import { entitiesUsed, makeFilterWorld } from "./filterWorld.js";
 import { onStoreysChanged } from "./poll.js";
 import { fittedBounds, GlPlanRenderer, type PlanRendererInstance } from "./planRenderer.js";
-import { closePickList, setZoneAreas, setZoneBlueprintMode, setZoneColourPlan, setZoneEditMode, setZoneLevel, setZoneReachMode, setZoneViewMode, setZoneRlsMode, setZoneRouteMode, type ZoneRow } from "./store.js";
+import { closePickList, getState, setZoneAreas, setZoneBlueprintMode, setZoneColourPlan, setZoneEditMode, setZoneLevel, setZoneReachMode, setZoneViewMode, setZoneRlsMode, setZoneRouteMode, type ZoneRow } from "./store.js";
 import { useViewer } from "./useViewer.js";
 import { wirePlanGestures } from "./gestures.js";
-import { register, unregister, type ZoneHandle } from "./zoneRegistry.js";
+import { commitView, register, unregister, type ZoneHandle } from "./zoneRegistry.js";
+import { stillView, type Box } from "../keepStill.js";
 import type { Room } from "../../renderer/types.js";
 import { planHidden } from "../rlsTool.js";
 
@@ -140,6 +141,41 @@ export function Zone({ zone }: { zone: ZoneRow }) {
       renderer.destroy();
     };
   }, [zone.id]);
+
+  // A panel or a tool bar that moves or resizes this plan's box leaves the plan where it was on screen. A window
+  // resize and a dragged divider are the person asking for a bigger or smaller plan, and those still refit.
+  useEffect(() => {
+    const host = canvasRef.current?.parentElement;
+    if (!host) return;
+    let box: Box | null = null;
+    let windowSize = "";
+    const seen = new ResizeObserver(() => {
+      const now = host.getBoundingClientRect();
+      const size = `${window.innerWidth}x${window.innerHeight}`;
+      const handle = handleRef.current;
+      const asked = size !== windowSize || document.querySelector(".dragging") !== null || getState().linkViews;
+      if (handle && paintedLevel.current && box && !asked && now.width && now.height && box.width && box.height) {
+        commitView(zone.id, stillView(handle.view, box, now), false);
+      }
+      box = now;
+      windowSize = size;
+    });
+    seen.observe(host);
+    return () => seen.disconnect();
+  }, [zone.id]);
+
+  // Escape closes the Areas overlay as it closes a tool, once nothing over it has a use for the key.
+  const toolOpen = [zone.route, zone.reach, zone.view, zone.blueprint, zone.rls, zone.edit].some((t) => t !== null);
+  useEffect(() => {
+    if (!zone.areasMode || toolOpen) return;
+    const key = (e: KeyboardEvent) => {
+      const at = e.target;
+      if (e.key !== "Escape" || at instanceof HTMLInputElement || at instanceof HTMLSelectElement) return;
+      setZoneAreas(zone.id, { areasMode: false });
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [zone.id, zone.areasMode, toolOpen]);
 
   const levels = payload ? levelsForPayload(payload) : [];
   // The zone's level, resolved against what the payload actually has. Written
@@ -463,8 +499,11 @@ export function Zone({ zone }: { zone: ZoneRow }) {
         {/* The zone's own layers decide what each file draws; the menu only
             asks which levels. */}
         <ExportMenu zone={zone} levels={levels} plan={plan} errorRooms={errorRooms} />
-        <ZoneTools zone={zone} compact={compact} />
-        {zone.areasMode && areas ? (
+        <ZoneTools
+          zone={zone}
+          compact={compact}
+          tier={
+            zone.areasMode && areas ? (
           <select
             className="picker areasTier"
             title="Footprint tier (this plan's overlay)"
@@ -477,7 +516,9 @@ export function Zone({ zone }: { zone: ZoneRow }) {
               </option>
             ))}
           </select>
-        ) : null}
+        ) : null
+          }
+        />
         <span className="meta">
           {payload
             ? `${levelName || "—"} · ${rooms.length} room${rooms.length === 1 ? "" : "s"}${
@@ -546,7 +587,7 @@ const COMPACT_BELOW_PX = 960;
  * In a narrow zone (two or three plans side by side, or a half-screen window) they are one "Tools" menu: laid out in
  * full, each zone's toolbar wrapped to four or five rows and took half the plan.
  */
-function ZoneTools({ zone, compact }: { zone: ZoneRow; compact: boolean }) {
+function ZoneTools({ zone, compact, tier }: { zone: ZoneRow; compact: boolean; tier: React.ReactNode }) {
   const distance = [
     { name: "Route", on: zone.route !== null, title: "Pick a start room and an end room on this zone, and show the shortest route through doors", toggle: () => setZoneRouteMode(zone.id, zone.route === null) },
     { name: "Reach", on: zone.reach !== null, title: "Colour the plan by how far a walk reaches from chosen rooms (a hose reel, an exit)", toggle: () => setZoneReachMode(zone.id, zone.reach === null) },
@@ -572,15 +613,19 @@ function ZoneTools({ zone, compact }: { zone: ZoneRow; compact: boolean }) {
   const active = all.filter((t) => t.on).map((t) => t.name);
   if (compact) {
     return (
-      <DropMenu on={active.length > 0} label={active.length ? `Tools: ${active.join(", ")}` : "Tools"} title="Areas, route, reach, view, blueprint, sheets and connections" closeOnPick>
-        {all.map(item)}
-      </DropMenu>
+      <>
+        <DropMenu on={active.length > 0} label={active.length ? `Tools: ${active.join(", ")}` : "Tools"} title="Areas, route, reach, view, blueprint, sheets and connections" closeOnPick>
+          {all.map(item)}
+        </DropMenu>
+        {tier}
+      </>
     );
   }
   const onDistance = distance.find((t) => t.on);
   return (
     <>
       {button(areas)}
+      {tier}
       {/* Route, Reach and View all answer "how do people get from, or see from, here": one menu, one tool at a time.
           The button names the tool that is on, so the menu does not hide which one is. */}
       <DropMenu on={onDistance !== undefined} label={onDistance ? `Distance: ${onDistance.name}` : "Distance"} title="Route between two rooms, how far a walk reaches, or what an eye can see" closeOnPick>

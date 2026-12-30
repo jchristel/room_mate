@@ -101,7 +101,7 @@ export function CheckReport({ projectId, checkId }: Props) {
             </button>
           </p>
         )}
-        {!data && !error && <p className="foot">Reading /validation…</p>}
+        {!data && !error && <p className="foot">Reading the findings…</p>}
         {unchecked && (
           <p className="note" role="status">
             Nothing was checked: this project has no reference source. <a href={`/settings/?project=${encodeURIComponent(projectId)}`}>Add one in settings</a>.

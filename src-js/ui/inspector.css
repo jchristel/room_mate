@@ -6,7 +6,7 @@
 .insp-panel .insp-head { position: sticky; top: 0; background: var(--paper); border-bottom: 1px solid var(--ink); padding: 0.5rem 0.7rem; }
 .insp-panel .insp-title { font-weight: 600; letter-spacing: 0.06em; word-break: break-word; }
 .insp-panel .insp-sub { color: var(--accent); font-size: 0.7rem; letter-spacing: 0.06em; margin-top: 0.15rem; }
-.insp-panel h4 { margin: 0; padding: 0.4rem 0.7rem 0.2rem; font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); }
+.insp-panel h2 { margin: 0; padding: 0.4rem 0.7rem 0.2rem; font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); }
 /* Model vs reference-source data stay visually distinct (STRATEGY-SOURCES): `.src-reference` is shared by every joined source. */
 .insp-panel .insp-rows.src-reference { background: var(--reference-tint, rgba(0, 0, 0, 0.03)); }
 .insp-panel .insp-row { display: grid; grid-template-columns: 45% 1fr; gap: 0.4rem; padding: 0.18rem 0.7rem; align-items: start; }

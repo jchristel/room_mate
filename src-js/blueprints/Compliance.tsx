@@ -13,6 +13,7 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 
 import * as api from "./api.js";
+import { useFading } from "../ui/Banner.js";
 import { Resizer, usePanelWidth } from "../ui/Resizer.js";
 import { ElementPanel, RoomLegend, RoomView, type Selected } from "./RoomView.js";
 import { RoomTable } from "./RoomTable.js";
@@ -25,7 +26,7 @@ const message = (e: unknown): string => (e instanceof Error ? e.message : String
 
 const STATE_TEXT: Record<NonNullable<RoomCompliance["state"]>, string> = {
   empty: "empty",
-  untracked: "furnished by hand",
+  untracked: "not placed by RoomMate",
   tracked: "placed by RoomMate",
   mixed: "part placed by RoomMate",
   cannot_judge: "blueprint does not fit",
@@ -68,6 +69,7 @@ export function Compliance({ project, blueprint, onClose }: { project: string; b
   const [version, setVersion] = useState(0);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  useFading(notice, setNotice);
 
   useEffect(() => {
     setPicked(null);
@@ -203,7 +205,7 @@ export function Compliance({ project, blueprint, onClose }: { project: string; b
                         <td key={c.key} className={c.number ? "figure" : ""}>
                           {c.key === "score" ? <i className="swatch" style={{ background: colourOf(r) }} /> : null}
                           {c.text(r)}
-                          {c.key === "score" && r.score !== undefined && r.items > 0 ? <span className="sub"> of {r.items}</span> : null}
+                          {c.key === "score" && r.score !== undefined && r.items > 0 ? <span className="sub"> of {r.items} items</span> : null}
                         </td>
                       ))}
                     </tr>
@@ -221,7 +223,7 @@ export function Compliance({ project, blueprint, onClose }: { project: string; b
           ) : null}
           {picked ? (
             <section className="room-view" aria-label="Selected room">
-              <h3>{room?.room_name}</h3>
+              <h2>{room?.room_name}</h2>
               {viewError ? <p className="banner error">{viewError}</p> : null}
               {!view && !viewError ? <p className="hint">Reading the room…</p> : null}
               {view ? (

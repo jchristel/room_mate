@@ -209,7 +209,7 @@ export function ElementPanel({ view, selected, act }: { view: AuditView; selecte
           {verdictText(hit.verdict)}
         </div>
       </div>
-      <h4>Element</h4>
+      <h2>Element</h2>
       <div className="insp-rows">
         {e.family_name ? <Row k="Family" v={e.family_name} /> : null}
         {e.code ? <Row k="Type code" v={e.code} /> : null}

@@ -104,7 +104,7 @@ export function AssignMany({ project, blueprint, revision, rooms, levels, assign
 
   return (
     <>
-      <h3>Rooms</h3>
+      <h2>Rooms</h2>
       {!rooms ? <p className="hint">Reading the rooms…</p> : null}
       <SearchBox value={filter} onChange={setFilter} placeholder="Filter rooms by name" label="Filter rooms" />
       <div className="actions">
@@ -145,7 +145,7 @@ export function AssignMany({ project, blueprint, revision, rooms, levels, assign
 
       {solved.size > 0 ? (
         <>
-          <h3>What the solver found</h3>
+          <h2>What the solver found</h2>
           <p className="sub">
             ✓ {counts.clear} fit · ! {counts.check} to look at · ✗ {counts.cannot} cannot be placed. Fitting rooms are ticked; click a name to see it, and a ✗ opens in the single-room view to map by hand.
           </p>
@@ -158,7 +158,7 @@ export function AssignMany({ project, blueprint, revision, rooms, levels, assign
               </li>
             ))}
           </ul>
-          <h3>Assign</h3>
+          <h2>Assign</h2>
           <label className="stack">
             Note (optional)
             <input type="text" value={note} onChange={(e) => setNote(e.target.value)} />

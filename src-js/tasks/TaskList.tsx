@@ -1,6 +1,6 @@
 // The left pane: the project's tasks, newest first, narrowed by model and by state.
 
-import { KIND_TEXT, STATES, STATE_TEXT, countByState, modelsOf, needsAttention, newestFirst, roomsLabel, shortTime } from "./model.js";
+import { KIND_TEXT, STATES, STATE_TEXT, countByState, groupTasks, modelsOf, needsAttention, newestFirst, roomsLabel, shortTime } from "./model.js";
 import { Chip, Chips, ListPane, Row, RowList, SearchBox } from "../ui/ListPane.js";
 import { MultiToggle, type Selection } from "../ui/Selection.js";
 import type { SheetStatus } from "./sheetPreviews.js";
@@ -75,8 +75,13 @@ export function TaskList({ rows, selectedId, model, states, status, onlyWarnings
     >
       {rows === null && !failed ? <p className="hint">Reading the tasks…</p> : null}
       {rows && shown.length === 0 ? <p className="hint">{rows.length === 0 ? "No tasks yet. Make some on the blueprints page." : "No task matches."}</p> : null}
+      {groupTasks(shown).map(([title, group]) => (
+        <section key={title} aria-label={title}>
+          <h2>
+            {title} ({group.length})
+          </h2>
       <RowList>
-        {shown.map((t) => (
+        {group.map((t) => (
           <Row key={t.id} on={on(t.id)} onClick={() => (selection.multi ? selection.toggle(t.id) : onSelect(t.id))}>
             <b>
               {warns(t.id) ? (
@@ -94,6 +99,8 @@ export function TaskList({ rows, selectedId, model, states, status, onlyWarnings
           </Row>
         ))}
       </RowList>
+        </section>
+      ))}
     </ListPane>
   );
 }

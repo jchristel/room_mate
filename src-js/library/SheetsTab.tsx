@@ -277,7 +277,7 @@ function SheetDetail({ record, names, busy, onDecide, onDelete }: DetailProps) {
           </>
         ) : null}
         <dt>Phase</dt>
-        <dd>{record.phase ?? "—"}</dd>
+        <dd>{record.phase ?? "not said"}</dd>
         <dt>Rooms covered</dt>
         <dd>{record.rooms && record.rooms.length > 0 ? record.rooms.join(", ") : "not said"}</dd>
         <dt>Room figures</dt>
@@ -286,10 +286,10 @@ function SheetDetail({ record, names, busy, onDecide, onDelete }: DetailProps) {
         <dd>{shortTime(record.received_at)}</dd>
       </dl>
 
-      <h3>Preview</h3>
+      <h2>Preview</h2>
       <SheetPreview record={record} />
 
-      <h3>Viewports ({ports.length})</h3>
+      <h2>Viewports ({ports.length})</h2>
       {ports.length === 0 ? <p className="hint">None. A sheet with no viewport has no layout to copy.</p> : null}
       {ports.length > 0 ? (
         <table>
@@ -312,7 +312,7 @@ function SheetDetail({ record, names, busy, onDecide, onDelete }: DetailProps) {
         </table>
       ) : null}
 
-      <h3>Pushes waiting ({record.pending.length})</h3>
+      <h2>Pushes waiting ({record.pending.length})</h2>
       {record.pending.length === 0 ? <p className="hint">None.</p> : null}
       <ul className="findings">
         {record.pending.map((p) => (
@@ -331,7 +331,7 @@ function SheetDetail({ record, names, busy, onDecide, onDelete }: DetailProps) {
       </ul>
       {record.rejected.length > 0 ? (
         <>
-          <h3>Rejected ({record.rejected.length})</h3>
+          <h2>Rejected ({record.rejected.length})</h2>
           <ul className="findings">
             {record.rejected.map((p) => (
               <li key={`${p.pending_id}-${p.rejected_at}`}>
