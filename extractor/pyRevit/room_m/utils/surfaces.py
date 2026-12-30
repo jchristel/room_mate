@@ -101,7 +101,9 @@ def wall_extents(doc):
             level = doc.GetElement(wall.LevelId)
             if level is None:
                 continue
-            floor = level.Elevation
+            # Geometry is in project coordinates, and Level.Elevation is the shared one (361.7 ft against 1.5 on
+            # House A), so the wall is measured from ProjectElevation: the level on the geometry's own axis.
+            floor = level.ProjectElevation
             geometry = wall.get_Geometry(options)
             solids = solids_of(geometry, []) if geometry is not None else []
             zs, tops = [], []
