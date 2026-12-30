@@ -203,10 +203,12 @@ check box and a **Select panels** button: a tree of every panel family and type 
   family and name. `ENTITY_EXPORTERS` has no entry for them (`room_mate.CURTAIN_PANELS`).
 - **Stored in each selected model's own settings** (`project_settings`, key `curtain_panels`, extensible storage) and in `prefs.json` as the
   per-computer fallback for a model that cannot be written. Only the Export window reads it: unattended runs do not push curtain panels.
-- **duHast's window reader cannot be handed a panel.** Its solid collector skips every solid whose `Id` is the invalid id, and a panel's
-  solids all carry it, so all 17 of House A's panels measured as "no geometry". `curtain_panels.to_window_data` is that reader with its own box.
-  Upstream fix: stop skipping them in `get_solids_from_geometry`.
+- **duHast's window reader needs to be told to measure a panel.** Its solid collector skips every solid whose `Id` is the invalid id, and
+  a panel's solids all carry it, so all 17 of House A's panels measured as "no geometry". duHast now takes `include_solids_without_id`
+  (default False, so nothing else changes) through `get_solids_from_geometry`, `get_oriented_bounding_box_from_family_instance` and
+  `populate_data_window_object`; `curtain_panels.to_window_data` passes True. **`duhast.lock` points at the branch commit of that
+  change until it is merged upstream: re-pin it to the merge commit** (a squash merge would leave the branch commit unreachable).
 - Measured 2026-12-30 on House A (`Building_BF_Framing`, a live session on the Windows VM): 17 panels of two glazed types, windows
-  46 -> 63 on the wire, the settings written, read back and cleared. **Not run in Revit:** the tree window and the Export window's new
+  46 -> 63 on the wire, the settings written, read back and cleared; with the duHast argument the doors (26), windows (48 read, 46 on the wire) and walls (190) came out as they were stored. **Not run in Revit:** the tree window and the Export window's new
   button (the code behind them is the tested part; WPF cannot be clicked from a batch session), a linked model that is read only, and
   how the server draws and attributes a panel (a panel has no room reference; `[windows] room_resolution = "project"` resolves it).
