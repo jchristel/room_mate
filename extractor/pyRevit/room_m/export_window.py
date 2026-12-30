@@ -22,12 +22,15 @@ from room_m import export_form as form
 XAML_PATH = os.path.join(os.path.dirname(__file__), "export.xaml")
 
 
-def show(forms, docs, projects, phases, levels_by_doc, saved=None, phase_lookup=None):
+def show(forms, docs, projects, phases, levels_by_doc, saved=None, phase_lookup=None, curtain_start=None,
+         curtain_pick=None):
     """Show the window. `saved` is what `room_m.prefs` kept from the last export (the project, what was ticked and the
     levels), and `phase_lookup(project_id)` the phases the server holds for these models, so the phase can be
     pre-selected (`export_form.default_phase`). Returns `{"project": {"id", "name"}, "phase", "entities", "levels", "nested"}` (`levels` is
     None for the whole model, else the chosen level names; `nested` the entity keys whose shared nested families are
-    included), or None when cancelled."""
+    included), or None when cancelled. `curtain_start` is the curtain panel choice to begin with (a collection of
+    `(family, type)` pairs) and `curtain_pick(chosen)` opens the tree and answers the new choice, or None when cancelled; the
+    result's `curtain` is the choice (empty when Curtain panels is not checked)."""
     names = form.level_names(levels_by_doc)
 
     class ExportWindow(forms.WPFWindow):
@@ -37,6 +40,7 @@ def show(forms, docs, projects, phases, levels_by_doc, saved=None, phase_lookup=
             self._ready = False
             self._projects = list(projects)
             self._level_boxes = []
+            self._curtain = list(curtain_start or [])
             self.tx_models.Text = "Models: {}".format(", ".join(model_id(d) for d in docs))
             self.tx_server.Text = server_config.short()
             self.cb_project.ItemsSource = [p["name"] for p in self._projects]
@@ -99,6 +103,15 @@ def show(forms, docs, projects, phases, levels_by_doc, saved=None, phase_lookup=
         def on_levels_none(self, sender, args):
             self._set_levels(False)
 
+        def on_curtain_select(self, sender, args):
+            if curtain_pick is None:
+                return
+            picked = curtain_pick(self._curtain)
+            if picked is not None:
+                self._curtain = list(picked)
+                self.cb_curtain.IsChecked = bool(self._curtain)
+            self._status()
+
         def on_cancel(self, sender, args):
             self.result = None
             self.Close()
@@ -113,6 +126,7 @@ def show(forms, docs, projects, phases, levels_by_doc, saved=None, phase_lookup=
                 "entities": form.entities_ticked(self._ticked()),
                 "levels": None if self.rb_whole.IsChecked else self._chosen_levels(),
                 "nested": form.nested_ticked(self._nested_ticked()),
+                "curtain": list(self._curtain) if self.cb_curtain.IsChecked else [],
             }
             self.Close()
 
@@ -157,7 +171,8 @@ def show(forms, docs, projects, phases, levels_by_doc, saved=None, phase_lookup=
             project = self._projects[self.cb_project.SelectedIndex] if self.cb_project.SelectedIndex >= 0 else None
             phase = self.cb_phase.SelectedItem
             return form.problems(
-                self._ticked(), project, phase, bool(self.rb_whole.IsChecked), self._chosen_levels())
+                self._ticked(), project, phase, bool(self.rb_whole.IsChecked), self._chosen_levels(),
+                curtain_types=len(self._curtain))
 
         def _status(self):
             if not self._ready:
@@ -166,6 +181,8 @@ def show(forms, docs, projects, phases, levels_by_doc, saved=None, phase_lookup=
             entity_box = dict((key, name) for name, key, _label in form.ENTITIES)
             for name_, key, _on in form.NESTED:
                 getattr(self, name_).IsEnabled = bool(getattr(self, entity_box[key]).IsChecked)
+            self.bt_curtain.IsEnabled = bool(self.cb_curtain.IsChecked) and curtain_pick is not None
+            self.tx_curtain.Text = "{} type(s)".format(len(self._curtain)) if self.cb_curtain.IsChecked else ""
             lines = self._problems()
             self.tx_status.Text = "\n".join(lines)
             self.bt_export.IsEnabled = not lines

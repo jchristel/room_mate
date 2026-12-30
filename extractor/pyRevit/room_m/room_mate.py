@@ -108,6 +108,8 @@ SPACES = "spaces"
 CEILINGS = "ceilings"
 FLOORS = "floors"
 WALLS = "walls"
+# Not an exporter of its own: the chosen curtain panels ride in the windows bucket (`room_m.curtain_panels`)
+CURTAIN_PANELS = "curtain_panels"
 
 
 EntityExporter = namedtuple(
@@ -1392,10 +1394,25 @@ def export_all_entry(doc, uiapp, output, forms):
             return return_value
 
         model_ids = [model_name.model_id(d) for d in selected_docs]
+        from room_m import curtain_panels, curtain_tree_window
+
+        def pick_curtain(chosen):
+            """Open the tree of every panel family and type the selected models hold, starting from `chosen`."""
+            inventory = []
+            for d in selected_docs:
+                try:
+                    inventory.extend(curtain_panels.inventory(d))
+                except Exception as e:
+                    return_value.append_message("{}: could not list its curtain panels: {}".format(d.Title, e))
+            return curtain_tree_window.show(
+                forms, "Models: {}".format(", ".join(model_ids)), curtain_panels.build_tree(inventory), chosen)
+
         choice = export_window.show(
             forms, selected_docs, payload, phases, [document_levels(d) for d in selected_docs],
             saved=prefs.section("export"),
-            phase_lookup=lambda project_id: phase_hint.phases_held(payload, project_id, model_ids))
+            phase_lookup=lambda project_id: phase_hint.phases_held(payload, project_id, model_ids),
+            curtain_start=curtain_panels.initial_choice(selected_docs, prefs.section(curtain_panels.PREFS_SECTION)),
+            curtain_pick=pick_curtain)
         if choice is None:
             return_value.append_message(run_report.say(
                 "Cancelled: nothing was exported.", run_report.CANCELLED))
@@ -1403,12 +1420,20 @@ def export_all_entry(doc, uiapp, output, forms):
         # what to start with next time: the project, what was ticked and the levels
         prefs.save_section("export", export_form.to_save(
             choice["project"], choice["entities"], choice["levels"], choice["nested"]))
+        if CURTAIN_PANELS in choice["entities"]:
+            # kept in each model that can take it, and per computer as the fallback (`room_m.curtain_panels`)
+            section, problems = curtain_panels.save_choice(
+                selected_docs, choice["curtain"], lambda d: d.Title)
+            prefs.save_section(curtain_panels.PREFS_SECTION, section)
+            for line in problems:
+                return_value.append_message(line)
 
         return_value.append_message(export_form.summary(
             choice["entities"], choice["project"]["name"], choice["phase"], selected_docs, choice["levels"]))
         _run_export(
             selected_docs, choice["project"], choice["phase"], choice["entities"],
-            return_value, forms, levels=choice["levels"], nested=choice["nested"])
+            return_value, forms, levels=choice["levels"], nested=choice["nested"],
+            curtain=set(curtain_panels.pair(f, t) for f, t in choice["curtain"]))
     except Exception as e:
         return_value.update_sep(False, "Export failed with exception: {}".format(e))
         print("Export failed with exception: {}".format(e))
@@ -1514,7 +1539,8 @@ def _level_ids(levels, selected_doc):
     return export_form.scope_for_doc(document_levels(selected_doc), levels)
 
 
-def _run_export(selected_docs, project, phase_name, entities, return_value, forms, levels=None, nested=None):
+def _run_export(selected_docs, project, phase_name, entities, return_value, forms, levels=None, nested=None,
+                curtain=None):
     """Export `entities` from `selected_docs` and push them to `project` under `phase_name`.
 
     The part of a run that is the same whichever way the choices were made (the buttons that ask in
@@ -1571,7 +1597,7 @@ def _run_export(selected_docs, project, phase_name, entities, return_value, form
                 else:
                     export_model(
                         selected_doc, phase_name, return_value, entities, buckets,
-                        level_ids=level_ids, nested=nested)
+                        level_ids=level_ids, nested=nested, curtain=curtain)
             except Exception as e:
                 return_value.update_sep(
                     False, "{}: failed with exception: {}".format(selected_doc.Title, e)
@@ -1600,7 +1626,7 @@ def _run_export(selected_docs, project, phase_name, entities, return_value, form
 
 
 
-def export_model(selected_doc, phase_name, return_value, entities, buckets, level_ids=None, nested=None):
+def export_model(selected_doc, phase_name, return_value, entities, buckets, level_ids=None, nested=None, curtain=None):
     """Export one model's `entities` into the run's `buckets`, scoped to
     `phase_name`, recording any failure on `return_value`.
 
@@ -1633,6 +1659,8 @@ def export_model(selected_doc, phase_name, return_value, entities, buckets, leve
         block["scope"] = {"levels": list(level_ids)}
 
     for entity in entities:
+        if entity == CURTAIN_PANELS:
+            continue  # carried by the windows export below, never a push of its own
         exporter = ENTITY_EXPORTERS[entity]
         entity_block = copy.deepcopy(block)
 
@@ -1643,7 +1671,11 @@ def export_model(selected_doc, phase_name, return_value, entities, buckets, leve
         if exporter.stamp_envelope is not None:
             exporter.stamp_envelope(selected_doc, entity_block, return_value)
 
-        contribution = exporter.export_model(selected_doc, phase_name, return_value, level_ids=level_ids)
+        if entity == WINDOWS and CURTAIN_PANELS in entities and curtain:
+            contribution = exporter.export_model(
+                selected_doc, phase_name, return_value, level_ids=level_ids, curtain=curtain)
+        else:
+            contribution = exporter.export_model(selected_doc, phase_name, return_value, level_ids=level_ids)
         contribution = export_form.apply_nested(entity, contribution, entity in nested)
         if contribution is None:
             continue
