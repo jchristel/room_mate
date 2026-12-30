@@ -20,10 +20,11 @@
 //! storey and to be ignored otherwise. That is a guess about walls the producer did not describe, so the answer counts
 //! them (`walls_without_heights`) and says so in `note`: a re-export fixes it.
 //!
-//! **What a door does is already in the wall.** A wall's footprint is the underside of its solid, which has a gap where a
-//! door is cut to the floor, so a sight line passes through a doorway as it does through an open door. A window is cut
-//! above the floor and leaves the underside whole, so it is treated as the wall it sits in: glass is not seen through.
-//! Both are limits of the method and are said so; neither is a guess about a particular door or window.
+//! **A door is open.** A wall's footprint is its whole underside (House A's interior doors leave no gap in it), so the
+//! doors on the eye's storey are read as well: a ray that meets a wall within `DOORWAY_SLACK_FT` of a door's footprint
+//! passes through. A shut door would hide the room, and a person standing in a doorway sees through it, so open is the
+//! useful answer for "what could be seen". A window is cut above the floor and is treated as the wall it sits in:
+//! glass is not seen through. Both are limits of the method and are said so.
 //!
 //! **The method is a fan of rays**, `rays` evenly spaced round the eye, each cast against the footprint edges of every
 //! blocking wall in range, and the first hit (or the range) is the ray's length. The polygon joins the ends of the rays.
@@ -36,15 +37,19 @@
 //! or below the eye (the view is at one height, not a volume). A room's coverage is the share of its outline the polygon
 //! covers on the eye's storey; another storey is not looked into.
 //!
+//! **Why this stays one module past the trigger:** the stages share one `Sight` and one set of edges, and most of the length is
+//! this header; `cast_fan` is the seam if it grows.
+//!
 //! Ideas only; no text or code from those works is reproduced.
 
 use geo::{Area, BooleanOps, Coord, LineString, Polygon};
 use serde::Serialize;
 
-use crate::contract::{Level, Point2D, WallPayload};
+use crate::contract::{DoorPayload, Level, Point2D, WallPayload};
 use crate::state::AppState;
 
 use super::connectivity::{self, build_graph, outlines, ConnectivityScope, Endpoint};
+use super::openings::{assemble_openings, OpeningKind, OpeningScope};
 use super::room_locator::{outline_of, RoomRef};
 use super::surfaces::{assemble_surfaces, SurfaceScope};
 use super::ServiceError;
@@ -67,6 +72,11 @@ const MAX_RAYS: usize = 7_200;
 const MAX_BLOCKERS: usize = 100;
 /// A room seen less than this share of is left out of the list: a sliver of a doorway's view is not "seen".
 const MIN_VISIBLE_FRACTION: f64 = 0.001;
+/// How far from a door's footprint a wall hit still counts as the doorway, in feet: the footprint is the leaf's
+/// rectangle and the wall's face can sit a little outside it.
+const DOORWAY_SLACK_FT: f64 = 0.3;
+/// Two levels this close (mm) are one storey.
+const SAME_STOREY_MM: f64 = 100.0;
 
 /// The numbers a caller sends, checked once for both front doors. Eye height and range in mm; `rays` the fan's size.
 pub fn params(
@@ -330,6 +340,38 @@ fn blocking_walls(
     Ok(out)
 }
 
+/// The footprints of the doors on the eye's storey, in the plan frame.
+fn doorways(
+    state: &AppState,
+    project: &str,
+    milestone: Option<&str>,
+    floor_mm: f64,
+) -> Result<Vec<Polygon<f64>>, ServiceError> {
+    let scope = OpeningScope { project: Some(project), milestone, ..Default::default() };
+    let Some(assembled) = assemble_openings::<DoorPayload>(state, OpeningKind::Doors, &scope)? else {
+        return Ok(Vec::new());
+    };
+    Ok(assembled
+        .openings
+        .iter()
+        .filter(|d| {
+            assembled
+                .levels_by_model
+                .get(&d.model_id)
+                .and_then(|l| level_elevation(l, &d.door.level_id))
+                .is_some_and(|e| (e - floor_mm).abs() < SAME_STOREY_MM)
+        })
+        .filter_map(|d| d.door.loops.first().filter(|l| l.points.len() >= 3).map(|l| polygon_of(&l.points)))
+        .collect())
+}
+
+/// Whether a wall hit at `p` is inside a doorway.
+fn in_doorway(doors: &[Polygon<f64>], p: (f64, f64)) -> bool {
+    use geo::algorithm::line_measures::{Distance, Euclidean};
+    let point = geo::Point::new(p.0, p.1);
+    doors.iter().any(|d| Euclidean.distance(d, &point) <= DOORWAY_SLACK_FT)
+}
+
 /// The fan: where each ray ended, and what stopped it.
 struct Fan {
     polygon: Vec<Point2D>,
@@ -340,7 +382,7 @@ struct Fan {
     blocked: usize,
 }
 
-fn cast_fan(sight: &Sight, edges: &[Edge], walls: usize, rays: usize) -> Fan {
+fn cast_fan(sight: &Sight, edges: &[Edge], doors: &[Polygon<f64>], walls: usize, rays: usize) -> Fan {
     let origin = sight.origin;
     let mut fan = Fan {
         polygon: vec![Point2D { x: origin.0, y: origin.1 }],
@@ -355,10 +397,14 @@ fn cast_fan(sight: &Sight, edges: &[Edge], walls: usize, rays: usize) -> Fan {
         let d = (angle.cos(), angle.sin());
         let (mut best, mut by) = (sight.range_ft, None);
         for e in edges {
-            if let Some(t) = hit(origin, d, e.a, e.b).filter(|t| *t < best) {
-                best = t;
-                by = Some(e.wall);
+            let Some(t) = hit(origin, d, e.a, e.b).filter(|t| *t < best) else {
+                continue;
+            };
+            if in_doorway(doors, (origin.0 + d.0 * t, origin.1 + d.1 * t)) {
+                continue;
             }
+            best = t;
+            by = Some(e.wall);
         }
         match by {
             Some(w) => {
@@ -445,7 +491,7 @@ fn note_of(blocking: &Blocking) -> String {
         ));
     }
     notes.push(
-        "doorways are open and windows are walls; furniture, columns that are not walls and anything above or below the eye are not modelled"
+        "doors are taken as open and windows as walls; furniture, columns that are not walls and anything above or below the eye are not modelled"
             .to_string(),
     );
     notes.join("; ")
@@ -491,7 +537,8 @@ pub fn assemble_field_of_view(
     };
 
     let blocking = blocking_walls(state, project, scope.milestone, &sight)?;
-    let fan = cast_fan(&sight, &blocking.edges, blocking.walls.len(), rays);
+    let doors = doorways(state, project, scope.milestone, floor_mm)?;
+    let fan = cast_fan(&sight, &blocking.edges, &doors, blocking.walls.len(), rays);
     let visible = polygon_of(&fan.polygon);
     let visible_ft2 = visible.unsigned_area();
 

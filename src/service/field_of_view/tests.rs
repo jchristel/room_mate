@@ -199,3 +199,50 @@ fn test_a_ray_meets_the_nearest_edge_and_misses_a_parallel_or_a_short_one() {
     assert_eq!(hit(o, (1.0, 0.0), (0.0, 1.0), (10.0, 1.0)), None, "parallel");
     assert_eq!(hit(o, (-1.0, 0.0), (5.0, -1.0), (5.0, 1.0)), None, "behind the eye");
 }
+
+#[test]
+fn test_a_door_in_a_solid_wall_lets_the_view_through_it() {
+    use crate::contract::{DoorPayload, Opening, SUPPORTED_DOOR_SCHEMA};
+    // The a-b partition has no gap in its footprint; a door sits at y 4..6, as House A's interior doors do.
+    let walls = vec![
+        wall("ab", &[(9.9, 0.0, 10.1, 10.0)], TALL),
+        wall("bc", &[(19.9, 0.0, 20.1, 10.0)], TALL),
+    ];
+    let st = state(walls);
+    let before = seen(&look(&st, 1_700.0, 30_000.0), "b");
+    assert_eq!(before, 0.0);
+    st.set_door_snapshot(DoorPayload {
+        schema_version: SUPPORTED_DOOR_SCHEMA,
+        project: Project { id: "p1".into(), name: "P".into() },
+        model: Model { id: "m1".into(), name: "M".into(), source: "revit".into() },
+        snapshot: Snapshot { taken_at: "2026-01-01T00:00:00Z".into() },
+        phase: Some("New Construction".into()),
+        model_to_shared: None,
+        levels: vec![],
+        doors: vec![Opening {
+            id: "d1".to_string(),
+            level_id: "lvl1".to_string(),
+            loops: vec![Loop {
+                points: vec![
+                    Point2D { x: 9.8, y: 4.0 },
+                    Point2D { x: 10.2, y: 4.0 },
+                    Point2D { x: 10.2, y: 6.0 },
+                    Point2D { x: 9.8, y: 6.0 },
+                ],
+            }],
+            from_room: Some("a".to_string()),
+            to_room: Some("b".to_string()),
+            insertion_point: None,
+            through_wall_normal: None,
+            sub_components: Vec::new(),
+            type_id: "t1".to_string(),
+            type_name: "Single".to_string(),
+            properties: Default::default(),
+            type_properties: Default::default(),
+        }],
+    })
+    .unwrap();
+    let after = look(&st, 1_700.0, 30_000.0);
+    assert!(seen(&after, "b") > 0.02, "the doorway shows b: {}", seen(&after, "b"));
+    assert_eq!(seen(&after, "c"), 0.0, "and the solid wall beyond still hides c");
+}

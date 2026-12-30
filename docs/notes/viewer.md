@@ -96,11 +96,14 @@ The viewer draws it as a heat map (below).
   them on the eye's axis by the level elevations, so a balustrade does not hide a 1.7 m eye and a tall wall on the storey below can.
 - **The eye between a wall's lowest and highest top is answered as blocking and reported `uncertain`.** A wall pushed before the heights were
   measured has none: it blocks on the eye's own storey and is counted in `walls_without_heights` (re-export walls).
-- **Doorways are open and windows are walls, both for the same reason: the footprint is the wall's underside.** A door is cut to the floor, so
-  the underside has a gap; a window is cut above it and leaves the underside whole.
+- **Doors are open, windows are walls.** The footprint is the wall's whole underside: House A's interior doors leave no gap in it (measured
+  2026-12-30: with the footprint alone every interior room saw only itself), so a ray that meets a wall within 0.3 ft of a door footprint on
+  the eye's storey passes. A window is cut above the floor and stays a wall.
 - **Not modelled:** furniture, columns that are not walls, shut doors, glass, anything above or below the eye. The method is a fan of rays,
   so its error is the angle between them (720 by default).
-- **Not run in Revit or the viewer yet** unless the section below says otherwise.
+- **Measured on House A (2026-12-30), run in Revit:** `wall_extents` gives all 190 walls their heights, 61 with a sloped top. Geometry is in
+  project coordinates and `Level.Elevation` is the shared one (361.7 ft against 1.5), so heights are taken from `Level.ProjectElevation`.
+  Per-vertex tops are not stored (scalars only). No viewer tool yet: the answer is the HTTP route and `get_field_of_view`.
 
 ## Linked models: one frame, one storey rule
 
