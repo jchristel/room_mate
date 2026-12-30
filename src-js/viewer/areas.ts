@@ -58,7 +58,7 @@ export function areaKey(group: AreaGroup): string {
  *  service treats the undefined bucket as a real group. */
 export function tierLabel(t: ClassificationTier | undefined): string {
   if (!t) return "";
-  if (t.undefined) return "(undefined)";
+  if (t.undefined) return "(unclassified)";
   return t.name || t.code || "";
 }
 

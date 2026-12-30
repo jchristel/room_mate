@@ -201,7 +201,44 @@ export function wirePlanGestures(
    *  carrying selection plumbing. */
   let downNode: Element | null = null;
 
+  /** Every finger or button now down on the plan: two of them are a pinch. */
+  const touches = new Map<number, { x: number; y: number }>();
+  /** The gap between the two fingers at the last move, or 0 when this is not a pinch. */
+  let pinch = 0;
+  const spread = (): { gap: number; x: number; y: number } => {
+    const [a, b] = [...touches.values()] as [{ x: number; y: number }, { x: number; y: number }];
+    return { gap: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  };
+
+  /** Zoom by `k` about a point of the screen (above 1 shows more). */
+  const zoomAt = (x: number, y: number, k: number) => {
+    const handle = handleOf(zoneId);
+    if (!handle) return;
+    // The anchor comes from the renderer for the reason the pan's ends do: the
+    // point under the cursor is only findable through the aspect-corrected
+    // view. Scaling the RAW view about that point is still right — the fit is
+    // centre-preserving and uniform, so the corrected view scales by the same
+    // factor about the same point.
+    const m = handle.renderer.toWorld(x, y);
+    if (!m) return;
+    const v = { ...handle.view };
+    v.x = m.x - (m.x - v.x) * k;
+    v.y = m.y - (m.y - v.y) * k;
+    v.w *= k;
+    v.h *= k;
+    commitView(zoneId, v, getState().linkViews);
+  };
+
   const onPointerDown = (e: PointerEvent) => {
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.size === 2) {
+      // the first finger's press is no longer a click
+      movedFar = true;
+      pinch = spread().gap;
+      svg.setPointerCapture(e.pointerId);
+      return;
+    }
+    if (touches.size > 2) return;
     // A new press supersedes an open list: it is about to answer the same
     // question somewhere else.
     closePickList();
@@ -213,7 +250,17 @@ export function wirePlanGestures(
     svg.setPointerCapture(e.pointerId);
   };
 
+  /** The browser took the gesture, or capture was lost: nothing was clicked and nothing is being dragged. */
+  const onPointerCancel = (e: PointerEvent) => {
+    touches.delete(e.pointerId);
+    pinch = 0;
+    dragging = false;
+    movedFar = true;
+  };
+
   const onPointerUp = (e: PointerEvent) => {
+    touches.delete(e.pointerId);
+    pinch = 0;
     dragging = false;
     svg.releasePointerCapture?.(e.pointerId);
     if (movedFar) return; // a pan, not a click
@@ -312,6 +359,14 @@ export function wirePlanGestures(
   };
 
   const onPointerMove = (e: PointerEvent) => {
+    if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.size === 2 && pinch > 0) {
+      const now = spread();
+      if (now.gap > 0) zoomAt(now.x, now.y, pinch / now.gap);
+      pinch = now.gap;
+      clearHover();
+      return;
+    }
     if (!dragging) {
       updateHover(e);
       return;
@@ -337,21 +392,29 @@ export function wirePlanGestures(
 
   const onWheel = (e: WheelEvent) => {
     e.preventDefault();
+    zoomAt(e.clientX, e.clientY, e.deltaY > 0 ? 1.1 : 0.9);
+  };
+
+  /** The plan by keyboard: arrows pan, + and - zoom about the middle, 0 fits. */
+  const onKeyDown = (e: KeyboardEvent) => {
     const handle = handleOf(zoneId);
-    if (!handle) return;
-    // The anchor comes from the renderer for the reason the pan's ends do: the
-    // point under the cursor is only findable through the aspect-corrected
-    // view. Scaling the RAW view about that point is still right — the fit is
-    // centre-preserving and uniform, so the corrected view scales by the same
-    // factor about the same point.
-    const m = handle.renderer.toWorld(e.clientX, e.clientY);
-    if (!m) return;
+    if (!handle || e.ctrlKey || e.metaKey || e.altKey) return;
     const v = { ...handle.view };
-    const k = e.deltaY > 0 ? 1.1 : 0.9;
-    v.x = m.x - (m.x - v.x) * k;
-    v.y = m.y - (m.y - v.y) * k;
-    v.w *= k;
-    v.h *= k;
+    const zoom = (k: number) => {
+      v.x += (v.w * (1 - k)) / 2;
+      v.y += (v.h * (1 - k)) / 2;
+      v.w *= k;
+      v.h *= k;
+    };
+    if (e.key === "ArrowLeft") v.x -= v.w * 0.1;
+    else if (e.key === "ArrowRight") v.x += v.w * 0.1;
+    else if (e.key === "ArrowUp") v.y -= v.h * 0.1;
+    else if (e.key === "ArrowDown") v.y += v.h * 0.1;
+    else if (e.key === "+" || e.key === "=") zoom(0.8);
+    else if (e.key === "-") zoom(1.25);
+    else if (e.key === "0") Object.assign(v, handle.fitted);
+    else return;
+    e.preventDefault();
     commitView(zoneId, v, getState().linkViews);
   };
 
@@ -367,6 +430,8 @@ export function wirePlanGestures(
   svg.addEventListener("pointerleave", onPointerLeave);
   svg.addEventListener("pointerdown", onPointerDown);
   svg.addEventListener("pointerup", onPointerUp);
+  svg.addEventListener("pointercancel", onPointerCancel);
+  svg.addEventListener("keydown", onKeyDown);
   svg.addEventListener("pointermove", onPointerMove);
   svg.addEventListener("wheel", onWheel, { passive: false });
   svg.addEventListener("dblclick", onDoubleClick);
@@ -376,6 +441,8 @@ export function wirePlanGestures(
     svg.removeEventListener("pointerleave", onPointerLeave);
     svg.removeEventListener("pointerdown", onPointerDown);
     svg.removeEventListener("pointerup", onPointerUp);
+    svg.removeEventListener("pointercancel", onPointerCancel);
+    svg.removeEventListener("keydown", onKeyDown);
     svg.removeEventListener("pointermove", onPointerMove);
     svg.removeEventListener("wheel", onWheel);
     svg.removeEventListener("dblclick", onDoubleClick);

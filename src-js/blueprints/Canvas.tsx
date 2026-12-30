@@ -70,7 +70,7 @@ export function Canvas({ outline, items, doors = [], selected, showTags, tagFiel
   const fine = useMemo(() => outline.fine.map(pt), [outline]);
   // The view is reset when the OUTLINE changes (another blueprint or revision), not on every edit.
   const fitted = useMemo(() => fitView(outline, items), [outline]); // eslint-disable-line react-hooks/exhaustive-deps
-  const { view, svg, onPointerDown, onPointerMove, onPointerUp } = usePanZoom(fitted);
+  const { view, svg, onPointerDown, onPointerMove, onPointerUp, onKeyDown, unit } = usePanZoom(fitted);
 
   // A node being dragged: the box is drawn from this while items stay where the committed outline puts them.
   const [drag, setDrag] = useState<{ i: number; ring: Pt[]; moved: boolean } | null>(null);
@@ -118,8 +118,11 @@ export function Canvas({ outline, items, doors = [], selected, showTags, tagFiel
       ref={svg}
       className="canvas"
       viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
-      role="img"
-      aria-label="Blueprint plan"
+      role="group"
+      aria-label="Blueprint plan. Arrow keys pan, plus and minus zoom, 0 fits; Tab reaches the items."
+      tabIndex={0}
+      onKeyDown={onKeyDown}
+      onPointerCancel={() => void onPointerUp()}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={() => {
@@ -197,6 +200,15 @@ export function Canvas({ outline, items, doors = [], selected, showTags, tagFiel
           <g
             key={it.id}
             className={cls}
+            tabIndex={0}
+            role="button"
+            aria-pressed={on}
+            aria-label={`${it.type_name}${it.excluded ? " (excluded)" : ""}`}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" && e.key !== " ") return;
+              e.preventDefault();
+              onSelect(it.id, e.shiftKey || e.metaKey || e.ctrlKey);
+            }}
             onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => {
               e.stopPropagation();
@@ -229,9 +241,9 @@ export function Canvas({ outline, items, doors = [], selected, showTags, tagFiel
       })}
 
       {shownEs.map((e, i) => {
-        const mid = [e.a[0] + (e.b[0] - e.a[0]) / 2 - e.n[0] * r * 4, e.a[1] + (e.b[1] - e.a[1]) / 2 - e.n[1] * r * 4] as const;
+        const mid = [e.a[0] + (e.b[0] - e.a[0]) / 2 - e.n[0] * unit * 12, e.a[1] + (e.b[1] - e.a[1]) / 2 - e.n[1] * unit * 12] as const;
         return (
-          <text key={`e${i}`} className="edge-no" x={mid[0]} y={-mid[1]} fontSize={r * 3.2} textAnchor="middle" dominantBaseline="central">
+          <text key={`e${i}`} className="edge-no" x={mid[0]} y={-mid[1]} fontSize={unit * 13} textAnchor="middle" dominantBaseline="central">
             {i}
           </text>
         );

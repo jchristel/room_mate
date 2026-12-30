@@ -52,7 +52,7 @@ export function RoomInspector({ selection }: { selection: Selection }) {
   // "the classifier ran and this room fell in the undefined bucket", which is a
   // different statement from "no data". Exempt from hide-empty for that reason.
   const classification = (room.classification ?? []).map(
-    (t) => [t.tier, t.undefined ? "(undefined)" : t.name || t.code || ""] as const,
+    (t) => [t.tier, t.undefined ? "(unclassified)" : t.name || t.code || ""] as const,
   );
   const all = propertyRows(room.properties);
   const sources = detectReferenceSources(payload);

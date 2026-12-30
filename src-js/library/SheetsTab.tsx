@@ -6,6 +6,7 @@
 // person needs to choose a sheet (number, name, room, viewports); it does not draw the sheet.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { pollWhileVisible } from "../ui/poll.js";
 
 import * as api from "./api.js";
 import { boundText, filterSheets, sheetNeedsAttention, sheetReasons, shortTime, sizeText, suggestionText, summaryText } from "./model.js";
@@ -47,8 +48,7 @@ export function SheetsTab({ project, rooms, onError, onNotice }: TabProps) {
     setSuggesting(false);
     void refresh();
     api.listBlueprintNames(project).then(setNames).catch(() => setNames(new Map()));
-    const timer = window.setInterval(() => void refresh(), POLL_MS);
-    return () => window.clearInterval(timer);
+    return pollWhileVisible(() => void refresh(), POLL_MS);
   }, [project, refresh]);
 
   const open = async (id: string) => {

@@ -82,13 +82,13 @@ export function readPalette(root: HTMLElement): PlanPalette {
   const cs = getComputedStyle(root);
   const v = (name: string, fallback: string) => parseColour(cs.getPropertyValue(name).trim() || fallback);
   return {
-    ink: v("--ink", "#222222"),
-    fill: v("--fill", "#dddddd"),
-    fillHover: v("--fill-hover", "#cccccc"),
-    paper: v("--paper", "#ffffff"),
-    accent: v("--accent", "#c8102e"),
-    error: v("--error", "#ffb3b3"),
-    rule: v("--rule", "#cccccc"),
+    ink: v("--ink", "#1f2421"),
+    fill: v("--fill", "#e4ddc9"),
+    fillHover: v("--fill-hover", "#d4c9a8"),
+    paper: v("--paper", "#f3efe6"),
+    accent: v("--accent", "#9c4719"),
+    error: v("--error", "#c98c86"),
+    rule: v("--rule", "#cfc7b4"),
   };
 }
 

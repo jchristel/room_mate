@@ -72,6 +72,26 @@ export const canDismiss = (state: TaskState): boolean => state !== "dismissed";
 /** A task a person can put back in the queue: any but one already waiting. */
 export const canResend = (state: TaskState): boolean => state !== "queued";
 
+/** What a person is asked before several tasks are dismissed or resent, or one whose work is done or under way:
+ *  both actions replace what the task says happened, and a resent one is written to Revit again. */
+export function confirmText(what: "dismiss" | "resend", states: readonly TaskState[]): string | null {
+  const count = (s: TaskState) => states.filter((x) => x === s).length;
+  const held = count("in_progress");
+  const done = count("completed") + count("completed_with_warnings");
+  if (states.length === 1 && held === 0 && done === 0) return null;
+  const n = states.length === 1 ? "this task" : `${states.length} tasks`;
+  const by = STATES.filter((s) => count(s) > 0).map((s) => `${count(s)} ${STATE_TEXT[s]}`);
+  const lines = [`${what === "dismiss" ? "Dismiss" : "Put back in the queue"} ${n}? (${by.join(", ")})`];
+  if (done > 0)
+    lines.push(
+      what === "resend"
+        ? `${done} already ran. Resending writes to Revit again.`
+        : `${done} already ran. Dismissing replaces that result, and it cannot be restored.`,
+    );
+  if (held > 0) lines.push(`${held} held by a Revit session. A late report from that session will be refused.`);
+  return lines.join("\n\n");
+}
+
 /** Needs a person's eye: the session said it did not finish cleanly. */
 export const needsAttention = (state: TaskState): boolean =>
   state === "failed" || state === "aborted" || state === "completed_with_warnings";

@@ -43,11 +43,11 @@ function readPalette(): Palette {
   const cs = getComputedStyle(document.documentElement);
   const v = (name: string, fallback: string) => cs.getPropertyValue(name).trim() || fallback;
   return {
-    ink: v("--ink", "#1a1a1a"),
-    paper: v("--paper", "#faf8f3"),
-    accent: v("--accent", "#b4532a"),
-    rule: v("--rule", "#d8d2c4"),
-    fill: v("--fill", "#efe9dc"),
+    ink: v("--ink", "#1f2421"),
+    paper: v("--paper", "#f3efe6"),
+    accent: v("--accent", "#9c4719"),
+    rule: v("--rule", "#cfc7b4"),
+    fill: v("--fill", "#e4ddc9"),
   };
 }
 

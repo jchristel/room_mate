@@ -14,6 +14,7 @@
 // adjacency graph imports too, and two views that disagree about what colour a
 // department is are worse than either being arbitrary.
 
+import { STATUS_COLOUR } from "../ui/status.js";
 import { hexToRgb, qualitative, rgbToHex, schemeStops } from "./palette.js";
 import type { Room } from "../renderer/types.js";
 
@@ -24,11 +25,11 @@ import type { Room } from "../renderer/types.js";
 export const NO_DATA_COLOUR = "#c9c2b0";
 /** Match mode is binary and needs no palette: two fixed, colour-blind-safe
  *  stops (ColorBrewer RdYlGn extremes). */
-export const MATCH_COLOUR = "#1a9850";
-export const MISMATCH_COLOUR = "#d73027";
+export const MATCH_COLOUR: string = STATUS_COLOUR.good;
+export const MISMATCH_COLOUR: string = STATUS_COLOUR.bad;
 /** A date after `near_date` is "future" — a fixed blue, separate from the
  *  green→red near/far ramp, because RdYlGn has no blue of its own. */
-export const FUTURE_COLOUR = "#2c7fb8";
+export const FUTURE_COLOUR: string = STATUS_COLOUR.waiting;
 
 export interface Band {
   lo?: number | null;

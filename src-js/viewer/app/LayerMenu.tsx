@@ -32,7 +32,7 @@ export function LayerMenu({ zone }: { zone: ZoneRow }) {
   const fellBack = LAYERS.some((l) => zone.layers[l.entity] && layerToggleLabel(l, zone.levelId).includes("("));
 
   return (
-    <DropMenu label={`Layers: ${on}${fellBack ? " ⚠" : ""}`} title="Which layers this zone draws">
+    <DropMenu label={`Layers: ${on}${fellBack ? " ⚠" : ""}`} title="Which layers this plan draws">
       <label>
         <input type="checkbox" checked={zone.showRooms} onChange={(e) => setZoneLayer(zone.id, { showRooms: e.target.checked })} />{" "}
         Rooms
@@ -83,7 +83,7 @@ export function LayerMenu({ zone }: { zone: ZoneRow }) {
           {layer.entity === "spaces" && zone.layers.spaces && spacesModels.length > 1 ? (
             <select
               className="ctl"
-              title="Which services model's spaces this zone draws"
+              title="Which services model's spaces this plan draws"
               value={zone.spacesModel}
               onChange={(e) => setZoneSpacesModel(zone.id, e.target.value)}
             >
@@ -100,7 +100,7 @@ export function LayerMenu({ zone }: { zone: ZoneRow }) {
               drawn unless unticked. */}
           {layer.entity === "ffe" && zone.layers.ffe && ffeModels.length > 1
             ? ffeModels.map((m) => (
-                <label key={m} className="sub" title="Draw this model's FF&E in this zone">
+                <label key={m} className="sub" title="Draw this model's FF&E on this plan">
                   <input
                     type="checkbox"
                     checked={!zone.ffeModelsOff.includes(m)}

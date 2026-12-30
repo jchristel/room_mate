@@ -13,11 +13,14 @@ export interface DetailProps {
   onMoveViewports(body: ViewportMovesBody): void;
   /** Save the headings the 3D views were aimed along (`POST .../cameras`); the server works out what each hides again. */
   onAimCameras(body: CameraAimsBody): void;
+  onDirty(dirty: boolean): void;
+  /** The library sheet's number and name; absent until read, or when the library no longer holds it. */
+  librarySheet?: string | undefined;
 }
 
 const yes = (b: boolean): string => (b ? "yes" : "no");
 
-export function TaskDetail({ task, busy, onDismiss, onResend, onMoveViewports, onAimCameras }: DetailProps) {
+export function TaskDetail({ task, busy, onDismiss, onResend, onMoveViewports, onAimCameras, onDirty, librarySheet }: DetailProps) {
   const t = task;
   const populate = t.kind === "populate_room";
   const update = t.kind === "update_room";
@@ -76,7 +79,7 @@ export function TaskDetail({ task, busy, onDismiss, onResend, onMoveViewports, o
         ) : (
           <>
             <dt>Library sheet</dt>
-            <dd>{t.library_sheet_id ?? "—"}</dd>
+            <dd>{librarySheet ?? t.library_sheet_id ?? "—"}</dd>
           </>
         )}
         {update || t.rls_set ? null : (
@@ -94,7 +97,7 @@ export function TaskDetail({ task, busy, onDismiss, onResend, onMoveViewports, o
         </dd>
       </dl>
 
-      <TaskSheets task={t} busy={busy} onMoveViewports={onMoveViewports} onAimCameras={onAimCameras} />
+      <TaskSheets task={t} busy={busy} onMoveViewports={onMoveViewports} onAimCameras={onAimCameras} onDirty={onDirty} />
 
       <h3>Findings</h3>
       {t.findings.length === 0 ? <p className="hint">None.</p> : null}

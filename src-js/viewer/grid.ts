@@ -121,6 +121,33 @@ export function computeRows(
   return filterAndSort(rooms, columns, filters, sort);
 }
 
+/** Nothing there to read: unset, or the word Revit's export leaves for it. */
+export const isBlank = (value: string): boolean => value === "" || value === "None";
+
+/** A cell as the table shows it. A measurement's long tail is rounded to two places; the cell's hover text, the filters
+ *  and the CSV keep the value as it was sent. Only a plain decimal is touched, so a room number like "01.020" is not. */
+export function displayValue(value: string): string {
+  if (isBlank(value)) return "";
+  if (!/^-?\d+\.\d{5,}$/.test(value)) return value;
+  return String(Math.round(Number(value) * 100) / 100);
+}
+
+/**
+ * The columns that tell a reader nothing about these rooms: empty in every one, or a model property that only repeats
+ * the level or name column before it. The table leaves them out unless asked; the CSV follows the table.
+ */
+export function redundantColumns(rooms: readonly Room[], columns: readonly GridColumn[]): Set<string> {
+  const out = new Set<string>();
+  if (rooms.length === 0) return out;
+  const identity = columns.filter((c) => c.key.startsWith("$"));
+  for (const c of columns) {
+    if (c.key.startsWith("$")) continue;
+    const repeats = c.source === "model" && identity.some((i) => rooms.every((r) => i.get(r) === c.get(r)));
+    if (repeats || rooms.every((r) => isBlank(c.get(r)))) out.add(c.key);
+  }
+  return out;
+}
+
 /** Column groups for the header: consecutive columns of one source. */
 export function columnGroups(columns: readonly GridColumn[]): { source: string; label: string; span: number }[] {
   const groups: { source: string; label: string; span: number }[] = [];

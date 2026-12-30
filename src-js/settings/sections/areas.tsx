@@ -64,6 +64,7 @@ export function AreasSection({
         </Field>
         <Field label="max wall thickness (ft)">
           <NumberInput
+            required
             text={thickness}
             title="The widest gap between finish-face rooms still counted as a wall; anything wider is a real void (courtyard, atrium, lightwell) and stays open. Must be positive and finite."
             onChange={(text, parsed) => {

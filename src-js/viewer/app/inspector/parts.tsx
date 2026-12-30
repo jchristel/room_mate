@@ -27,7 +27,18 @@ export function Row({
   return (
     <div
       className={`insp-row${onClick ? " insp-link" : ""}${className ? ` ${className}` : ""}`}
-      {...(onClick ? { onClick } : {})}
+      {...(onClick
+        ? {
+            onClick,
+            role: "button",
+            tabIndex: 0,
+            onKeyDown: (e: React.KeyboardEvent) => {
+              if (e.key !== "Enter" && e.key !== " ") return;
+              e.preventDefault();
+              onClick();
+            },
+          }
+        : {})}
     >
       <div className="insp-k">{label}</div>
       <div className={`insp-v${empty ? " insp-empty" : ""}`}>{empty ? "—" : value}</div>
@@ -92,7 +103,7 @@ export function Head({
       <div className="insp-sub">
         {kind === "room" ? "" : `${kind.toUpperCase()} · `}
         {sub}
-        {zoneId ? ` · from ${zoneId}` : ""}
+        {zoneId ? ` · from ${zoneId.replace("zone-", "plan ")}` : ""}
       </div>
       {children}
     </div>

@@ -161,7 +161,7 @@ export function RlsSetPanel({
         <button
           className={`chip${planHidden(tool) ? "" : " on"}`}
           disabled={!layout}
-          title="Show or fold away the plan, to give the sheets the whole zone"
+          title="Show or fold away the plan, to give the sheets all the space"
           onClick={() => {
             setFolded(false);
             patchZoneRls(zoneId, { ...tool, planCollapsed: !tool.planCollapsed });

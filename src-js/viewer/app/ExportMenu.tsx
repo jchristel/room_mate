@@ -119,11 +119,11 @@ export function ExportMenu({
       : `Export SVGs: ${chosen.length} of ${offered.length}`;
 
   return (
-    <DropMenu label={label} title="Export levels as SVG files, drawn with this zone's layers">
+    <DropMenu label={label} title="Export levels as SVG files, drawn with this plan's layers">
       <div className="menu-head">
         <div className="fields-actions">
-          <a onClick={() => setExcluded(new Set())}>Select all</a>
-          <a onClick={() => setExcluded(new Set(offered.map((l) => l.id)))}>Select none</a>
+          <button type="button" onClick={() => setExcluded(new Set())}>Select all</button>
+          <button type="button" onClick={() => setExcluded(new Set(offered.map((l) => l.id)))}>Select none</button>
         </div>
         <button className="ctl export-run" disabled={!payload || !chosen.length || busy} onClick={() => void run()}>
           {busy ? label : `Export ${chosen.length} level${chosen.length === 1 ? "" : "s"}`}

@@ -16,9 +16,11 @@ export interface SheetsProps {
   onMoveViewports(body: ViewportMovesBody): void;
   /** Save the headings the 3D views were aimed along (`POST .../cameras`); the server works out what each hides again. */
   onAimCameras(body: CameraAimsBody): void;
+  /** Told whether there are moves or directions not yet saved, so the page can ask before they are lost. */
+  onDirty(dirty: boolean): void;
 }
 
-export function TaskSheets({ task, busy, onMoveViewports, onAimCameras }: SheetsProps) {
+export function TaskSheets({ task, busy, onMoveViewports, onAimCameras, onDirty }: SheetsProps) {
   const t = task;
   // centres a person has dragged and not saved, by viewport key; gone when the task is read again
   const [draft, setDraft] = useState<Centres>(new Map());
@@ -34,6 +36,11 @@ export function TaskSheets({ task, busy, onMoveViewports, onAimCameras }: Sheets
     setOnto(new Map());
     setAims(new Map());
   }, [t.id, t.updated_at]);
+  const unsaved = draft.size + aims.size + onto.size + gone.size > 0;
+  useEffect(() => {
+    onDirty(unsaved);
+    return () => onDirty(false);
+  }, [unsaved, onDirty]);
   const previews = taskSheetPreviews(t, draft, aims, onto);
   const fit = sheetStatus(t, draft, aims, onto);
   // only a task still waiting in the queue: a session holds the others and a finished one is history

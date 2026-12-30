@@ -29,7 +29,7 @@ export function SelectionFilter({ zone }: { zone: ZoneRow }) {
   const on = KINDS.filter((k) => zone.pickable[k.kind]).length;
 
   return (
-    <DropMenu label={`Select: ${on}`} title="Which kinds a click in this zone can select">
+    <DropMenu label={`Select: ${on}`} title="Which kinds a click on this plan can select">
       {KINDS.map((k) => (
         <label key={k.kind}>
           <input

@@ -45,6 +45,7 @@ export function BlueprintAuditSection({
       <Row>
         <Field label="in place within (mm)">
           <NumberInput
+            required
             text={place}
             size={6}
             placeholder={String(DEFAULT_PLACE_TOLERANCE_MM)}
@@ -57,6 +58,7 @@ export function BlueprintAuditSection({
         </Field>
         <Field label="same item within (mm)">
           <NumberInput
+            required
             text={near}
             size={6}
             placeholder={String(DEFAULT_NEAR_TOLERANCE_MM)}
@@ -69,6 +71,7 @@ export function BlueprintAuditSection({
         </Field>
         <Field label="facing agrees within (degrees)">
           <NumberInput
+            required
             text={turn}
             size={5}
             placeholder={String(DEFAULT_TURN_TOLERANCE_DEG)}

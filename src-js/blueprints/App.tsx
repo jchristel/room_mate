@@ -18,6 +18,7 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 
 import * as api from "./api.js";
+import { Nav } from "../ui/Nav.js";
 import { Assign } from "./Assign.js";
 import { leftText, movePlan } from "./approve.js";
 import { Compliance } from "./Compliance.js";
@@ -31,6 +32,8 @@ import { attentionReasons } from "./common.js";
 import { alignEdge, dominantAngle, rotatePoint } from "./boxEdit.js";
 import { sameItems } from "./draft.js";
 import { saveJson } from "../ui/file.js";
+import { Banners } from "../ui/Banner.js";
+import { useUnsavedGuard } from "../ui/unsaved.js";
 import { fileNameFor, toFile, type Imported } from "./exchange.js";
 import { pt, type Pt } from "./geometry.js";
 import { DEFAULT_TAG_FIELDS } from "./tagText.js";
@@ -75,6 +78,7 @@ export function App() {
 
   const revision = blueprint?.revisions.find((r) => r.number === viewing) ?? null;
   const dirty = !!revision && !pendingView && (boxEdited !== null || !sameItems(draft, revision.items));
+  useUnsavedGuard(dirty);
   const summary = rows?.find((r) => r.id === blueprint?.id) ?? null;
   const stored = pendingView ?? revision;
   const content = stored && !pendingView && boxEdited ? { ...stored, outline: boxEdited.outline, doors: boxEdited.doors } : stored;
@@ -326,13 +330,7 @@ export function App() {
             </option>
           ))}
         </select>
-        <div className="links">
-          <a href="/">viewer</a>
-          <a href="/tasks/">tasks</a>
-          <a href="/library/">library</a>
-          <a href="/reports/">reports</a>
-          <a href="/settings/">settings</a>
-        </div>
+        <Nav current="blueprints" />
       </header>
 
       <div className="page" style={{ "--left-w": `${leftW}px`, "--right-w": `${rightW}px` } as CSSProperties}>
@@ -374,8 +372,7 @@ export function App() {
         ) : (
           <>
             <main>
-              {error ? <p className="banner error">{error}</p> : null}
-              {notice && !error ? <p className="banner">{notice}</p> : null}
+              <Banners error={error} notice={notice} onRetry={error && /failed to fetch/i.test(error) ? () => location.reload() : undefined} />
               {blueprint && summary && summary.sheets === 0 ? (
                 <p className="banner attention">
                   This blueprint has {attentionReasons(summary)[0]}. It still assigns and populates rooms, but a task cannot create sheets from it.
@@ -431,6 +428,7 @@ export function App() {
                     </button>
                     <button
                       type="button"
+                      className="primary"
                       disabled={dirty}
                       title={dirty ? "Save the changes first" : "What this revision would change in the rooms it is assigned to; approve it to update or populate them"}
                       onClick={() => setUpdating(true)}
@@ -440,7 +438,7 @@ export function App() {
                     {dirty ? (
                       <span className="dirty">
                         Unsaved changes
-                        <button type="button" disabled={busy} onClick={() => void save()}>
+                        <button type="button" className="primary" disabled={busy} onClick={() => void save()}>
                           Save as new revision
                         </button>
                         <button type="button" disabled={busy} onClick={() => { setDraft(revision?.items ?? []); setBoxEdited(null); setAligning(false); }}>
@@ -500,7 +498,7 @@ export function App() {
                   <ItemTable items={items} selected={selected} onSelect={select} typeCodeProperty={typeCodeProperty} />
                 </>
               ) : (
-                <p className="hint empty">{rows?.length ? "Choose a blueprint on the left." : "Make a blueprint from a room, or import one."}</p>
+                <p className="hint empty">{rows?.length ? "Choose a blueprint on the left." : rows ? "No blueprints yet. Make one in Revit with the Blueprint button, or import one here." : ""}</p>
               )}
             </main>
 

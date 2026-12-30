@@ -34,6 +34,8 @@ export interface CheckDef {
   desc: string;
   columns: string[];
   options: CheckOption[];
+  /** It compares against reference data, so with no source configured it has checked nothing. */
+  needsReference?: boolean;
   /** What this check deliberately does not call a finding. */
   foot: string;
   rows: (data: ValidationResponse) => CheckRow[];
@@ -257,6 +259,7 @@ export const CHECKS: CheckDef[] = [
   {
     id: "reference",
     label: "Reference data check",
+    needsReference: true,
     desc: "Rooms and reference records that do not line up: missing keys, duplicates, and each side's unmatched rows.",
     columns: ["Source", "Room", "Link value", "Finding"],
     options: [{ id: "phase", label: "Include the phase disagreement", on: true }],

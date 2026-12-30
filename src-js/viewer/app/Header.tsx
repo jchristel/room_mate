@@ -8,6 +8,7 @@
 // selection because `value` is controlled, so those guards went.
 
 import { buildingLabel, type Scope } from "../scope.js";
+import { Nav } from "../../ui/Nav.js";
 import { setScope } from "./poll.js";
 import { Search } from "./Search.js";
 import { addZone, MAX_ZONES, removeZone, setLinkViews } from "./store.js";
@@ -31,7 +32,7 @@ export function Header() {
 
   return (
     <header>
-      <h1>Room Plan</h1>
+      <h1>Viewer</h1>
       <select
         className={`picker${projects.length ? "" : " hidden"}`}
         id="projectSelect"
@@ -76,27 +77,21 @@ export function Header() {
           </option>
         ))}
       </select>
-      <button className="ctl" title="Add a zone" disabled={zones.length >= MAX_ZONES} onClick={addZone}>
-        + zone
+      <button className="ctl" title="Add another plan beside this one" disabled={zones.length >= MAX_ZONES} onClick={addZone}>
+        + plan
       </button>
-      <button className="ctl" title="Remove the last zone" disabled={zones.length <= 1} onClick={removeZone}>
-        &minus; zone
+      <button className="ctl" title="Remove the last plan" disabled={zones.length <= 1} onClick={removeZone}>
+        &minus; plan
       </button>
       <button
         className={`ctl${linkViews ? " on" : ""}`}
-        title="Sync zoom/pan across all zones"
+        title="Sync zoom/pan across all plans"
         onClick={() => setLinkViews(!linkViews)}
       >
         Link views: {linkViews ? "on" : "off"}
       </button>
       <Search />
-      <div className="links">
-        <a href="/blueprints/">blueprints</a>
-        <a href="/tasks/">tasks</a>
-        <a href="/library/">library</a>
-        <a href="/reports/">reports</a>
-        <a href="/settings/">settings</a>
-      </div>
+      <Nav current="viewer" />
     </header>
   );
 }

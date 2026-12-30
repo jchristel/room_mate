@@ -9,7 +9,9 @@
 import { useCallback, useEffect, useState } from "react";
 
 import * as api from "./api.js";
+import { Nav } from "../ui/Nav.js";
 import { persistSelection, seedProjectId } from "../ui/common.js";
+import { Banners } from "../ui/Banner.js";
 import { RulesTab } from "./RulesTab.js";
 import { SheetsTab } from "./SheetsTab.js";
 import type { ProjectRow, RoomRow } from "./types.js";
@@ -85,17 +87,10 @@ export function App() {
             Tag rules
           </button>
         </div>
-        <div className="links">
-          <a href="/">viewer</a>
-          <a href="/blueprints/">blueprints</a>
-          <a href="/tasks/">tasks</a>
-          <a href="/reports/">reports</a>
-          <a href="/settings/">settings</a>
-        </div>
+        <Nav current="library" />
       </header>
       <div className="body">
-        {error ? <p className="banner error">{error}</p> : null}
-        {notice && !error ? <p className="banner">{notice}</p> : null}
+        <Banners error={error} notice={notice} onRetry={error && /failed to fetch/i.test(error) ? () => location.reload() : undefined} />
         {projectId ? (
           tab === "sheets" ? (
             <SheetsTab project={projectId} rooms={rooms} onError={onError} onNotice={onNotice} />
@@ -103,7 +98,7 @@ export function App() {
             <RulesTab project={projectId} onError={onError} onNotice={onNotice} />
           )
         ) : (
-          <p className="hint empty">No project.</p>
+          <p className="hint empty">{error ? "" : "No project on this server yet."}</p>
         )}
       </div>
     </>

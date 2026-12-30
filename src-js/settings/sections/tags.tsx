@@ -13,8 +13,8 @@ import { Block, entityListId, Field, OptionalColour, Warn } from "../fields.js";
 import { StringList } from "../stringList.js";
 import type { ElementTags, Settings, TagSettings } from "../types.js";
 
-const INK = "#222222";
-const ACCENT = "#c8102e";
+const INK = "#1f2421";
+const ACCENT = "#9c4719";
 
 const ENTITIES: readonly { key: keyof ElementTags; label: string; fallback: string; placeholder: string }[] = [
   { key: "ffe", label: "FF&E", fallback: INK, placeholder: "ItemCode" },
@@ -62,12 +62,14 @@ export function TagsSection({
             <div className="tag-colours">
               <OptionalColour
                 value={tag.primary}
+                label={`${e.key} tag first line colour`}
                 fallback={e.fallback}
                 title="The first line of the tag."
                 onChange={(primary) => editTag(e.key, (t) => ({ ...t, primary }))}
               />
               <OptionalColour
                 value={tag.secondary}
+                label={`${e.key} tag other lines colour`}
                 fallback={e.fallback}
                 title="The lines stacked under the first. Follows the first colour while unset."
                 onChange={(secondary) => editTag(e.key, (t) => ({ ...t, secondary }))}

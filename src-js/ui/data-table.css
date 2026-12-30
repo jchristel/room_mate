@@ -4,13 +4,13 @@
 
 .dataBar {
   flex: 0 0 auto; display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem;
-  padding: 0.3rem 1.25rem; font-size: 0.7rem; letter-spacing: 0.06em;
+  padding: 0.3rem 1.25rem; font-size: 0.72rem;
   border-bottom: 1px solid var(--rule);
 }
 .dataBar label { cursor: pointer; }
-.dataBar .count { margin-left: auto; color: var(--accent); font-size: 0.66rem; }
+.dataBar .count { margin-left: auto; color: var(--accent); font-size: 0.72rem; }
 .dataBar button {
-  font-family: var(--mono); font-size: 0.66rem; background: var(--paper);
+  font-family: var(--mono); font-size: 0.72rem; background: var(--paper);
   color: var(--ink); border: 1px solid var(--ink); padding: 0.15rem 0.4rem; cursor: pointer;
 }
 .dataBar button:disabled { opacity: 0.45; cursor: default; }
@@ -20,7 +20,7 @@
 
 /* table-layout:fixed is load-bearing for the rooms grid's windowing: content-derived widths would jitter as rows swap in
    and out, since only the visible slice is ever measured. */
-.dataTable { border-collapse: collapse; table-layout: fixed; font-size: 0.68rem; }
+.dataTable { border-collapse: collapse; table-layout: fixed; font-size: 0.7rem; }
 .dataTable th, .dataTable td {
   width: 8rem; max-width: 8rem; padding: 0.15rem 0.4rem; text-align: left;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -29,14 +29,22 @@
 .dataTable td { border-bottom: 1px solid var(--rule); }
 .dataTable thead th {
   position: sticky; background: var(--paper); z-index: 2;
-  font-weight: 600; text-transform: uppercase; font-size: 0.6rem;
-  letter-spacing: 0.06em; cursor: pointer; user-select: none;
+  font-weight: 600; text-transform: uppercase; font-size: 0.7rem;
+  letter-spacing: 0.04em; user-select: none;
 }
 .dataTable thead tr:first-child th { top: 0; }
-.dataTable thead th.sorted::after { content: " ▾"; color: var(--accent); }
-.dataTable thead th.sorted.asc::after { content: " ▴"; }
-.dataTable thead tr.filters th { cursor: default; font-weight: normal; text-transform: none; }
+.dataTable thead th button.sort {
+  display: block; width: 100%; padding: 0; min-height: 1.5rem; background: none; border: 0; cursor: pointer;
+  font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; text-align: left;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.dataTable thead th.sorted button.sort::after { content: " ▾"; color: var(--accent); }
+.dataTable thead th.sorted.asc button.sort::after { content: " ▴"; }
+.dataTable thead tr.filters th { font-weight: normal; text-transform: none; }
 .dataTable tbody tr { cursor: pointer; }
+.dataTable tbody tr:focus-visible { outline-offset: -2px; }
+.dataTable tbody td { line-height: 1.25rem; padding-top: 0; padding-bottom: 0; height: 1.5rem; }
+.dataTable tbody tr.none td { cursor: default; max-width: none; color: var(--muted); }
 .dataTable tbody tr:hover td { background: var(--fill); }
 /* The selected row, however it was selected: a tint AND a rule, because the tint alone is lost under the hover state and
    the rule alone is lost among many columns of hairlines. A flagged cell keeps its own background. */
@@ -45,9 +53,9 @@
 .dataTable tbody tr.selected td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 .dataTable td.err { color: var(--accent); font-weight: 600; background: color-mix(in srgb, var(--error) 45%, transparent); }
 .dataTable tr.spacer td { padding: 0; border: none; }
-.dataTable tr.excluded td { opacity: 0.5; }
+.dataTable tr.excluded td { color: var(--muted); text-decoration: line-through; }
 .dataTable thead tr.filters input {
-  font-family: var(--mono); font-size: 0.62rem; width: 100%;
+  font-family: var(--mono); font-size: 0.7rem; width: 100%; min-height: 1.5rem;
   background: var(--paper); color: var(--ink);
   border: 1px solid var(--rule); padding: 0.1rem 0.2rem;
 }

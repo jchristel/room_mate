@@ -7,6 +7,7 @@
 // Colour modes of their own rather than a `ColourPlan`, for the reason tasks are one: neither is a property of a room.
 // By model and room id, because a room id is unique only within a model.
 
+import { STATUS_COLOUR } from "../ui/status.js";
 import { NO_DATA_COLOUR } from "./colour.js";
 import type { Room } from "../renderer/types.js";
 
@@ -18,8 +19,8 @@ export type DocumentsPlan = typeof SHEETS_PLAN | typeof BLUEPRINT_PLAN;
 export const isDocumentsPlan = (name: string | null): name is DocumentsPlan => name === SHEETS_PLAN || name === BLUEPRINT_PLAN;
 
 export const DOCUMENTS_KEY: Readonly<Record<DocumentsPlan, { colour: string; has: string; none: string }>> = {
-  [SHEETS_PLAN]: { colour: "#1a9850", has: "Has a sheet", none: "No sheet" },
-  [BLUEPRINT_PLAN]: { colour: "#2c7fb8", has: "Has a blueprint", none: "No blueprint" },
+  [SHEETS_PLAN]: { colour: STATUS_COLOUR.good, has: "Has a sheet", none: "No sheet" },
+  [BLUEPRINT_PLAN]: { colour: STATUS_COLOUR.waiting, has: "Has a blueprint", none: "No blueprint" },
 };
 
 export interface RoomDocument {

@@ -184,7 +184,7 @@ export function OpenZonePanel({ zone }: { zone: ZoneRow }) {
         <strong>Stack view</strong>
         {kindSelect}
         <button className="ctl" onClick={() => setZoneEditMode(zoneId, false)} title="Leave the editor (Esc)">
-          Done
+          Close
         </button>
         {connections.error ? <span className="routeNotice">Could not read the saved connections: {connections.error}</span> : null}
         <StackPanel zone={zone} />
@@ -329,7 +329,7 @@ export function OpenZonePanel({ zone }: { zone: ZoneRow }) {
         {edit.id ? "Cancel edit" : "Clear"}
       </button>
       <button className="ctl" onClick={() => setZoneEditMode(zoneId, false)} title="Leave the editor (Esc)">
-        Done
+        Close
       </button>
       {edit.error ? <span className="routeNotice">{edit.error}</span> : null}
       {connections.error ? <span className="routeNotice">Could not read the saved connections: {connections.error}</span> : null}

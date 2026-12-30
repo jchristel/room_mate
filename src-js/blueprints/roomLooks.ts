@@ -6,6 +6,8 @@
 // a colour: green for a match, yellow for a moved item, red for a mismatch, a red OUTLINE for an item with nothing in the room,
 // grey for what the audit does not judge.
 
+import { STATUS_COLOUR } from "../ui/status.js";
+
 export interface ViewVerdict {
   kind: string;
   item_id?: string;
@@ -66,11 +68,11 @@ export interface AuditView {
 export type Look = "match" | "moved" | "mismatch" | "unjudged" | "missing";
 
 export const LOOK_COLOUR: Readonly<Record<Look, string>> = {
-  match: "#1a9850",
-  moved: "#fee08b",
-  mismatch: "#d73027",
+  match: STATUS_COLOUR.good,
+  moved: STATUS_COLOUR.middling,
+  mismatch: STATUS_COLOUR.bad,
   unjudged: "#b8b2a2",
-  missing: "#d73027",
+  missing: STATUS_COLOUR.bad,
 };
 
 export const LOOK_LABEL: Readonly<Record<Look, string>> = {

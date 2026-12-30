@@ -24,7 +24,7 @@ import { RoutesPanel } from "./RoutesPanel.js";
 import { SavedRoutesLayer } from "./SavedRoutesLayer.js";
 import { Inspector } from "./inspector/Inspector.js";
 import { PickList } from "./PickList.js";
-import { startPolling } from "./poll.js";
+import { startPolling, tick } from "./poll.js";
 import { useViewer } from "./useViewer.js";
 import { Zone } from "./Zone.js";
 
@@ -37,12 +37,26 @@ export function App() {
   // double the request rate against a server this page polls every 2s.
   useEffect(() => startPolling(), []);
 
-  const { zones } = useViewer();
+  const { zones, status, payload, updatedAt } = useViewer();
 
   return (
     <>
       <SavedRoutesLayer />
-      <Header />
+      <div id="topBand">
+        <Header />
+        {/* Always in the page, so the text put into it is announced. */}
+        <div role="alert">
+          {status === "connection lost" ? (
+            <p className="lostBanner">
+              Cannot reach the RoomMate server.{" "}
+              {payload && updatedAt ? `The plan shows data received at ${updatedAt.toLocaleTimeString()} and may be out of date.` : "Check that it is running."}
+              <button type="button" className="ctl" onClick={() => void tick()}>
+                Try again
+              </button>
+            </p>
+          ) : null}
+        </div>
+      </div>
       <div id="mainRow">
         {/* Left of the plan: the connections table while an editor is open and the
             saved routes while a route tool is and

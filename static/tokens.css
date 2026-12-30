@@ -14,10 +14,14 @@
   --rule: #cfc7b4;
   --fill: #e4ddc9;
   --fill-hover: #d4c9a8;
-  --accent: #b4541f;
+  --accent: #9c4719;
   --error: #c98c86;
   /* a warning or an error a person must act on: text, borders and strokes. --error is the soft fill behind one. */
-  --danger: #c0392b;
-  --ok: #5a7a4f;
+  --danger: #a93226;
+  --ok: #4a6840;
+  --warn: #7a5200;
+  --bg: var(--paper);
+  /* Secondary text. A colour, not an opacity: faded ink fell under 4.5:1 on the fills. */
+  --muted: #55584f;
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, monospace;
 }

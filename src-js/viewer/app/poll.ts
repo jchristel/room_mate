@@ -35,6 +35,7 @@ import { abortStaleLayers, pollLayers } from "./layers.js";
 import { keepBuilding, keepMilestone, resolveProject, roomsUrl, type Scope } from "../scope.js";
 import { elementUrl, visibleStoreys } from "../elementUrls.js";
 import { Serial, coalesced } from "../serial.js";
+import { pollWhileVisible } from "../../ui/poll.js";
 
 const TICK_MS = 2000;
 
@@ -252,6 +253,5 @@ function storeysKey() {
  *  and a loop without cleanup would double the request rate. */
 export function startPolling(): () => void {
   void tick();
-  const id = setInterval(() => void tick(), TICK_MS);
-  return () => clearInterval(id);
+  return pollWhileVisible(() => void tick(), TICK_MS);
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildColumns, buildCsv, columnGroups, computeRows, csvEscape, visibleColumns } from "./grid.js";
+import { buildColumns, buildCsv, columnGroups, computeRows, csvEscape, visibleColumns, displayValue, redundantColumns } from "./grid.js";
 import type { Room } from "../renderer/types.js";
 
 const room = (id: string, name: string, level: string, props: Record<string, string> = {}, extra = {}): Room =>
@@ -128,5 +128,20 @@ describe("csv", () => {
 
   it("is empty with no columns", () => {
     expect(buildCsv(payload.rooms, [])).toBe("");
+  });
+});
+
+describe("what the table shows", () => {
+  it("rounds a measurement's tail and leaves a room number alone", () => {
+    expect(displayValue("14.9671295558")).toBe("14.97");
+    expect(displayValue("01.020")).toBe("01.020");
+    expect(displayValue("None")).toBe("");
+  });
+
+  it("drops columns that are empty everywhere or repeat the name", () => {
+    const rooms = [{ id: "1", name: "Kitchen" }] as never;
+    const col = (key: string, value: string) => ({ key, label: key, source: "model", get: () => value });
+    const cols = [col("$name", "Kitchen"), col("p:Name", "Kitchen"), col("p:Note", "None"), col("p:Area", "12")];
+    expect([...redundantColumns(rooms, cols)]).toEqual(["p:Name", "p:Note"]);
   });
 });

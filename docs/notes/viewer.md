@@ -299,4 +299,7 @@ reopen it are in STRATEGY-BROWSER.md's "UI growth" — read that before proposin
 Leptos or Dioxus again.
 
 **The view is remembered per project (2026-12-13).** `app/viewMemory.ts` (pure, tested) and `app/remember.ts` keep, in `localStorage` under `viewer-view:<project>`, how many zones there are and for each its level, colour plan, layers, rooms/labels/tags, what a click can reach (`pickable`), the areas overlay, the spaces model and the FF&E models switched off, plus what the room panel lists. A tool (route, reach, zone editor, blueprint, RLS), the selection and the pan and zoom are not kept. Restore runs after `loadAppearance` (which gives every zone the project's default colour plan) so the remembered plan wins, ignores anything it cannot read, and a colour plan the project no longer offers falls back to the default. A zone does not write its level back while there are no levels yet (`Zone.tsx`), which would otherwise erase the restored one. Driven in headless Chromium on a House A copy (two zones on two levels and a colour plan survived a trip to the blueprints page and back); layers and pickable are covered by the unit test only.
-
+- **The viewer's narrow and keyboard behaviour** (2026-12-30, driven in Chromium with touch emulation, not on a touch device): a zone toolbar under
+  `COMPACT_BELOW_PX` folds Areas, Distance, Blueprint, RLS and Connections into one **Tools** menu (`ZoneTools`). The plan takes arrows, `+`, `-` and
+  `0`, and two fingers zoom it (`wirePlanGestures`). The rooms table leaves out columns that are empty for every room or repeat the level or name, and
+  rounds long decimals on screen only (`redundantColumns`, `displayValue`). A failed poll shows a banner above the zones with the time of the last data.

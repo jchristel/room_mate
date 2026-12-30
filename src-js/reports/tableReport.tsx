@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { apiGet, apiSend } from "../ui/common.js";
+import { explain } from "../ui/Banner.js";
 import { downloadCsv } from "./csv.js";
 import { entityById, ROOM_COLUMNS } from "./reportTypes.js";
 import { fromWire, group, toWire, type Group } from "./filter.js";
@@ -337,7 +338,7 @@ export function TableReport({ projectId, entityId, byRoom, saved, onSaved }: Pro
           </button>
         </div>
 
-        {error && <p className="msg err">{error}</p>}
+        {error && <p className="msg err" role="alert">{explain(error)}</p>}
         {state === "empty" && (
           <div className="note">
             No {entity.many} have ever been pushed for this project. That is not an empty result — nobody has run the
@@ -356,8 +357,8 @@ export function TableReport({ projectId, entityId, byRoom, saved, onSaved }: Pro
               <thead>
                 <tr>
                   {report.columns.map((c, i) => (
-                    <th key={`${c.name}-${i}`} className={c.side === "room" ? "" : "edge"}>
-                      {c.name}
+                    <th key={`${c.name}-${i}`} scope="col" className={c.side === "room" ? "" : "edge"}>
+                      {columnLabel(c.name)}{" "}
                       <span className="agg">{c.side}</span>
                     </th>
                   ))}
@@ -379,6 +380,9 @@ export function TableReport({ projectId, entityId, byRoom, saved, onSaved }: Pro
     </>
   );
 }
+
+/** The server's own keys for identity columns, as words. Any other column is a property's own name. */
+const columnLabel = (name: string): string => ({ $id: "Id", $name: "Name", $type_name: "Type", $category: "Category" })[name] ?? name;
 
 function initialForm(entityId: string, byRoom: boolean): FormState {
   const entity = entityById(entityId);

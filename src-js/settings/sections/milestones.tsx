@@ -7,7 +7,8 @@
 // five. That is not a display gap; it is data loss, and it is why this page
 // holds the whole object and sends it back.
 
-import { Block, ListControls, Row, RowHead, TextInput } from "../fields.js";
+import { useContext } from "react";
+import { Block, ListControls, RemovingContext, Row, RowHead, TextInput } from "../fields.js";
 import type { Milestone, ModelSnapshots, Settings } from "../types.js";
 
 /** Every per-model pin map on a milestone, in the order the entities shipped. */
@@ -23,6 +24,9 @@ const PIN_MAPS = [
 ] as const;
 
 type PinMap = (typeof PIN_MAPS)[number][0];
+
+/** A snapshot's stamp to the second: the microseconds tell a person nothing. The stored value is unchanged. */
+const stamp = (taken_at: string): string => taken_at.slice(0, 19).replace("T", " ");
 
 export function MilestonesSection({
   settings,
@@ -107,6 +111,7 @@ function MilestoneRows({
   onChange: (next: Milestone) => void;
   onList: (next: Milestone[]) => void;
 }) {
+  const removing = useContext(RemovingContext);
   const setPin = (map: PinMap, model: string, taken_at: string) => {
     const pins = { ...milestone[map] };
     if (taken_at === "") delete pins[model];
@@ -121,6 +126,7 @@ function MilestoneRows({
         <span>name</span>
         <TextInput
           value={milestone.name}
+          label={`Milestone ${index + 1} name`}
           size={18}
           placeholder="Design Freeze"
           onChange={(name) => onChange({ ...milestone, name })}
@@ -128,6 +134,7 @@ function MilestoneRows({
         <span>date</span>
         <input
           type="date"
+          aria-label={`Milestone ${index + 1} date`}
           value={/^\d{4}-\d{2}-\d{2}$/.test(milestone.date) ? milestone.date : ""}
           onChange={(ev) => onChange({ ...milestone, date: ev.target.value })}
         />
@@ -144,6 +151,7 @@ function MilestoneRows({
             <span>{source}</span>
             <select
               value={pinned}
+              aria-label={`${source} upload pinned to ${milestone.name || `milestone ${index + 1}`}`}
               onChange={(ev) => {
                 const pins = { ...milestone.reference_snapshots };
                 if (ev.target.value === "") delete pins[source];
@@ -154,13 +162,13 @@ function MilestoneRows({
               <option value="">— current {source} —</option>
               {snapshots.map((taken_at) => (
                 <option key={taken_at} value={taken_at}>
-                  {taken_at}
+                  {stamp(taken_at)}
                 </option>
               ))}
               {/* A pin whose snapshot is no longer stored stays visible and
                   removable rather than vanishing — removing it is the user's call. */}
               {pinned !== "" && !snapshots.includes(pinned) && (
-                <option value={pinned}>{pinned} (missing)</option>
+                <option value={pinned}>{stamp(pinned)} (missing)</option>
               )}
             </select>
           </Row>
@@ -178,31 +186,26 @@ function MilestoneRows({
         </Row>
       )}
       {models?.map((model) => (
-        <Row key={model.id}>
-          <RowHead>↳</RowHead>
-          <span>
-            {model.name} ({model.id})
-          </span>
+        <fieldset className="pins" key={model.id}>
+          <legend title={model.id}>{model.name}</legend>
           {PIN_MAPS.map(([map, label]) => {
             const pinned = milestone[map][model.id] ?? "";
             return (
-              <label className="field" key={map} title={`${label} snapshot pinned to this milestone`}>
-                {label}
+              <label key={map} title={`${label} snapshot pinned to this milestone`}>
+                <span>{label}</span>
                 <select value={pinned} onChange={(ev) => setPin(map, model.id, ev.target.value)}>
-                  <option value="">—</option>
+                  <option value="">not pinned</option>
                   {model.snapshots.map((taken_at) => (
                     <option key={taken_at} value={taken_at}>
-                      {taken_at}
+                      {stamp(taken_at)}
                     </option>
                   ))}
-                  {pinned !== "" && !model.snapshots.includes(pinned) && (
-                    <option value={pinned}>{pinned} (missing)</option>
-                  )}
+                  {pinned !== "" && !model.snapshots.includes(pinned) && <option value={pinned}>{stamp(pinned)} (missing)</option>}
                 </select>
               </label>
             );
           })}
-        </Row>
+        </fieldset>
       ))}
 
       {/* Pins for models the server has no data for any more: shown, not hidden
@@ -213,11 +216,18 @@ function MilestoneRows({
           .map(([model, taken_at]) => (
             <Row key={`${map}:${model}`}>
               <RowHead>↳</RowHead>
-              <span>
-                {label}: {model} → {taken_at} (no stored data for this model)
+              <span className="stale-pin">
+                The {label} pin for <b>{model}</b> ({stamp(taken_at)}) has no stored data, so this milestone shows none of that model&apos;s {label}.
               </span>
-              <button type="button" className="action icon" title="remove pin" onClick={() => setPin(map, model, "")}>
-                ✕
+              <button
+                type="button"
+                className="action"
+                onClick={() => {
+                  removing();
+                  setPin(map, model, "");
+                }}
+              >
+                Remove stale pin
               </button>
             </Row>
           )),
