@@ -206,8 +206,7 @@ check box and a **Select panels** button: a tree of every panel family and type 
 - **duHast's window reader needs to be told to measure a panel.** Its solid collector skips every solid whose `Id` is the invalid id, and
   a panel's solids all carry it, so all 17 of House A's panels measured as "no geometry". duHast now takes `include_solids_without_id`
   (default False, so nothing else changes) through `get_solids_from_geometry`, `get_oriented_bounding_box_from_family_instance` and
-  `populate_data_window_object`; `curtain_panels.to_window_data` passes True. **`duhast.lock` points at the branch commit of that
-  change until it is merged upstream: re-pin it to the merge commit** (a squash merge would leave the branch commit unreachable).
+  `populate_data_window_object`; `curtain_panels.to_window_data` passes True. It is merged into duHast's `net8DuHast` (PR #158, the branch this project pins), **not** the experimental `net10DuHast`, which does not have it; `duhast.lock` is at the merge commit.
 - Measured 2026-12-30 on House A (`Building_BF_Framing`, a live session on the Windows VM): 17 panels of two glazed types, windows
   46 -> 63 on the wire, the settings written, read back and cleared; with the duHast argument the doors (26), windows (48 read, 46 on the wire) and walls (190) came out as they were stored. **Not run in Revit:** the tree window and the Export window's new
   button (the code behind them is the tested part; WPF cannot be clicked from a batch session), a linked model that is read only, and
