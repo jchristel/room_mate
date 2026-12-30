@@ -39,7 +39,7 @@ that looks like a special case -- levels sent unconditionally, room references
 usually absent -- is that model being ordinary rather than exceptional.
 """
 
-from duHast.Revit.Windows.Export.to_data_window import get_all_window_data, populate_data_window_object
+from duHast.Revit.Windows.Export.to_data_window import get_all_window_data
 from duHast.Revit.Common.level_filter import get_level_id_values, is_on_levels
 from duHast.Revit.Levels.Export.to_data_level_building import get_all_level_data
 from duHast.Data.Objects.Collectors import data_window as dw
@@ -75,14 +75,15 @@ def _curtain_panel_data(selected_doc, phase_name, chosen, level_ids, return_valu
     read is counted and skipped, never raised, so one odd panel costs itself and not the model's windows."""
     category = BuiltInCategory.OST_CurtainWallPanels
     level_values = get_level_id_values(level_ids)
-    data, skipped = [], 0
+    data, skipped, last_error = [], 0, None
     for panel in curtain_panels.chosen_panels(selected_doc, chosen):
         if not is_on_levels(panel, level_values):
             continue
         try:
-            item = populate_data_window_object(selected_doc, panel)
-        except Exception:
+            item = curtain_panels.to_window_data(selected_doc, panel)
+        except Exception as e:
             item = None
+            last_error = str(e)
         if item is None:
             skipped += 1
         else:
@@ -91,7 +92,8 @@ def _curtain_panel_data(selected_doc, phase_name, chosen, level_ids, return_valu
     placements = opening_placements(selected_doc, phase_name, category)
     return_value.append_message(
         "{}: {} curtain panel(s) added to the windows{}".format(
-            selected_doc.Title, len(data), ", {} had no geometry to read and were left out".format(skipped) if skipped else ""))
+            selected_doc.Title, len(data), ", {} could not be read and were left out ({})".format(skipped, last_error or "no geometry")
+            if skipped else ""))
     return data, in_phase, placements
 
 

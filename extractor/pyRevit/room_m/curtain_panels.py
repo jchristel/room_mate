@@ -219,3 +219,105 @@ def chosen_panels(doc, chosen):
         if key is not None and key in chosen:
             out.append(panel)
     return out
+
+
+# -- reading a panel as a window --------------------------------------------------------------------------------------
+#
+# duHast's window reader (`populate_data_window_object`) cannot be handed a panel: its solid collector skips every
+# solid whose `Id` is the invalid element id, and the solids of a curtain panel all carry it (measured 2026-12-30 on
+# House A: 17 panels, every one solid, volume above zero, `Solid.Id` -1, so every one measured as "no geometry").
+# The body below is that reader with its box measured here, so the outline, levels, phases and properties come out the
+# same shape as a window's. The upstream fix is for `get_solids_from_geometry` to stop skipping them; when it lands
+# this can go back to calling the duHast function.
+
+
+def _solids(geometry, out):
+    from Autodesk.Revit.DB import GeometryInstance, Solid
+
+    for item in geometry:
+        if item is None:
+            continue
+        if isinstance(item, Solid):
+            if item.Volume > 0:
+                out.append(item)
+        elif isinstance(item, GeometryInstance):
+            placed = item.GetInstanceGeometry()
+            if placed is not None:
+                _solids(placed, out)
+    return out
+
+
+def oriented_box(panel, options):
+    """The box of the panel's solids in the panel's own axes with its placement on the box transform (the window
+    reader's convention, so a panel at an angle keeps its angle), or None when it has no solid."""
+    from Autodesk.Revit.DB import BoundingBoxXYZ, XYZ
+
+    geometry = panel.get_Geometry(options)
+    solids = _solids(geometry, []) if geometry is not None else []
+    if not solids:
+        return None
+    transform = panel.GetTransform()
+    inverse = transform.Inverse
+    low = [None, None, None]
+    high = [None, None, None]
+    for solid in solids:
+        for edge in solid.Edges:
+            for point in edge.Tessellate():
+                local = inverse.OfPoint(point)
+                for i, value in enumerate((local.X, local.Y, local.Z)):
+                    if low[i] is None or value < low[i]:
+                        low[i] = value
+                    if high[i] is None or value > high[i]:
+                        high[i] = value
+    if low[0] is None:
+        return None
+    box = BoundingBoxXYZ()
+    box.Transform = transform
+    box.Min = XYZ(low[0], low[1], low[2])
+    box.Max = XYZ(high[0], high[1], high[2])
+    return box
+
+
+def to_window_data(doc, panel):
+    """A duHast `DataWindow` for one curtain panel, or None when it has nothing to outline. The same fields
+    `populate_data_window_object` fills for a window, from the same helpers."""
+    from Autodesk.Revit.DB import BoundingBoxXYZ, BuiltInParameter, Options
+    from duHast.Data.Objects.Collectors import data_window as dWindow
+    from duHast.Revit.Common.Geometry.to_data_conversion import (
+        convert_bounding_box_to_flattened_2d_points,
+        convert_xyz_in_data_geometry_polygons,
+    )
+    from duHast.Revit.Exports.export_data import (
+        get_bounding_box_z_extents,
+        get_design_set_data,
+        get_instance_properties,
+        get_level_data,
+        get_model_data,
+        get_phasing_data,
+        get_room_calculation_point,
+        get_super_component_id,
+        get_type_properties,
+    )
+
+    opts = Options()
+    box = oriented_box(panel, opts)
+    if not isinstance(box, BoundingBoxXYZ):
+        return None
+    flat = convert_bounding_box_to_flattened_2d_points(box)
+    if len(flat.outer_loop) == 0:
+        return None
+    data = dWindow.DataWindow()
+    data.polygon = [convert_xyz_in_data_geometry_polygons(doc, flat)]
+    data.room_calculation_point = get_room_calculation_point(panel)
+    data.bounding_box_min_z, data.bounding_box_max_z = get_bounding_box_z_extents(panel, opts)
+    data.design_set_and_option = get_design_set_data(doc=doc, element=panel)
+    data.type_properties = get_type_properties(doc=doc, element=panel)
+    data.instance_properties = get_instance_properties(panel)
+    data.level = get_level_data(doc=doc, element=panel, built_in_parameter_def=BuiltInParameter.ASSOCIATED_LEVEL_OFFSET)
+    data.revit_model = get_model_data(doc=doc)
+    data.phasing = get_phasing_data(doc=doc, element=panel)
+    data.super_component_id = get_super_component_id(panel)
+    # a panel is not an opening of a room: Revit resolves no to/from room for it, and the server derives them
+    data.to_room = []
+    data.from_room = []
+    return data
