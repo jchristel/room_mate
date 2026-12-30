@@ -114,6 +114,7 @@ pub const TOOL_KINDS: &[(&str, Kind)] = &[
     ("get_pending_snapshot", Kind::Document),
     ("get_project_settings", Kind::Document),
     ("get_reach", Kind::Document),
+    ("get_field_of_view", Kind::Document),
     ("get_reference_snapshot", Kind::Document),
     ("get_saved_report", Kind::Document),
     ("get_saved_filter_set", Kind::Document),

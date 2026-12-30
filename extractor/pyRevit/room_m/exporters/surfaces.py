@@ -80,8 +80,12 @@ SurfaceExport = namedtuple(
         "data_type",
         "offset_parameter",
         "post_stream",
+        "extents",
     ],
 )
+# `extents` is optional: a function `doc -> {element id: (z_base, z_top_min, z_top_max)}` for the entity that carries heights
+# (walls), None for the ones that do not.
+SurfaceExport.__new__.__defaults__ = (None,)
 
 
 def export_model(spec, selected_doc, phase_name, return_value, level_ids=None):
@@ -123,6 +127,13 @@ def export_model(spec, selected_doc, phase_name, return_value, level_ids=None):
         # Read from Revit, not taken from the export: duHast carries this as a
         # rounded millimetre STRING. See `room_m.utils.surfaces`.
         offsets = host_offsets(selected_doc, spec.category, spec.offset_parameter)
+        # Where a wall's solid starts and ends, measured (`utils.surfaces.wall_extents`). A failure here costs the heights
+        # and not the export: the walls still arrive, with the heights absent (not known).
+        try:
+            extents = spec.extents(selected_doc) if spec.extents is not None else {}
+        except Exception as e:
+            extents = {}
+            return_value.append_message("{}: wall heights could not be read ({})".format(selected_doc.Title, e))
 
         element_data = spec.export(selected_doc, **level_kwargs(level_ids))
         level_data = get_all_level_data(selected_doc)
@@ -166,6 +177,7 @@ def export_model(spec, selected_doc, phase_name, return_value, level_ids=None):
         "levels": json_formatted_level,
         "allowed_ids": allowed_ids,
         "offsets": offsets,
+        "extents": extents,
     }
 
 

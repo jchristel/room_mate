@@ -39,6 +39,14 @@ class WallsOnTheWire(unittest.TestCase):
         out = post_surfaces.translate_surface(exported_wall(bounding_room_ids=[]), {})
         self.assertNotIn("bounds_rooms", out)
 
+    def test_the_measured_heights_ride_as_three_numbers_and_absent_means_not_measured(self):
+        out = post_surfaces.translate_surface(exported_wall(), {}, {"2610738": (0.5, 8.0, 9.5)})
+        self.assertEqual((0.5, 8.0, 9.5), (out["z_base"], out["z_top_min"], out["z_top_max"]))
+        for extents in (None, {}, {"someone else": (0.0, 1.0, 1.0)}):
+            out = post_surfaces.translate_surface(exported_wall(), {}, extents)
+            self.assertNotIn("z_base", out, "never a zero standing in for 'not measured'")
+            self.assertNotIn("z_top_max", out)
+
     def test_a_ceiling_or_floor_line_is_unchanged(self):
         out = post_surfaces.translate_surface(exported_wall(), {})
         self.assertEqual(

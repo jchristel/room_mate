@@ -26,6 +26,7 @@ pub mod comparison;
 pub mod connectivity;
 pub mod elevation_facing;
 pub mod entity_scope;
+pub mod field_of_view;
 pub mod geodesic;
 pub mod hosted_face;
 pub mod items;

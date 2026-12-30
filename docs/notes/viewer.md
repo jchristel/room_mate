@@ -87,6 +87,21 @@ The viewer draws it as a heat map (below).
   still gets a verdict. The grid's origin is a whole multiple of the spacing, so
   two reads at one spacing share cell edges.
 
+## Field of view: a fan of rays against the walls that span the eye
+
+`POST /projects/{id}/field-of-view` / `get_field_of_view` answers what an eye at a point can see at a height (`service::field_of_view`).
+
+- **A wall blocks only where its solid spans the eye's height.** The exporter measures `Surface::z_base`, `z_top_min` and `z_top_max` (feet
+  above the wall's level, from the geometry: 74 of House A's 190 walls have their top attached, so the parameters cannot say). The server puts
+  them on the eye's axis by the level elevations, so a balustrade does not hide a 1.7 m eye and a tall wall on the storey below can.
+- **The eye between a wall's lowest and highest top is answered as blocking and reported `uncertain`.** A wall pushed before the heights were
+  measured has none: it blocks on the eye's own storey and is counted in `walls_without_heights` (re-export walls).
+- **Doorways are open and windows are walls, both for the same reason: the footprint is the wall's underside.** A door is cut to the floor, so
+  the underside has a gap; a window is cut above it and leaves the underside whole.
+- **Not modelled:** furniture, columns that are not walls, shut doors, glass, anything above or below the eye. The method is a fan of rays,
+  so its error is the angle between them (720 by default).
+- **Not run in Revit or the viewer yet** unless the section below says otherwise.
+
 ## Linked models: one frame, one storey rule
 
 Both were reported as five separate viewer bugs on a large real project and are one cause each.

@@ -1,7 +1,7 @@
 //! roommate's MCP server: exposes the read side as MCP tools over stdio, one
 //! per existing HTTP read route -- `list_projects`, `list_buildings`,
 //! `get_rooms`, `get_validation`, `get_hierarchy_areas`, `get_adjacency`,
-//! `get_connectivity`, `get_reach`, `list_connections`, `get_stack_candidates`,
+//! `get_connectivity`, `get_reach`, `get_field_of_view`, `list_connections`, `get_stack_candidates`,
 //! `list_snapshots`, `get_latest_snapshot`, `get_pending_snapshot`,
 //! `list_milestones`, `compare_milestones`, `list_reference_snapshots`,
 //! `get_reference_snapshot`, `get_doors`, `get_windows`, `get_ffe`, `get_spaces`,
@@ -66,8 +66,8 @@ use roommate::filters_api;
 use roommate::mcp_bounds::{self, Detail, Page};
 use roommate::reports_api;
 use roommate::service::{
-    adjacency, areas, comparison, connectivity, items, milestones, openings, projects, reach, reference, reports,
-    rooms, snapshots, spaces, surfaces, validation, ServiceError,
+    adjacency, areas, comparison, connectivity, field_of_view, items, milestones, openings, projects, reach, reference,
+    reports, rooms, snapshots, spaces, surfaces, validation, ServiceError,
 };
 use roommate::settings_api::{self, SettingsError};
 use roommate::state::Shared;
