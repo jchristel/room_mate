@@ -24,6 +24,7 @@ import { AssignMany } from "./AssignMany.js";
 import { SearchBox } from "../ui/ListPane.js";
 import { matchesAll } from "../ui/match.js";
 import * as api from "./api.js";
+import { useFading } from "../ui/Banner.js";
 import * as adds from "./additions.js";
 import { adjust, describe, encode, keep, overrideFor, reset, sameOverrides } from "./overrides.js";
 import type { AssignmentRow, Blueprint, Finding, ItemAddition, ItemOverride, Mapping, ResolveResponse, RoomRow } from "./types.js";
@@ -142,6 +143,7 @@ export function Assign({ project, blueprint, revision, tagFields, onClose }: Ass
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  useFading(notice, setNotice);
 
   const bpEdges = (blueprint.revisions.find((r) => r.number === revision)?.outline.coarse.length ?? 0) || 0;
 
@@ -279,7 +281,7 @@ export function Assign({ project, blueprint, revision, tagFields, onClose }: Ass
         <div className="toolbar">
           <strong>{blueprint.name}</strong>
           <span className="sub">
-            r{revision} placed in {room ? room.name : "…"}
+            r{revision}{room ? ` placed in ${room.name}` : " · no room chosen yet"}
             {result ? ` · ${KIND_TEXT[result.fit.kind] ?? result.fit.kind}` : ""}
             {result ? ` · ${result.placements.length} items` : ""}
           </span>
@@ -331,27 +333,29 @@ export function Assign({ project, blueprint, revision, tagFields, onClose }: Ass
         ) : null}
         {many ? null : (
           <>
-        <h3>Room</h3>
+        <h2>Room</h2>
         {!rooms ? <p className="hint">Reading the rooms…</p> : null}
         <SearchBox value={filter} onChange={setFilter} placeholder="Filter rooms by name" label="Filter rooms" />
         <ul className="picklist">
           {shown.map((r) => (
             <li key={r.id}>
               <button type="button" className={room?.id === r.id ? "on" : ""} onClick={() => choose(r)}>
-                {assignedRoomIds.has(r.id) ? "● " : ""}
                 {r.name}
-                <span>{levels.get(r.level_id) ?? ""}</span>
+                <span>
+                  {levels.get(r.level_id) ?? ""}
+                  {assignedRoomIds.has(r.id) ? " · assigned" : ""}
+                </span>
               </button>
             </li>
           ))}
         </ul>
-        {rooms && rooms.length > shown.length ? <p className="hint">Showing {shown.length}; type to narrow. ● has an assignment.</p> : null}
+        {rooms && rooms.length > shown.length ? <p className="hint">Showing {shown.length}; type to narrow.</p> : null}
           </>
         )}
 
         {result && !many ? (
           <>
-            <h3>Mapping</h3>
+            <h2>Mapping</h2>
             <p className="sub">
               {result.fit.kind === "congruent" ? result.outline.fine.length : result.outline.coarse.length} room edges, {bpEdges} blueprint edges
               {result.fit.cost !== null ? ` · shape cost ${result.fit.cost.toFixed(2)}` : ""}
@@ -405,7 +409,7 @@ export function Assign({ project, blueprint, revision, tagFields, onClose }: Ass
               <p className="note">The room has a different number of edges, so nothing is placed until the edges are mapped by hand.</p>
             ) : null}
 
-            <h3>Findings</h3>
+            <h2>Findings</h2>
             {result.findings.length === 0 ? <p className="hint">None: nothing the room changes about the layout.</p> : null}
             <ul className="findings">
               {result.findings.map((f, i) => {
@@ -497,7 +501,7 @@ export function Assign({ project, blueprint, revision, tagFields, onClose }: Ass
               </p>
             ) : null}
 
-            <h3>Items only this room has</h3>
+            <h2>Items only this room has</h2>
             <p className="hint">A copy of a blueprint item on this room's own wall: the third guard for a column corner. It stays with this room and follows the blueprint if the item's type changes.</p>
             <div className="actions">
               <select aria-label="Item to copy" value={cloneOf} onChange={(e) => setCloneOf(e.target.value)}>
@@ -528,7 +532,7 @@ export function Assign({ project, blueprint, revision, tagFields, onClose }: Ass
               </ul>
             ) : null}
 
-            <h3>Assign</h3>
+            <h2>Assign</h2>
             <label className="stack">
               Note (optional)
               <input type="text" value={note} onChange={(e) => setNote(e.target.value)} />
@@ -542,7 +546,7 @@ export function Assign({ project, blueprint, revision, tagFields, onClose }: Ass
           </>
         ) : null}
 
-        <h3>Rooms with this blueprint</h3>
+        <h2>Rooms with this blueprint</h2>
         {ofBlueprint.length === 0 ? <p className="hint">None yet.</p> : null}
         <ul className="findings">
           {ofBlueprint.map((a) => (

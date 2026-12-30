@@ -53,6 +53,7 @@ export function HierarchySection({
               <span>code prop</span>
               <OptionalText
                 value={tier.code_property}
+                label={`Tier ${index + 1} code property`}
                 size={14}
                 list={propertyListId}
                 onChange={(value) => setTiers(tiers.map((t, i) => (i === index ? { ...t, code_property: value } : t)))}
@@ -60,6 +61,7 @@ export function HierarchySection({
               <span>name prop</span>
               <OptionalText
                 value={tier.name_property}
+                label={`Tier ${index + 1} name property`}
                 size={14}
                 list={propertyListId}
                 onChange={(value) => setTiers(tiers.map((t, i) => (i === index ? { ...t, name_property: value } : t)))}
@@ -101,6 +103,7 @@ export function HierarchySection({
                   <span>tier</span>
                   <TextInput
                     value={exclusion.tier}
+                    label={`Exclusion ${index + 1} tier`}
                     size={12}
                     onChange={(value) =>
                       setExclusions(exclusions.map((e, i) => (i === index && e.match === "group" ? { ...e, tier: value } : e)))
@@ -109,6 +112,7 @@ export function HierarchySection({
                   <span>value</span>
                   <TextInput
                     value={exclusion.value}
+                    label={`Exclusion ${index + 1} value`}
                     size={14}
                     onChange={(value) =>
                       setExclusions(exclusions.map((e, i) => (i === index && e.match === "group" ? { ...e, value } : e)))

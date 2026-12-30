@@ -59,7 +59,7 @@ describe("tier identity", () => {
   /** An undefined tier is a REAL group — the areas service treats the
    *  undefined bucket as one — so it is named, never blank. */
   it("names an undefined tier", () => {
-    expect(tierLabel(tier("Dept", "x", true))).toBe("(undefined)");
+    expect(tierLabel(tier("Dept", "x", true))).toBe("(unclassified)");
     expect(tierLabel(tier("Dept", "Medical"))).toBe("Medical");
     expect(tierLabel(undefined)).toBe("");
   });

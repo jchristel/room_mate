@@ -43,7 +43,7 @@ const QUALITATIVE_SCHEMES = [
   ["Paired", "Paired"],
 ] as const;
 
-const DEFAULT_BAND_COLOUR = "#b4541f";
+const DEFAULT_BAND_COLOUR = "#9c4719";
 
 /** A band bound as text: blank means an open end, and a half-typed "-" must read
  *  as no bound rather than as a lie that corrects itself on the next keystroke. */

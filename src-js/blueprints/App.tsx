@@ -18,6 +18,7 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 
 import * as api from "./api.js";
+import { Nav } from "../ui/Nav.js";
 import { Assign } from "./Assign.js";
 import { leftText, movePlan } from "./approve.js";
 import { Compliance } from "./Compliance.js";
@@ -31,6 +32,8 @@ import { attentionReasons } from "./common.js";
 import { alignEdge, dominantAngle, rotatePoint } from "./boxEdit.js";
 import { sameItems } from "./draft.js";
 import { saveJson } from "../ui/file.js";
+import { Banners, isUnreachable, useFading } from "../ui/Banner.js";
+import { useSaveShortcut, useUnsavedGuard } from "../ui/unsaved.js";
 import { fileNameFor, toFile, type Imported } from "./exchange.js";
 import { pt, type Pt } from "./geometry.js";
 import { DEFAULT_TAG_FIELDS } from "./tagText.js";
@@ -65,6 +68,8 @@ export function App() {
   const [boxEdited, setBoxEdited] = useState<{ outline: Outline; doors: BlueprintDoor[] } | null>(null);
   const [boxColour, setBoxColour] = useState(api.DEFAULT_BOX_COLOUR);
   const [aligning, setAligning] = useState(false);
+  // The box and the items as they were before each box change, newest last: one gesture, one step back.
+  const [steps, setSteps] = useState<{ draft: BlueprintItem[]; box: { outline: Outline; doors: BlueprintDoor[] } | null }[]>([]);
   const [panel, setPanel] = useState<Panel>("none");
   const [assigning, setAssigning] = useState(false);
   const [updating, setUpdating] = useState(false);
@@ -72,9 +77,11 @@ export function App() {
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useFading(notice, setNotice);
 
   const revision = blueprint?.revisions.find((r) => r.number === viewing) ?? null;
   const dirty = !!revision && !pendingView && (boxEdited !== null || !sameItems(draft, revision.items));
+  useUnsavedGuard(dirty);
   const summary = rows?.find((r) => r.id === blueprint?.id) ?? null;
   const stored = pendingView ?? revision;
   const content = stored && !pendingView && boxEdited ? { ...stored, outline: boxEdited.outline, doors: boxEdited.doors } : stored;
@@ -109,6 +116,7 @@ export function App() {
     setPendingView(null);
     setDraft(b.revisions.find((r) => r.number === n)?.items ?? []);
     setBoxEdited(null);
+    setSteps([]);
     setAligning(false);
     setSelected(new Set());
   }, []);
@@ -278,6 +286,7 @@ export function App() {
     const r = await api.reshape(projectId, { outline: content.outline, items: draft, doors: content.doors ?? [] }, wire);
     if (!r.ok) return setError(r.error);
     setError(null);
+    setSteps((s) => [...s, { draft, box: boxEdited }]);
     setDraft(r.value.items);
     setBoxEdited({ outline: r.value.outline, doors: r.value.doors ?? [] });
     setNotice(`The box has ${r.value.outline.coarse.length} nodes. Items kept their place in the room; save to keep it as a new revision.`);
@@ -293,9 +302,23 @@ export function App() {
       const [x, y] = rotatePoint([q.x, q.y], -angle);
       return { x, y };
     });
+    setSteps((s) => [...s, { draft, box: boxEdited }]);
     setBoxEdited({ outline: { coarse: turn(content.outline.coarse), fine: turn(content.outline.fine) }, doors: content.doors ?? [] });
     setNotice(`Turned the blueprint ${(-angle).toFixed(1)}° so its walls run along the axes. Nothing in it moved relative to the walls.`);
   };
+
+  const undoStep = () => {
+    const last = steps[steps.length - 1];
+    if (!last) return;
+    setSteps(steps.slice(0, -1));
+    setDraft(last.draft);
+    setBoxEdited(last.box);
+    setNotice("Undid the last box change.");
+  };
+
+  useSaveShortcut(() => {
+    if (!busy) void save();
+  });
 
   const select = (id: string | null, additive: boolean) => {
     if (id === null) return setSelected(new Set());
@@ -326,13 +349,7 @@ export function App() {
             </option>
           ))}
         </select>
-        <div className="links">
-          <a href="/">viewer</a>
-          <a href="/tasks/">tasks</a>
-          <a href="/library/">library</a>
-          <a href="/reports/">reports</a>
-          <a href="/settings/">settings</a>
-        </div>
+        <Nav current="blueprints" />
       </header>
 
       <div className="page" style={{ "--left-w": `${leftW}px`, "--right-w": `${rightW}px` } as CSSProperties}>
@@ -374,8 +391,7 @@ export function App() {
         ) : (
           <>
             <main>
-              {error ? <p className="banner error">{error}</p> : null}
-              {notice && !error ? <p className="banner">{notice}</p> : null}
+              <Banners error={error} notice={notice} onRetry={error && isUnreachable(error) ? () => location.reload() : undefined} />
               {blueprint && summary && summary.sheets === 0 ? (
                 <p className="banner attention">
                   This blueprint has {attentionReasons(summary)[0]}. It still assigns and populates rooms, but a task cannot create sheets from it.
@@ -431,6 +447,7 @@ export function App() {
                     </button>
                     <button
                       type="button"
+                      className="primary"
                       disabled={dirty}
                       title={dirty ? "Save the changes first" : "What this revision would change in the rooms it is assigned to; approve it to update or populate them"}
                       onClick={() => setUpdating(true)}
@@ -440,10 +457,10 @@ export function App() {
                     {dirty ? (
                       <span className="dirty">
                         Unsaved changes
-                        <button type="button" disabled={busy} onClick={() => void save()}>
+                        <button type="button" className="primary" disabled={busy} onClick={() => void save()}>
                           Save as new revision
                         </button>
-                        <button type="button" disabled={busy} onClick={() => { setDraft(revision?.items ?? []); setBoxEdited(null); setAligning(false); }}>
+                        <button type="button" disabled={busy} onClick={() => { setDraft(revision?.items ?? []); setBoxEdited(null); setSteps([]); setAligning(false); }}>
                           Discard
                         </button>
                       </span>
@@ -453,7 +470,7 @@ export function App() {
                     <div className="toolbar box-bar">
                       <strong>Box</strong>
                       <span className="sub">
-                        {content.outline.coarse.length} nodes · drag a node (Alt: no snap) · double-click the line to add one · double-click a node to remove it
+                        {content.outline.coarse.length} nodes · drag a node (Alt: no snap) or move it with the arrows · double-click the line to add one · double-click a node to remove it
                       </span>
                       <button type="button" title="The rectangle round the room, squared to its walls" onClick={() => void reshape({ to: "rectangle" })}>
                         Rectangle
@@ -466,6 +483,9 @@ export function App() {
                       </button>
                       <button type="button" className={aligning ? "on" : ""} aria-pressed={aligning} title="Pick a side of the box, then a wall of the room (dashed): the side is laid along it" onClick={() => setAligning(!aligning)}>
                         Align side with wall
+                      </button>
+                      <button type="button" disabled={steps.length === 0} onClick={undoStep}>
+                        Undo box change
                       </button>
                     </div>
                   ) : null}
@@ -500,7 +520,7 @@ export function App() {
                   <ItemTable items={items} selected={selected} onSelect={select} typeCodeProperty={typeCodeProperty} />
                 </>
               ) : (
-                <p className="hint empty">{rows?.length ? "Choose a blueprint on the left." : "Make a blueprint from a room, or import one."}</p>
+                <p className="hint empty">{rows?.length ? "Choose a blueprint on the left." : rows ? "No blueprints yet. Make one in Revit with the Blueprint button, or import one here." : ""}</p>
               )}
             </main>
 
@@ -514,6 +534,8 @@ export function App() {
                 readOnly={!!pendingView}
                 onItems={(next, msg) => {
                   setDraft(next);
+                  // A box step holds the items as they were then: going back past this edit would undo it too.
+                  setSteps([]);
                   if (msg) setNotice(msg);
                 }}
               />

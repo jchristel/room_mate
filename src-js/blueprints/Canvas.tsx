@@ -13,7 +13,7 @@
 // match. The fine outline sits behind it, dashed, since that is what "inside the room" is judged
 // against.
 
-import { useMemo, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 
 import { insertNode, moveNode, removeNode, snapNode } from "./boxEdit.js";
 import { boundsOf, corners, doorSegment, edges, frameOf, pt, type Pt } from "./geometry.js";
@@ -70,7 +70,7 @@ export function Canvas({ outline, items, doors = [], selected, showTags, tagFiel
   const fine = useMemo(() => outline.fine.map(pt), [outline]);
   // The view is reset when the OUTLINE changes (another blueprint or revision), not on every edit.
   const fitted = useMemo(() => fitView(outline, items), [outline]); // eslint-disable-line react-hooks/exhaustive-deps
-  const { view, svg, onPointerDown, onPointerMove, onPointerUp } = usePanZoom(fitted);
+  const { view, svg, onPointerDown, onPointerMove, onPointerUp, onKeyDown, unit } = usePanZoom(fitted);
 
   // A node being dragged: the box is drawn from this while items stay where the committed outline puts them.
   const [drag, setDrag] = useState<{ i: number; ring: Pt[]; moved: boolean } | null>(null);
@@ -78,6 +78,39 @@ export function Canvas({ outline, items, doors = [], selected, showTags, tagFiel
   const [side, setSide] = useState<number | null>(null);
   const shownRing = drag?.ring ?? ring;
   const shownEs = useMemo(() => edges(drag?.ring ?? ring), [drag, ring]);
+  // Arrow presses move the drawn box at once and send it when they stop: one change, not one per press.
+  const settling = useRef<number | undefined>(undefined);
+  const latest = useRef<(next: Pt[]) => void>(() => {});
+  // A nudge not yet sent belongs to the outline it was made on: another revision, an undo or a save drops it.
+  useEffect(
+    () => () => {
+      window.clearTimeout(settling.current);
+      setDrag(null);
+    },
+    [ring],
+  );
+  const nodeKey = (e: ReactKeyboardEvent<SVGCircleElement>, i: number) => {
+    if (!box) return;
+    const step = e.shiftKey ? 100 : 10;
+    const by: Partial<Record<string, Pt>> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] };
+    const d = by[e.key];
+    if (d) {
+      e.preventDefault();
+      e.stopPropagation();
+      const from = drag?.ring ?? ring;
+      const at = from[i] as Pt;
+      const next = moveNode(from, i, [at[0] + d[0], at[1] + d[1]]);
+      setDrag({ i, ring: next, moved: true });
+      window.clearTimeout(settling.current);
+      settling.current = window.setTimeout(() => latest.current(next), 400);
+    } else if (e.key === "Delete" || e.key === "Backspace") {
+      e.preventDefault();
+      // From the box as drawn, so a nudge still waiting is kept and its timer (cleared by `commit`) cannot bring the node back.
+      const next = removeNode(drag?.ring ?? ring, i);
+      if (next) void commit(next);
+      else box.onRefuse("A box has at least 4 nodes.");
+    }
+  };
   const toPlan = (e: { clientX: number; clientY: number }): Pt | null => {
     const m = svg.current?.getScreenCTM();
     if (!m) return null;
@@ -85,6 +118,7 @@ export function Canvas({ outline, items, doors = [], selected, showTags, tagFiel
     return [q.x, -q.y];
   };
   const commit = async (next: Pt[]) => {
+    window.clearTimeout(settling.current);
     try {
       await box?.onNodes(next);
     } finally {
@@ -95,7 +129,8 @@ export function Canvas({ outline, items, doors = [], selected, showTags, tagFiel
     if (!box) return;
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
-    setDrag({ i, ring, moved: false });
+    window.clearTimeout(settling.current);
+    setDrag({ i, ring: drag?.ring ?? ring, moved: drag?.moved ?? false });
   };
   const nodeMove = (e: ReactPointerEvent<SVGCircleElement>) => {
     if (!drag) return;
@@ -104,6 +139,7 @@ export function Canvas({ outline, items, doors = [], selected, showTags, tagFiel
     const at = e.altKey ? p : snapNode(ring, drag.i, p, view.w / 100);
     setDrag({ i: drag.i, ring: moveNode(ring, drag.i, at), moved: true });
   };
+  latest.current = (next) => void commit(next);
   const nodeUp = () => {
     if (drag?.moved) void commit(drag.ring);
     else setDrag(null);
@@ -118,8 +154,11 @@ export function Canvas({ outline, items, doors = [], selected, showTags, tagFiel
       ref={svg}
       className="canvas"
       viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
-      role="img"
-      aria-label="Blueprint plan"
+      role="group"
+      aria-label="Blueprint plan. Arrow keys pan, plus and minus zoom, 0 fits; Tab reaches the items."
+      tabIndex={0}
+      onKeyDown={onKeyDown}
+      onPointerCancel={() => void onPointerUp()}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={() => {
@@ -197,6 +236,15 @@ export function Canvas({ outline, items, doors = [], selected, showTags, tagFiel
           <g
             key={it.id}
             className={cls}
+            tabIndex={0}
+            role="button"
+            aria-pressed={on}
+            aria-label={`${it.type_name}${it.excluded ? " (excluded)" : ""}`}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" && e.key !== " ") return;
+              e.preventDefault();
+              onSelect(it.id, e.shiftKey || e.metaKey || e.ctrlKey);
+            }}
             onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => {
               e.stopPropagation();
@@ -229,34 +277,41 @@ export function Canvas({ outline, items, doors = [], selected, showTags, tagFiel
       })}
 
       {shownEs.map((e, i) => {
-        const mid = [e.a[0] + (e.b[0] - e.a[0]) / 2 - e.n[0] * r * 4, e.a[1] + (e.b[1] - e.a[1]) / 2 - e.n[1] * r * 4] as const;
+        const mid = [e.a[0] + (e.b[0] - e.a[0]) / 2 - e.n[0] * unit * 12, e.a[1] + (e.b[1] - e.a[1]) / 2 - e.n[1] * unit * 12] as const;
         return (
-          <text key={`e${i}`} className="edge-no" x={mid[0]} y={-mid[1]} fontSize={r * 3.2} textAnchor="middle" dominantBaseline="central">
+          <text key={`e${i}`} className="edge-no" x={mid[0]} y={-mid[1]} fontSize={unit * 13} textAnchor="middle" dominantBaseline="central">
             {i}
           </text>
         );
       })}
       {shownRing.map((p, i) => (
-        <circle
-          key={`v${i}`}
-          className={`vertex${box ? " node" : ""}`}
-          style={{ stroke: boxColour }}
-          cx={p[0]}
-          cy={-p[1]}
-          r={box ? r * 1.4 : r}
-          onPointerDown={(e) => nodeDown(e, i)}
-          onPointerMove={nodeMove}
-          onPointerUp={nodeUp}
-          onDoubleClick={(e) => {
-            e.stopPropagation();
-            if (!box) return;
-            const next = removeNode(ring, i);
-            if (next) void commit(next);
-            else box.onRefuse("A box has at least 4 nodes.");
-          }}
-        >
-          {box ? <title>{`node ${i}: drag to move (Alt: no snap), double-click to remove`}</title> : null}
-        </circle>
+        <g key={`v${i}`}>
+          <circle className="vertex" style={{ stroke: boxColour }} cx={p[0]} cy={-p[1]} r={box ? r * 1.4 : r} />
+          {box ? (
+            // What is taken hold of is wider than what is drawn: 24 screen pixels, whatever the zoom.
+            <circle
+              className="node-hit"
+              tabIndex={0}
+              role="button"
+              aria-label={`Box node ${i}. Arrow keys move it, Delete removes it.`}
+              cx={p[0]}
+              cy={-p[1]}
+              r={Math.max(r * 1.4, unit * 12)}
+              onKeyDown={(e) => nodeKey(e, i)}
+              onPointerDown={(e) => nodeDown(e, i)}
+              onPointerMove={nodeMove}
+              onPointerUp={nodeUp}
+              onDoubleClick={(e) => {
+                e.stopPropagation();
+                const next = removeNode(ring, i);
+                if (next) void commit(next);
+                else box.onRefuse("A box has at least 4 nodes.");
+              }}
+            >
+              <title>{`node ${i}: drag to move (Alt: no snap), double-click to remove`}</title>
+            </circle>
+          ) : null}
+        </g>
       ))}
     </svg>
   );

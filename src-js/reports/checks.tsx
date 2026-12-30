@@ -7,6 +7,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
+import { explain } from "../ui/Banner.js";
 import { apiGet } from "../ui/common.js";
 import { CHECKS, visibleRows, type CheckDef } from "./checkRows.js";
 import { buildCsv, downloadCsv } from "./csv.js";
@@ -29,6 +30,21 @@ export function CheckReport({ projectId, checkId }: Props) {
     setOptions(Object.fromEntries(check.options.map((o) => [o.id, o.on])));
   }, [check]);
 
+  // A reference check with no source configured has nothing to compare: "0 findings" would read as a pass.
+  const [sources, setSources] = useState<number | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let live = true;
+    setSources(null);
+    apiGet<{ settings: { sources?: { reference?: Record<string, unknown> } } }>(`/api/settings/projects/${encodeURIComponent(projectId)}`)
+      .then((d) => live && setSources(Object.keys(d.settings.sources?.reference ?? {}).length))
+      .catch(() => live && setSources(null));
+    return () => {
+      live = false;
+    };
+  }, [projectId]);
+  const unchecked = check.needsReference === true && sources === 0;
+
   useEffect(() => {
     let live = true;
     setData(null);
@@ -39,7 +55,7 @@ export function CheckReport({ projectId, checkId }: Props) {
     return () => {
       live = false;
     };
-  }, [projectId]);
+  }, [projectId, attempt]);
 
   const rows = useMemo(() => (data ? visibleRows(check, data, options) : []), [check, data, options]);
   const findings = rows.filter((r) => r.severity === "finding").length;
@@ -65,7 +81,7 @@ export function CheckReport({ projectId, checkId }: Props) {
         <div className="preview-head">
           <h2>Findings</h2>
           <span className="count">
-            {data ? `${findings} finding${findings === 1 ? "" : "s"} · ${rows.length} row${rows.length === 1 ? "" : "s"}` : ""}
+            {data && !unchecked ? `${findings} finding${findings === 1 ? "" : "s"} · ${rows.length} row${rows.length === 1 ? "" : "s"}` : ""}
           </span>
           <button
             className="action"
@@ -77,9 +93,21 @@ export function CheckReport({ projectId, checkId }: Props) {
           </button>
         </div>
 
-        {error && <p className="msg err">{error}</p>}
-        {!data && !error && <p className="foot">Reading /validation…</p>}
-        {data && !rows.length && <p className="foot">Nothing to report under these options.</p>}
+        {error && (
+          <p className="msg err" role="alert">
+            {explain(error)}{" "}
+            <button className="action" type="button" onClick={() => setAttempt((n) => n + 1)}>
+              Try again
+            </button>
+          </p>
+        )}
+        {!data && !error && <p className="foot">Reading the findings…</p>}
+        {unchecked && (
+          <p className="note" role="status">
+            Nothing was checked: this project has no reference source. <a href={`/settings/?project=${encodeURIComponent(projectId)}`}>Add one in settings</a>.
+          </p>
+        )}
+        {data && !unchecked && !rows.length && <p className="foot">Nothing to report under these options.</p>}
 
         {rows.length > 0 && (
           <div className="table-wrap">

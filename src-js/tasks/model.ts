@@ -72,6 +72,26 @@ export const canDismiss = (state: TaskState): boolean => state !== "dismissed";
 /** A task a person can put back in the queue: any but one already waiting. */
 export const canResend = (state: TaskState): boolean => state !== "queued";
 
+/** What a person is asked before several tasks are dismissed or resent, or one whose work is done or under way:
+ *  both actions replace what the task says happened, and a resent one is written to Revit again. */
+export function confirmText(what: "dismiss" | "resend", states: readonly TaskState[]): string | null {
+  const count = (s: TaskState) => states.filter((x) => x === s).length;
+  const held = count("in_progress");
+  const done = count("completed") + count("completed_with_warnings");
+  if (states.length === 1 && held === 0 && done === 0) return null;
+  const n = states.length === 1 ? "this task" : `${states.length} tasks`;
+  const by = STATES.filter((s) => count(s) > 0).map((s) => `${count(s)} ${STATE_TEXT[s]}`);
+  const lines = [`${what === "dismiss" ? "Dismiss" : "Put back in the queue"} ${n}? (${by.join(", ")})`];
+  if (done > 0)
+    lines.push(
+      what === "resend"
+        ? `${done} already ran. Resending writes to Revit again.`
+        : `${done} already ran. Dismissing replaces that result, and it cannot be restored.`,
+    );
+  if (held > 0) lines.push(`${held} held by a Revit session. A late report from that session will be refused.`);
+  return lines.join("\n\n");
+}
+
 /** Needs a person's eye: the session said it did not finish cleanly. */
 export const needsAttention = (state: TaskState): boolean =>
   state === "failed" || state === "aborted" || state === "completed_with_warnings";
@@ -88,6 +108,17 @@ export const modelsOf = (rows: readonly TaskSummary[]): string[] => [...new Set(
 /** Newest first: what a person wants to see after making or running tasks. */
 export const newestFirst = (rows: readonly TaskSummary[]): TaskSummary[] =>
   [...rows].sort((a, b) => b.created_at.localeCompare(a.created_at) || a.id.localeCompare(b.id));
+
+const GROUPS: readonly [string, readonly TaskState[]][] = [
+  ["Needs attention", ["failed", "aborted", "completed_with_warnings"]],
+  ["Waiting for Revit", ["queued", "in_progress"]],
+  ["Done", ["completed", "dismissed"]],
+];
+
+/** The list in the order it is worked: what went wrong, what has not run, then history. Empty groups are left out and
+ *  each keeps the order it was given. */
+export const groupTasks = <T extends { state: TaskState }>(rows: readonly T[]): [string, T[]][] =>
+  GROUPS.map(([title, states]) => [title, rows.filter((r) => states.includes(r.state))] as [string, T[]]).filter(([, group]) => group.length > 0);
 
 /** A finding as one sentence. The resolver's findings name items by id, which the task can turn
  *  into the item's type; a finding that carries its own message is shown as it is. */

@@ -6,7 +6,8 @@
 // to what is ALREADY drawn — a search can match thousands of rooms, and a
 // keystroke must not re-upload a level.
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useDismiss } from "../../ui/dismiss.js";
 
 import { availableSearchFields, computeMatches, searchFieldLabel } from "../search.js";
 import { levelsForPayload } from "../levels.js";
@@ -18,6 +19,21 @@ import { showRoomOnPlan } from "./zoneRegistry.js";
 export function Search() {
   const { payload, search } = useViewer();
   const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement | null>(null);
+  const close = useCallback(() => setOpen(false), []);
+  useDismiss(open, root, close);
+  const input = useRef<HTMLInputElement | null>(null);
+  // "/" goes to the search from anywhere but a box being typed in.
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const at = e.target;
+      if (e.key !== "/" || e.ctrlKey || e.metaKey || at instanceof HTMLInputElement || at instanceof HTMLTextAreaElement || at instanceof HTMLSelectElement) return;
+      e.preventDefault();
+      input.current?.focus();
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
   /** Which match Enter last went to, as an index into `ordered`; -1 before the first. Back to -1 whenever the matches change. */
   const [cursor, setCursor] = useState(-1);
   const sources = useMemo(() => detectReferenceSources(payload), [payload]);
@@ -70,10 +86,12 @@ export function Search() {
   };
 
   return (
-    <div className="search">
+    <div className="search" ref={root}>
       <input
+        ref={input}
         type="search"
         placeholder="Search rooms…"
+        aria-label="Search rooms"
         autoComplete="off"
         value={search.query}
         onChange={(e) => setSearch(() => ({ query: e.target.value }))}
@@ -100,6 +118,7 @@ export function Search() {
       <button
         className="ctl"
         title="Choose which fields to search"
+        aria-expanded={open}
         onClick={(e) => {
           e.stopPropagation();
           setOpen(!open);
@@ -109,8 +128,8 @@ export function Search() {
       </button>
       <div className={`fields-panel${open ? "" : " hidden"}`} onClick={(e) => e.stopPropagation()}>
         <div className="fields-actions">
-          <a onClick={() => setSearch((prev) => ({ fields: new Set(fields), seen: prev.seen }))}>All</a>
-          <a onClick={() => setSearch(() => ({ fields: new Set() }))}>None</a>
+          <button type="button" onClick={() => setSearch((prev) => ({ fields: new Set(fields), seen: prev.seen }))}>All</button>
+          <button type="button" onClick={() => setSearch(() => ({ fields: new Set() }))}>None</button>
         </div>
         {fields.map((f) => (
           <label key={f}>

@@ -333,6 +333,7 @@ function ComparedPropertyRow({
       <span>room</span>
       <OptionalText
         value={pair.room}
+        label="Room property"
         size={14}
         list={propertyListId}
         placeholder="(same name)"

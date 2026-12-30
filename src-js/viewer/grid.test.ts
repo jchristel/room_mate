@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildColumns, buildCsv, columnGroups, computeRows, csvEscape, visibleColumns } from "./grid.js";
+import { buildColumns, buildCsv, columnGroups, computeRows, csvEscape, visibleColumns, displayValue, redundantColumns } from "./grid.js";
 import type { Room } from "../renderer/types.js";
 
 const room = (id: string, name: string, level: string, props: Record<string, string> = {}, extra = {}): Room =>
@@ -128,5 +128,36 @@ describe("csv", () => {
 
   it("is empty with no columns", () => {
     expect(buildCsv(payload.rooms, [])).toBe("");
+  });
+});
+
+describe("what the table shows", () => {
+  it("rounds a measurement's tail and leaves a room number alone", () => {
+    expect(displayValue("14.9671295558")).toBe("14.97");
+    expect(displayValue("01.020")).toBe("01.020");
+    expect(displayValue("None")).toBe("");
+  });
+
+  it("drops columns that are empty everywhere or repeat the name", () => {
+    const rooms = [{ id: "1", name: "Kitchen" }] as never;
+    const col = (key: string, value: string) => ({ key, label: key, source: "model", get: () => value });
+    const cols = [col("$name", "Kitchen"), col("p:Name", "Kitchen"), col("p:Note", "None"), col("p:Area", "12")];
+    expect([...redundantColumns(rooms, cols)]).toEqual(["p:Name", "p:Note"]);
+  });
+});
+
+describe("what a cell shows", () => {
+  const room = { id: "r1", name: "Office 1", level_id: "7", loops: [], properties: { Area: { value: "14.9671295558", storage_type: "Double" }, Top: { value: "7", storage_type: "ElementId" }, Code: { value: "", storage_type: "String" } } };
+  const payload = { levels: [{ id: "7", name: "Level 2", elevation: 0 }], rooms: [room] };
+  const columns = buildColumns(payload as never, "p", []);
+
+  it("is found by its filter, and so is the stored value", () => {
+    for (const [key, typed] of [["p:Area", "14.97"], ["p:Area", "14.9671"], ["p:Top", "level 2"]] as const)
+      expect(computeRows([room as never], columns, new Map([[key, typed]]), { key: null, asc: true })).toHaveLength(1);
+  });
+
+  it("keeps a blank column that the QA report marks", () => {
+    expect(redundantColumns([room as never], columns).has("p:Code")).toBe(true);
+    expect(redundantColumns([room as never], columns, new Set(["r1\x00p:Code"])).has("p:Code")).toBe(false);
   });
 });

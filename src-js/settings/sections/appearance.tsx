@@ -26,10 +26,10 @@ import { Block, OptionalColour } from "../fields.js";
 import type { Appearance, ElementAppearance, OutlineAppearance, RoomAppearance, Settings } from "../types.js";
 
 /** `readPalette`'s fallbacks, and the theme token each one comes from. */
-const INK = "#222222";
-const FILL = "#dddddd";
-const FILL_HOVER = "#cccccc";
-const ACCENT = "#c8102e";
+const INK = "#1f2421";
+const FILL = "#e4ddc9";
+const FILL_HOVER = "#d4c9a8";
+const ACCENT = "#9c4719";
 const BLUEPRINT_BOX = "#2563eb";
 
 const EMPTY: Appearance = {};
@@ -67,6 +67,7 @@ export function AppearanceSection({
         <td>
           <OptionalColour
             value={current.line}
+            label={`${label} line colour`}
             fallback={INK}
             title={`The ${glyph} drawn over the footprint.`}
             onChange={(line) => editElement((e) => ({ ...e, line }))}
@@ -75,6 +76,7 @@ export function AppearanceSection({
         <td>
           <OptionalColour
             value={current.fill}
+            label={`${label} fill colour`}
             fallback={INK}
             title="The footprint rectangle under the glyph. Drawn semi-transparent whatever colour it is given, so it never hides the room beneath it."
             onChange={(fill) => editElement((e) => ({ ...e, fill }))}
@@ -83,6 +85,7 @@ export function AppearanceSection({
         <td>
           <OptionalColour
             value={current.selection}
+            label={`${label} selection colour`}
             fallback={ACCENT}
             title="The ring drawn around this element when it is selected."
             onChange={(selection) => editElement((e) => ({ ...e, selection }))}
@@ -110,6 +113,7 @@ export function AppearanceSection({
         <td>
           <OptionalColour
             value={current.line}
+            label={`${label} line colour`}
             fallback={fallback}
             title={note}
             onChange={(line) => editOutline((o) => ({ ...o, line }))}
@@ -121,6 +125,7 @@ export function AppearanceSection({
         <td>
           <OptionalColour
             value={current.selection}
+            label={`${label} selection colour`}
             fallback={ACCENT}
             title="The solid ring around the selected element, and the pick list's fainter preview of it. Thicker than this layer's own line, which is what separates the selected piece from the layer around it."
             onChange={(selection) => editOutline((o) => ({ ...o, selection }))}
@@ -138,10 +143,9 @@ export function AppearanceSection({
       title="Appearance"
       hint={
         <>
-          What each layer is drawn in. A colour left on <strong>theme</strong> follows the reader&apos;s light/dark
-          palette, which is where every project starts &mdash; pin every one of them and the plan will read correctly
-          in one theme and badly in the other, so override what needs distinguishing and leave the rest. A dash is a
-          colour this layer has nothing to apply it to.
+          What each layer is drawn in. A colour left on <strong>theme</strong> uses RoomMate&apos;s own palette, which
+          is where every project starts &mdash; override what needs telling apart and leave the rest. A dash is a colour
+          this layer has nothing to apply it to.
         </>
       }
     >
@@ -161,6 +165,7 @@ export function AppearanceSection({
             <td>
               <OptionalColour
                 value={rooms.line}
+                label="Rooms line colour"
                 fallback={INK}
                 title="The room outline."
                 onChange={(line) => editRooms((r) => ({ ...r, line }))}
@@ -169,6 +174,7 @@ export function AppearanceSection({
             <td>
               <OptionalColour
                 value={rooms.fill}
+                label="Rooms fill colour"
                 fallback={FILL}
                 title="The room fill. A room coloured by an active colour plan keeps the plan's colour -- the plan is the more specific answer and already wins."
                 onChange={(fill) => editRooms((r) => ({ ...r, fill }))}
@@ -177,6 +183,7 @@ export function AppearanceSection({
             <td>
               <OptionalColour
                 value={rooms.selection}
+                label="Rooms selection colour"
                 fallback={ACCENT}
                 title="The dashed ring around the selected room."
                 onChange={(selection) => editRooms((r) => ({ ...r, selection }))}
@@ -185,6 +192,7 @@ export function AppearanceSection({
             <td>
               <OptionalColour
                 value={rooms.hover}
+                label="Rooms hover colour"
                 fallback={FILL_HOVER}
                 title="The fill under the pointer. A room flagged by the QA report still hovers to the accent, which is a state beating a preference."
                 onChange={(hover) => editRooms((r) => ({ ...r, hover }))}
@@ -223,6 +231,7 @@ export function AppearanceSection({
             <td>
               <OptionalColour
                 value={appearance.blueprint_box}
+                label="Blueprint box colour"
                 fallback={BLUEPRINT_BOX}
                 title="The box a blueprint's items are written against: its outline in the blueprint viewer (where its nodes are edited) and over the plan when a blueprint is laid into a room."
                 onChange={(blueprint_box) => editAppearance((a) => ({ ...a, blueprint_box }))}

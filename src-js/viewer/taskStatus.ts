@@ -9,6 +9,7 @@
 // saying "ignore this", so it must not hide the one before it. "Newest" is `updated_at`, which a
 // session's report moves, so a room that failed and was then resent reads queued again.
 
+import { STATUS_COLOUR } from "../ui/status.js";
 import { NO_DATA_COLOUR } from "./colour.js";
 import type { Room } from "../renderer/types.js";
 
@@ -41,11 +42,11 @@ export interface TaskRoomRef {
 }
 
 export const TASK_STATE_COLOUR: Readonly<Record<Exclude<TaskState, "dismissed">, string>> = {
-  queued: "#2c7fb8",
-  in_progress: "#fee08b",
-  completed: "#1a9850",
-  completed_with_warnings: "#fdae61",
-  failed: "#d73027",
+  queued: STATUS_COLOUR.waiting,
+  in_progress: STATUS_COLOUR.middling,
+  completed: STATUS_COLOUR.good,
+  completed_with_warnings: STATUS_COLOUR.poor,
+  failed: STATUS_COLOUR.bad,
   aborted: "#7b3294",
 };
 

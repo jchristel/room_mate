@@ -27,6 +27,7 @@ use axum::{
 use clap::Parser;
 use tower::ServiceBuilder;
 use tower_http::{
+    compression::CompressionLayer,
     cors::{Any, CorsLayer},
     decompression::RequestDecompressionLayer,
     services::ServeDir,
@@ -438,6 +439,9 @@ fn build_router(state: roommate::state::Shared, hosts: HostPolicy) -> Router {
         // Inside decompression, so it reads the inflated body. See `scoped_push`.
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), roommate::scoped_push::scope_stream))
         .layer(RequestDecompressionLayer::new())
+        // Answers are compressed for a client that asks. The viewer's scripts and a rooms body are a few times smaller
+        // for it, which is what a browser on another machine of the LAN waits for.
+        .layer(CompressionLayer::new())
         // Lets a browser viewer served from elsewhere READ /rooms — and nothing
         // more than read. See `read_only_cors`.
         .layer(read_only_cors())

@@ -26,15 +26,21 @@ async function apiGet(url) {
 }
 
 // Send JSON (POST/PUT/…). Returns { ok, status, text } WITHOUT throwing, so the
-// caller can show the server's 422 validation text verbatim.
+// caller can show the server's 422 validation text verbatim. A server that
+// cannot be reached is status 0 with the browser's own reason as the text: a
+// rejection there was a save that failed without a word.
 async function apiSend(method, url, body) {
-  const res = await fetch(url, {
-    method,
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const text = await res.text();
-  return { ok: res.ok, status: res.status, text };
+  try {
+    const res = await fetch(url, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const text = await res.text();
+    return { ok: res.ok, status: res.status, text };
+  } catch (e) {
+    return { ok: false, status: 0, text: String(e.message || e) };
+  }
 }
 
 // ---------------------------------------------------------------------------

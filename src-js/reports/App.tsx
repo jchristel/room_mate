@@ -19,6 +19,8 @@
 // one new section, never a screen of its own.
 
 import { useCallback, useEffect, useState } from "react";
+import { Nav } from "../ui/Nav.js";
+import { explain } from "../ui/Banner.js";
 
 import { CheckReport } from "./checks.js";
 import { apiGet, persistSelection, seedProjectId } from "../ui/common.js";
@@ -144,13 +146,7 @@ export function App() {
             </option>
           ))}
         </select>
-        <div className="links">
-          <a href="/">viewer</a>
-          <a href="/blueprints/">blueprints</a>
-          <a href="/tasks/">tasks</a>
-          <a href="/library/">library</a>
-          <a href="/settings/">settings</a>
-        </div>
+        <Nav current="reports" />
       </header>
 
       <main>
@@ -201,7 +197,14 @@ export function App() {
             </section>
           )}
 
-          {error && <p className="msg err">{error}</p>}
+          {error && (
+            <p className="msg err" role="alert">
+              {explain(error)}{" "}
+              <button className="action" type="button" onClick={() => location.reload()}>
+                Try again
+              </button>
+            </p>
+          )}
           {!projectId && !error && <p className="foot">No project has any stored data yet.</p>}
 
           {projectId && typeId.startsWith("check.") && (

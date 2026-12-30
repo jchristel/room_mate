@@ -122,7 +122,7 @@ export function RoomContents({ room, storeyShown }: { room: Room; storeyShown: b
   return (
     <>
       <div className="insp-section-head">
-        <h4>In this room</h4>
+        <h2>In this room</h2>
         <DropMenu label={`Lists: ${chosen.length}`} title="Which related types this panel lists">
           {SPECS.map((spec) => (
             <label key={spec.entity}>

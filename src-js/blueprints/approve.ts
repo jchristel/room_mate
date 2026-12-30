@@ -42,7 +42,7 @@ export function planText(counts: RoomImpact["plan_counts"], replaced = 0): strin
   return parts.length === 0 ? "nothing to do" : parts.join(", ");
 }
 
-/** "Move to this revision": which assigned rooms are re-pinned at `target`, and which are left for a person. The same
+/** "Re-pin rooms": which assigned rooms are re-pinned at `target`, and which are left for a person. The same
  *  rooms the approve flow would let a person tick, "already as the revision has it" included; one already on `target`
  *  is in neither list. */
 export function movePlan(rooms: readonly RoomImpact[], target: number): { move: RoomImpact[]; leave: RoomImpact[] } {

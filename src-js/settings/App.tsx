@@ -29,13 +29,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { apiGet, apiSend, persistSelection, seedProjectId } from "../ui/common.js";
+import { explain } from "../ui/Banner.js";
+import { Nav } from "../ui/Nav.js";
+import { discardOk, useSaveShortcut, useUnsavedGuard } from "../ui/unsaved.js";
 import { defaultSettings } from "./defaults.js";
 import { saveBody } from "./saveBody.js";
 import { AppearanceSection } from "./sections/appearance.js";
 import { AreasSection } from "./sections/areas.js";
 import { ColourPlansSection } from "./sections/colourPlans.js";
 import { HierarchySection } from "./sections/hierarchy.js";
-import { entityListId, FindingsContext } from "./fields.js";
+import { entityListId, FindingsContext, RemovingContext } from "./fields.js";
 import { HoverSection } from "./sections/hover.js";
 import { TagsSection } from "./sections/tags.js";
 import { IdentitySection } from "./sections/identity.js";
@@ -87,6 +90,16 @@ export function App() {
   const [editing, setEditing] = useState<Editing | null>(null);
   const [message, setMessage] = useState<Message>(null);
   const [saving, setSaving] = useState(false);
+  // What was last read or saved, as it would be sent: the page is dirty while what it would send differs.
+  const [baseline, setBaseline] = useState("");
+  // The settings as they were just before the last removal, so a row taken out by mistake can be put back.
+  const [beforeRemoval, setBeforeRemoval] = useState<Settings | null>(null);
+  // Bumped on every load, so a section's half-typed text cannot outlive a revert of the same project.
+  const [load, setLoad] = useState(0);
+  const [sections, setSections] = useState<string[]>([]);
+  const sent = (s: Settings) => JSON.stringify(saveBody(s));
+  const dirty = editing !== null && baseline !== sent(editing.settings);
+  useUnsavedGuard(dirty);
 
   // What the STORE holds, which is what a milestone can pin. `null` = loading.
   const [models, setModels] = useState<ModelSnapshots[] | null>(null);
@@ -180,6 +193,9 @@ export function App() {
         persistSelection(projectId);
         setActiveId(projectId);
         setEditing({ file: data.file, settings: data.settings, isNew: false, findings: data.findings ?? [] });
+        setBaseline(sent(data.settings));
+        setBeforeRemoval(null);
+        setLoad((n) => n + 1);
         setMessage(null);
         setLabelsBySource({});
         setStatusBySource({});
@@ -207,11 +223,39 @@ export function App() {
     if (seed !== null && projects.some((p) => p.project_id === seed)) void selectProject(seed);
   }, [projects, selectProject]);
 
-  const edit = useCallback(
-    (change: (s: Settings) => Settings) =>
-      setEditing((current) => (current ? { ...current, settings: change(current.settings) } : current)),
-    [],
-  );
+  // Set by a removal just before the edit that makes it. Any other edit ends the offer to undo, because putting the
+  // old settings back would take that edit with it.
+  const removalNext = useRef(false);
+  const edit = useCallback((change: (s: Settings) => Settings) => {
+    // "Saved" is about what was on screen when it was said.
+    setMessage(null);
+    if (removalNext.current) removalNext.current = false;
+    else setBeforeRemoval(null);
+    setEditing((current) => (current ? { ...current, settings: change(current.settings) } : current));
+  }, []);
+
+  const removing = useCallback(() => {
+    removalNext.current = true;
+    setBeforeRemoval(editing?.settings ?? null);
+  }, [editing]);
+
+  const choose = (projectId: string) => {
+    if (discardOk(dirty, "these settings")) void selectProject(projectId);
+  };
+
+  // The index of sections, read off the sections themselves so it cannot list one that is not there.
+  useEffect(() => {
+    setSections([...document.querySelectorAll("details.block > summary h2")].map((h) => h.textContent ?? ""));
+  }, [load, editing === null]);
+
+  const openSection = (title: string) => {
+    for (const block of document.querySelectorAll<HTMLDetailsElement>("details.block")) {
+      if (block.querySelector("summary h2")?.textContent !== title) continue;
+      block.open = true;
+      block.scrollIntoView({ block: "start" });
+      block.querySelector("summary")?.focus();
+    }
+  };
 
   // Re-asked after a save: what the data lacks depends on the settings just written.
   const refreshFindings = useCallback(async (projectId: string) => {
@@ -224,9 +268,14 @@ export function App() {
   }, []);
 
   const newProject = () => {
+    if (!discardOk(dirty, "these settings")) return;
     persistSelection(null);
     setActiveId(null);
-    setEditing({ file: null, settings: defaultSettings(), isNew: true, findings: [] });
+    const settings = defaultSettings();
+    setEditing({ file: null, settings, isNew: true, findings: [] });
+    setBaseline(sent(settings));
+    setBeforeRemoval(null);
+    setLoad((n) => n + 1);
     setMessage(null);
     // A project that does not exist yet has nothing stored against it.
     setModels([]);
@@ -238,6 +287,16 @@ export function App() {
 
   const save = async () => {
     if (!editing) return;
+    // A box that does not read as a number keeps the last good value behind it: saving would report success for a
+    // value that is not the one on screen.
+    const bad = document.querySelector<HTMLInputElement>('.editor input[aria-invalid="true"]');
+    if (bad) {
+      const block = bad.closest("details");
+      if (block) block.open = true;
+      bad.focus();
+      setMessage({ ok: false, text: "⚠ Not saved: the highlighted box does not hold a number." });
+      return;
+    }
     setSaving(true);
     try {
       const body = saveBody(editing.settings);
@@ -250,6 +309,8 @@ export function App() {
         persistSelection(projectId);
         setActiveId(projectId);
         setEditing({ file: `${projectId}.toml`, settings: saved, isNew: false, findings: [] });
+        setBaseline(sent(saved));
+        setBeforeRemoval(null);
         void refreshFindings(projectId);
         setMessage({ ok: true, text: "✓ saved & applied live" });
         void loadProjects();
@@ -264,6 +325,10 @@ export function App() {
       setSaving(false);
     }
   };
+
+  useSaveShortcut(() => {
+    if (dirty && !saving) void save();
+  });
 
   // Property names the inputs offer: the rooms' own, then each source's columns
   // as `<source>.<label>` — the namespaced vocabulary a /rooms filter and a
@@ -291,39 +356,57 @@ export function App() {
   return (
     <>
       <header>
-        <h1>Room Plan · Settings</h1>
-        <a href="/blueprints/">blueprints</a>
-        <a href="/tasks/">tasks</a>
-        <a href="/library/">library</a>
-        <a href="/reports/">reports</a>
-        <a href="/">← viewer</a>
+        <h1>Settings</h1>
+        <Nav current="settings" />
       </header>
       <main>
-        <nav>
+        <nav aria-label="Projects and sections">
           <h2>Projects</h2>
           <ul>
             {listError !== null && (
               <li>
-                <span className="file-error">{listError}</span>
+                <span className="file-error">{explain(listError)}</span>
+                <button type="button" className="action" onClick={() => void loadProjects()}>
+                  Try again
+                </button>
               </li>
             )}
             {projects === null && listError === null && <li className="placeholder">loading…</li>}
             {projects?.map((item) => (
-              <ProjectRow key={item.file} item={item} active={item.project_id === activeId} onSelect={selectProject} />
+              <ProjectRow key={item.file} item={item} active={item.project_id === activeId} onSelect={choose} />
             ))}
           </ul>
           <button type="button" className="action" onClick={newProject}>
             + new project
           </button>
+          {editing !== null && sections.length > 0 && (
+            <>
+              <h2>Sections</h2>
+              <ul>
+                {sections.map((title) => (
+                  <li key={title}>
+                    <button type="button" onClick={() => openSection(title)}>
+                      {title}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </nav>
         <div>
           {editing === null ? (
             <div className="placeholder">Select a project on the left, or create a new one.</div>
           ) : (
             <FindingsContext.Provider value={editing.findings}>
+            <RemovingContext.Provider value={removing}>
             <form
               className="editor"
               autoComplete="off"
+              // Enter in a text box must not save: a save is applied live, for everyone.
+              onKeyDown={(ev) => {
+                if (ev.key === "Enter" && ev.target instanceof HTMLInputElement) ev.preventDefault();
+              }}
               onSubmit={(ev) => {
                 ev.preventDefault();
                 void save();
@@ -360,7 +443,7 @@ export function App() {
                   half-typed number, an unadded chip) cannot survive a switch
                   to a different project. */}
               <Sections
-                key={activeId ?? "new"}
+                key={load}
                 editing={editing}
                 edit={edit}
                 activeId={activeId}
@@ -377,11 +460,31 @@ export function App() {
 
               <div className="save-bar">
                 <button type="submit" className="action primary" disabled={saving}>
-                  Save
+                  {saving ? "Saving..." : "Save"}
                 </button>
-                <span className={`save-message${message ? (message.ok ? " ok" : " bad") : ""}`}>{message?.text}</span>
+                {dirty && <span className="unsaved">Unsaved changes</span>}
+                {dirty && !editing.isNew && (
+                  <button type="button" className="action" onClick={() => activeId !== null && choose(activeId)}>
+                    Discard changes
+                  </button>
+                )}
+                {beforeRemoval !== null && (
+                  <button
+                    type="button"
+                    className="action"
+                    onClick={() => {
+                      const was = beforeRemoval;
+                      edit(() => was);
+                      setBeforeRemoval(null);
+                    }}
+                  >
+                    Undo remove
+                  </button>
+                )}
+                <span role="status" className={`save-message${message ? (message.ok ? " ok" : " bad") : ""}`}>{message?.text}</span>
               </div>
             </form>
+            </RemovingContext.Provider>
             </FindingsContext.Provider>
           )}
         </div>
@@ -486,9 +589,7 @@ function ProjectRow({
       <button type="button" className={active ? "active" : ""} onClick={() => onSelect(projectId)}>
         {projectId}{" "}
         {item.is_default && (
-          <span className="default-mark" title="default bundle">
-            ●
-          </span>
+          <span className="default-mark">(default)</span>
         )}
       </button>
     </li>

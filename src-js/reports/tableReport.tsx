@@ -13,6 +13,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { apiGet, apiSend } from "../ui/common.js";
+import { message } from "../ui/api.js";
+import { explain } from "../ui/Banner.js";
+import { useSaveShortcut } from "../ui/unsaved.js";
 import { downloadCsv } from "./csv.js";
 import { entityById, ROOM_COLUMNS } from "./reportTypes.js";
 import { fromWire, group, toWire, type Group } from "./filter.js";
@@ -45,6 +48,9 @@ export function TableReport({ projectId, entityId, byRoom, saved, onSaved }: Pro
   const [milestone, setMilestone] = useState("");
   const [filter, setFilter] = useState<Group>(() => group("all"));
   const [report, setReport] = useState<ReportResponse | null>(null);
+  // The request the rows on screen answered. The form goes on being edited under them, so the export sends this one and
+  // the page says when the two have parted.
+  const [ran, setRan] = useState<{ project: string; body: unknown } | null>(null);
   const [state, setState] = useState<"idle" | "loading" | "empty">("idle");
   const [error, setError] = useState<string | null>(null);
 
@@ -129,27 +135,31 @@ export function TableReport({ projectId, entityId, byRoom, saved, onSaved }: Pro
   const run = useCallback(async () => {
     setState("loading");
     setError(null);
-    const response = await fetch(`/projects/${encodeURIComponent(projectId)}/reports`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-      cache: "no-store",
-    });
-    // 204 is "nothing of this entity has ever been pushed", which is a
-    // different answer from a report with no rows — and the one a table cannot
-    // tell on its own.
-    if (response.status === 204) {
-      setReport(null);
-      setState("empty");
-      return;
-    }
-    if (!response.ok) {
-      setError(await response.text());
+    try {
+      const response = await fetch(`/projects/${encodeURIComponent(projectId)}/reports`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        cache: "no-store",
+      });
+      // 204 is "nothing of this entity has ever been pushed", which is a
+      // different answer from a report with no rows — and the one a table cannot
+      // tell on its own.
+      if (response.status === 204) {
+        setReport(null);
+        setState("empty");
+        return;
+      }
+      if (!response.ok) throw new Error((await response.text()) || `HTTP ${response.status}`);
+      setReport((await response.json()) as ReportResponse);
+      setRan({ project: projectId, body });
       setState("idle");
-      return;
+    } catch (e) {
+      // Rows from an earlier run are not the answer to this one.
+      setReport(null);
+      setError(message(e));
+      setState("idle");
     }
-    setReport((await response.json()) as ReportResponse);
-    setState("idle");
   }, [projectId, body]);
 
   const save = useCallback(async () => {
@@ -168,7 +178,7 @@ export function TableReport({ projectId, entityId, byRoom, saved, onSaved }: Pro
       document,
     );
     if (!result.ok) {
-      setSaveMsg(result.text);
+      setSaveMsg(explain(result.text));
       return;
     }
     setSavedId(id);
@@ -184,7 +194,7 @@ export function TableReport({ projectId, entityId, byRoom, saved, onSaved }: Pro
       null,
     );
     if (!result.ok) {
-      setSaveMsg(result.text);
+      setSaveMsg(explain(result.text));
       return;
     }
     setSavedId(null);
@@ -193,19 +203,26 @@ export function TableReport({ projectId, entityId, byRoom, saved, onSaved }: Pro
   }, [savedId, projectId, onSaved]);
 
   const exportCsv = useCallback(async () => {
-    const response = await fetch(`/projects/${encodeURIComponent(projectId)}/reports?format=csv`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      // The export is the whole answer, never the preview's cap.
-      body: JSON.stringify({ ...body, limit: undefined }),
-      cache: "no-store",
-    });
-    if (!response.ok) {
-      setError(await response.text());
-      return;
+    if (!ran) return;
+    setError(null);
+    try {
+      const response = await fetch(`/projects/${encodeURIComponent(ran.project)}/reports?format=csv`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        // The export is the whole answer, never the preview's cap.
+        body: JSON.stringify({ ...(ran.body as object), limit: undefined }),
+        cache: "no-store",
+      });
+      if (!response.ok) throw new Error((await response.text()) || `HTTP ${response.status}`);
+      downloadCsv(`${entityId}${byRoom ? "-by-room" : ""}-${ran.project}.csv`, await response.text());
+    } catch (e) {
+      setError(message(e));
     }
-    downloadCsv(`${entityId}${byRoom ? "-by-room" : ""}-${projectId}.csv`, await response.text());
-  }, [projectId, body, entityId, byRoom]);
+  }, [ran, entityId, byRoom]);
+
+  const stale = report !== null && JSON.stringify(ran?.body) !== JSON.stringify(body);
+
+  useSaveShortcut(() => void save());
 
   const summary = report ? summarise(report.rows.length, report.total_rows, report.unmatched_rows, entity) : null;
 
@@ -337,7 +354,22 @@ export function TableReport({ projectId, entityId, byRoom, saved, onSaved }: Pro
           </button>
         </div>
 
-        {error && <p className="msg err">{error}</p>}
+        {error && (
+          <p className="msg err" role="alert">
+            {explain(error)}{" "}
+            <button className="action" type="button" onClick={() => void run()}>
+              Try again
+            </button>
+          </p>
+        )}
+        <div role="status">
+          {stale && (
+            <div className="note">
+              The settings above have changed since these rows were read. Run report to update them; Export CSV still
+              writes what is shown.
+            </div>
+          )}
+        </div>
         {state === "empty" && (
           <div className="note">
             No {entity.many} have ever been pushed for this project. That is not an empty result — nobody has run the
@@ -356,8 +388,8 @@ export function TableReport({ projectId, entityId, byRoom, saved, onSaved }: Pro
               <thead>
                 <tr>
                   {report.columns.map((c, i) => (
-                    <th key={`${c.name}-${i}`} className={c.side === "room" ? "" : "edge"}>
-                      {c.name}
+                    <th key={`${c.name}-${i}`} scope="col" className={c.side === "room" ? "" : "edge"}>
+                      {columnLabel(c.name)}{" "}
                       <span className="agg">{c.side}</span>
                     </th>
                   ))}
@@ -379,6 +411,9 @@ export function TableReport({ projectId, entityId, byRoom, saved, onSaved }: Pro
     </>
   );
 }
+
+/** The server's own keys for identity columns, as words. Any other column is a property's own name. */
+const columnLabel = (name: string): string => ({ $id: "Id", $name: "Name", $type_name: "Type", $category: "Category" })[name] ?? name;
 
 function initialForm(entityId: string, byRoom: boolean): FormState {
   const entity = entityById(entityId);

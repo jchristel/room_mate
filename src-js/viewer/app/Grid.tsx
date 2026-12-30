@@ -12,7 +12,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { buildColumns, buildCsv, columnGroups, computeRows, visibleColumns, type SortState } from "../grid.js";
+import { buildColumns, buildCsv, columnGroups, computeRows, displayValue, redundantColumns, visibleColumns, type SortState } from "../grid.js";
+import { rowKeys } from "../../ui/rows.js";
 import { detectReferenceSources, sourceDisplayName } from "../properties.js";
 import { PropertyChooser } from "./PropertyChooser.js";
 import { gridErrors } from "../validation.js";
@@ -24,7 +25,7 @@ import { showRoomOnPlan } from "./zoneRegistry.js";
 /** Row height in CSS pixels, and the old page's own number. The window
  *  arithmetic is wrong the moment these disagree, which is why it is stated
  *  here rather than measured per render. */
-const ROW_H = 20;
+const ROW_H = 24;
 /** Rows rendered beyond the viewport at each end, so a fast scroll does not
  *  show a band of empty table before the next frame lands. */
 const OVERSCAN = 8;
@@ -42,7 +43,7 @@ const OVERSCAN = 8;
 const DRAG_SLOP = 4;
 
 export function Grid() {
-  const { payload, scope, validation, selection, hiddenProperties, zones } = useViewer();
+  const { payload, scope, validation, selection, hiddenProperties, zones, search } = useViewer();
   const [showModel, setShowModel] = useState(true);
   /** Whether a row click also brings the room into view. Checked by default —
    *  "where is this room" is what a reader clicking a row is asking — and
@@ -53,6 +54,8 @@ export function Grid() {
    *  "33 rooms" beside a plan of 18, in an order unrelated to either, so a row was rarely the room on screen.
    *  Not remembered across reloads, like the rest of the grid's view choices. */
   const [allLevels, setAllLevels] = useState(false);
+  /** Columns with nothing to say (`redundantColumns`) are left out unless asked for. */
+  const [showEmpty, setShowEmpty] = useState(false);
   const [enabled, setEnabled] = useState<ReadonlySet<string>>(new Set());
   const [filters, setFilters] = useState<ReadonlyMap<string, string>>(new Map());
   const [sort, setSort] = useState<SortState>({ key: null, asc: true });
@@ -89,9 +92,10 @@ export function Grid() {
   // source has switched off would be offering a control with no effect.
   const offered = useMemo(() => visibleColumns(columns, showModel, enabled), [columns, showModel, enabled]);
   const hiddenCols = hiddenProperties["grid"];
+  const redundant = useMemo(() => redundantColumns(payload?.rooms ?? [], offered, errors.cells), [payload, offered, errors]);
   const cols = useMemo(
-    () => (hiddenCols?.size ? offered.filter((c) => !hiddenCols.has(c.key)) : offered),
-    [offered, hiddenCols],
+    () => offered.filter((c) => !hiddenCols?.has(c.key) && (showEmpty || !redundant.has(c.key))),
+    [offered, hiddenCols, redundant, showEmpty],
   );
   // Grouped by source, because two sources' columns are two COLUMNS here even
   // when they share a name -- the model's Area and dRofus's Area are the
@@ -119,7 +123,14 @@ export function Grid() {
           (a.name ?? a.id).localeCompare(b.name ?? b.id, undefined, { numeric: true }),
       );
   }, [payload, allLevels, shownLevel, levels]);
-  const rows = useMemo(() => computeRows(scoped, cols, filters, sort), [scoped, cols, filters, sort]);
+  // The header's search narrows the table as it dims the plan: the same match set, within the levels listed.
+  const searched = useMemo(() => (search.active && search.matches ? scoped.filter((r) => search.matches!.has(r.id)) : scoped), [scoped, search.active, search.matches]);
+  const elsewhere = search.active && search.matches ? search.matches.size - searched.length : 0;
+  const rows = useMemo(() => computeRows(searched, cols, filters, sort), [searched, cols, filters, sort]);
+  useEffect(() => {
+    setScrollTop(0);
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [search.query]);
 
   // Measured, and RE-measured on resize: the window arithmetic needs the real
   // height of the scroller, and it changes when the region is dragged, when a
@@ -140,9 +151,11 @@ export function Grid() {
   const before = first * ROW_H;
   const after = Math.max(0, (rows.length - last) * ROW_H);
   const total = payload?.rooms?.length ?? 0;
+  // the one row in the tab order: the selected room when it is rendered, else the first rendered row
+  const entryId = rows.slice(first, last).find((r) => selection?.kind === "room" && selection.id === r.id)?.id ?? null;
 
   return (
-    <div id="gridBand" className={collapsed ? "collapsed" : ""}>
+    <div id="gridBand" tabIndex={-1} className={collapsed ? "collapsed" : ""}>
       <div id="gridBar" className="dataBar">
         {/* The Rooms label doubles as the collapse toggle, the same affordance
             the band-1 blocks carry — folding the table away when the plans
@@ -158,7 +171,7 @@ export function Grid() {
         <label>
           <input type="checkbox" checked={showModel} onChange={(e) => setShowModel(e.target.checked)} /> Model
         </label>
-        <label title="A row click also centres the room in every zone showing its storey, and shows its storey when no zone does">
+        <label title="A row click also centres the room on every plan showing its storey, and shows its storey when no plan does">
           <input type="checkbox" checked={panTo} onChange={(e) => setPanTo(e.target.checked)} /> Pan to room
         </label>
         <label title="Off: only the rooms on the level the first plan shows">
@@ -181,6 +194,11 @@ export function Grid() {
             </label>
           ))}
         </span>
+        {redundant.size > 0 ? (
+          <label title="Columns that are empty for every room, or repeat the level or name">
+            <input type="checkbox" checked={showEmpty} onChange={(e) => setShowEmpty(e.target.checked)} /> Empty columns ({redundant.size})
+          </label>
+        ) : null}
         <PropertyChooser scope="grid" items={choices} />
         <button title="Clear all column filters" onClick={() => setFilters(new Map())}>
           Clear filters
@@ -188,7 +206,7 @@ export function Grid() {
         <button onClick={() => downloadCsv(rows, cols, scope.projectId)} disabled={!rows.length}>
           Download CSV
         </button>
-        <span className="count" id="gridCount">{rows.length === total ? `${total} rooms` : `${rows.length} of ${total} rooms`}{!allLevels && levelName ? ` · ${levelName}` : ""}</span>
+        <span className="count" id="gridCount">{rows.length === total ? `${total} rooms` : `${rows.length} of ${total} rooms`}{!allLevels && levelName ? ` · ${levelName}` : ""}{search.active ? " · matching the search" : ""}{elsewhere > 0 && !allLevels ? ` · ${elsewhere} more on other levels` : ""}</span>
       </div>
       {cols.length === 0 ? (
         <div id="gridEmpty">No columns shown — enable Model or a reference source above, or tick some in Customize.</div>
@@ -211,13 +229,16 @@ export function Grid() {
                 {cols.map((c) => (
                   <th
                     key={c.key}
+                    scope="col"
+                    aria-sort={sort.key !== c.key ? undefined : sort.asc ? "ascending" : "descending"}
                     className={`src-${cssIdent(c.source)}${c.source === "model" ? "" : " src-reference"}${
                       sort.key === c.key ? ` sorted${sort.asc ? " asc" : ""}` : ""
                     }${c.unmapped ? " unmapped" : ""}`}
                     {...(c.unmapped ? { title: `${c.label} — no Revit property mapped (not QA-checked)` } : {})}
-                    onClick={() => setSort(sort.key === c.key ? { key: c.key, asc: !sort.asc } : { key: c.key, asc: true })}
                   >
-                    {c.label}
+                    <button type="button" className="sort" onClick={() => setSort(sort.key === c.key ? { key: c.key, asc: !sort.asc } : { key: c.key, asc: true })}>
+                      {c.label}
+                    </button>
                   </th>
                 ))}
               </tr>
@@ -227,6 +248,7 @@ export function Grid() {
                     <input
                       value={filters.get(c.key) ?? ""}
                       placeholder="filter"
+                      aria-label={`Filter ${c.label}`}
                       onChange={(e) => {
                         const next = new Map(filters);
                         const v = e.target.value.trim().toLowerCase();
@@ -255,12 +277,20 @@ export function Grid() {
                   scrolls out and back is a different element and a mark
                   applied by hand would not survive the trip. It also means a
                   room selected on the plan marks its row for free. */}
-              {rows.slice(first, last).map((room) => (
+              {rows.slice(first, last).map((room, i) => (
                 <tr
                   key={room.id}
                   data-room={room.id}
                   className={selection?.kind === "room" && selection.id === room.id ? "selected" : ""}
                   style={{ height: ROW_H }}
+                  tabIndex={room.id === entryId || (!entryId && i === 0) ? 0 : -1}
+                  aria-selected={selection?.kind === "room" && selection.id === room.id}
+                  onKeyDown={(e) =>
+                    rowKeys(e, () => {
+                      select("room", room.id);
+                      if (panTo) showRoomOnPlan(room);
+                    })
+                  }
                   onMouseDown={(e) => {
                     downAt.current = { x: e.clientX, y: e.clientY };
                   }}
@@ -279,19 +309,30 @@ export function Grid() {
                 >
                   {cols.map((c) => {
                     const v = c.get(room);
-                    const bad = errors.cells.has(`${room.id} ${c.key}`) || (c.key === "$id" && errors.rooms.has(room.id));
+                    const bad = errors.cells.has(`${room.id}\x00${c.key}`) || (c.key === "$id" && errors.rooms.has(room.id));
                     return (
                       <td
                         key={c.key}
                         className={`src-${cssIdent(c.source)}${c.source === "model" ? "" : " src-reference"}${bad ? " err" : ""}`}
                         title={v}
                       >
-                        {v}
+                        {c.show ? c.show(room) : displayValue(v)}
                       </td>
                     );
                   })}
                 </tr>
               ))}
+              {rows.length === 0 && total > 0 ? (
+                <tr className="none">
+                  <td colSpan={cols.length}>
+                    {search.active && searched.length === 0
+                      ? elsewhere > 0
+                        ? `No match on ${levelName}. Tick "All levels" to list the ${elsewhere} on other levels.`
+                        : "No rooms match the search."
+                      : 'No rooms match the column filters. "Clear filters" above shows them all.'}
+                  </td>
+                </tr>
+              ) : null}
               {after > 0 ? (
                 <tr className="spacer">
                   <td colSpan={cols.length} style={{ height: after }} />

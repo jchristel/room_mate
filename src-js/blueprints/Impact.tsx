@@ -32,6 +32,15 @@ const MODE_TEXT: Record<UpdateMode, string> = {
   items: "items (add, move)",
 };
 
+/** What the button will do, in the words of what is ticked. With nothing ticked it says that, not "0 rooms". */
+function approveLabel(pending: boolean, action: "update" | "populate", dryRun: boolean, count: number): string {
+  if (count === 0) return "Tick the rooms first";
+  const rooms = `${count} room${count === 1 ? "" : "s"}`;
+  const verb = action === "populate" ? "populate" : dryRun ? "dry-run" : "update";
+  const said = pending ? `Accept the revision and ${verb}` : verb.charAt(0).toUpperCase() + verb.slice(1);
+  return `${said} ${rooms}`;
+}
+
 export function Impact({ project, blueprint, target, onAccept, onDone, onClose }: ImpactProps) {
   const [impact, setImpact] = useState<BlueprintImpact | null>(null);
   const [assignments, setAssignments] = useState<AssignmentRow[]>([]);
@@ -212,7 +221,7 @@ export function Impact({ project, blueprint, target, onAccept, onDone, onClose }
           </ul>
           {rooms.length === 0 ? <p className="hint">This blueprint is not assigned to any room.</p> : null}
 
-          <h3>Approve</h3>
+          <h2>Approve</h2>
           <label className="stack">
             What to do
             <select value={action} onChange={(e) => setAction(e.target.value as "update" | "populate")}>
@@ -253,7 +262,7 @@ export function Impact({ project, blueprint, target, onAccept, onDone, onClose }
           )}
           <div className="actions">
             <button type="button" disabled={!ready} onClick={() => void approve()}>
-              {pending ? `Accept the revision and ${action}` : action === "populate" ? "Populate" : "Update"} {picked.size} room{picked.size === 1 ? "" : "s"}
+              {approveLabel(pending, action, dryRun, picked.size)}
             </button>
           </div>
           {lines.length > 0 ? (

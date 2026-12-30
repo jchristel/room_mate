@@ -34,7 +34,7 @@ tokio = { version = "1", features = ["full"] }
 # `set-header` is what puts `cache-control: no-cache` on the viewer's static
 # files — see `viewer_cache_control` in guards.rs for why serving them without it
 # was a bug rather than a missing nicety.
-tower-http = { version = "0.6", features = ["fs", "cors", "trace", "decompression-gzip", "set-header"] }
+tower-http = { version = "0.6", features = ["fs", "cors", "trace", "decompression-gzip", "compression-gzip", "set-header"] }
 # `rc` is for property keys and type-property bags, which are `Arc`-shared in
 # memory: one allocation per distinct key and per distinct type bag in a
 # snapshot rather than one per element. See `contract::property_codec`.

@@ -10,6 +10,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
+import { explain } from "../ui/Banner.js";
 import { apiGet, apiSend } from "../ui/common.js";
 import type {
   ComparisonResponse,
@@ -50,7 +51,7 @@ export function ComparisonReport({ projectId }: Props) {
         setKey(d.settings.comparison_key ?? "");
         setProperties([...(d.settings.comparison_properties ?? [])]);
       })
-      .catch((e: unknown) => live && setSaveMsg({ ok: false, text: String((e as Error).message ?? e) }));
+      .catch((e: unknown) => live && setSaveMsg({ ok: false, text: explain(String((e as Error).message ?? e)) }));
 
     apiGet<MilestonesResponse>(`/projects/${encodeURIComponent(projectId)}/milestones`)
       .then((d) => live && setMilestones(d.milestones ?? []))
@@ -75,7 +76,7 @@ export function ComparisonReport({ projectId }: Props) {
       setSaveMsg({ ok: true, text: "saved and applied live" });
     } else {
       // The server's 422 is the real validator — show it verbatim.
-      setSaveMsg({ ok: false, text: res.text });
+      setSaveMsg({ ok: false, text: explain(res.text) });
     }
   }, [settings, key, properties, projectId]);
 
@@ -84,7 +85,7 @@ export function ComparisonReport({ projectId }: Props) {
     setRunMsg(null);
     const res = await apiSend("POST", `/projects/${encodeURIComponent(projectId)}/comparison`, { baseline, others });
     if (!res.ok) {
-      setRunMsg(res.text);
+      setRunMsg(explain(res.text));
       setResult(null);
       return;
     }

@@ -4,6 +4,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
+import { rowKeys } from "./rows.js";
 import { filterAndSort, type Column, type SortState } from "./sortFilter.js";
 
 export interface DataColumn<T> extends Column<T> {
@@ -41,6 +42,8 @@ export function DataTable<T>({ rows, columns, rowKey, isSelected, onPick, rowCla
   useEffect(() => {
     body.current?.querySelector("tr.selected")?.scrollIntoView({ block: "nearest" });
   }, [selectionKey]);
+  // the one row in the tab order: the first selected one, else the first shown
+  const entry = shown.find(isSelected) ?? shown[0];
   return (
     <section className={className} aria-label={title}>
       <div className="dataBar">
@@ -59,11 +62,14 @@ export function DataTable<T>({ rows, columns, rowKey, isSelected, onPick, rowCla
               {columns.map((c) => (
                 <th
                   key={c.key}
+                  scope="col"
                   className={sort.key === c.key ? `sorted${sort.asc ? " asc" : ""}` : ""}
+                  aria-sort={sort.key !== c.key ? undefined : sort.asc ? "ascending" : "descending"}
                   {...(c.title && { title: c.title })}
-                  onClick={() => setSort(sort.key === c.key ? { key: c.key, asc: !sort.asc } : { key: c.key, asc: true })}
                 >
-                  {c.label}
+                  <button type="button" className="sort" onClick={() => setSort(sort.key === c.key ? { key: c.key, asc: !sort.asc } : { key: c.key, asc: true })}>
+                    {c.label}
+                  </button>
                 </th>
               ))}
             </tr>
@@ -73,6 +79,7 @@ export function DataTable<T>({ rows, columns, rowKey, isSelected, onPick, rowCla
                   <input
                     value={filters.get(c.key) ?? ""}
                     placeholder="filter"
+                    aria-label={`Filter ${c.label}`}
                     onChange={(e) => {
                       const next = new Map(filters);
                       const v = e.target.value.trim().toLowerCase();
@@ -87,7 +94,15 @@ export function DataTable<T>({ rows, columns, rowKey, isSelected, onPick, rowCla
           </thead>
           <tbody ref={body}>
             {shown.map((r) => (
-              <tr key={rowKey(r)} data-row={rowKey(r)} className={`${isSelected(r) ? "selected" : ""} ${rowClass?.(r) ?? ""}`.trim()} onClick={(e) => onPick(r, e)}>
+              <tr
+                key={rowKey(r)}
+                data-row={rowKey(r)}
+                className={`${isSelected(r) ? "selected" : ""} ${rowClass?.(r) ?? ""}`.trim()}
+                tabIndex={r === entry ? 0 : -1}
+                aria-selected={isSelected(r)}
+                onClick={(e) => onPick(r, e)}
+                onKeyDown={(e) => rowKeys(e, (k) => onPick(r, k))}
+              >
                 {columns.map((c) => {
                   const text = c.get(r);
                   return (
@@ -98,6 +113,11 @@ export function DataTable<T>({ rows, columns, rowKey, isSelected, onPick, rowCla
                 })}
               </tr>
             ))}
+            {shown.length === 0 && rows.length > 0 ? (
+              <tr className="none">
+                <td colSpan={columns.length}>No {noun} match the column filters. "Clear filters" above shows them all.</td>
+              </tr>
+            ) : null}
           </tbody>
         </table>
       </div>

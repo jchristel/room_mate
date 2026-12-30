@@ -9,9 +9,11 @@ body {
   background: var(--paper);
   color: var(--ink);
   font-family: var(--mono);
-  display: grid;
-  grid-template-rows: auto 1fr;
+  overflow: hidden;
 }
+/* The header, then the rest of the window: without a bound here the whole document scrolls, the column round the form
+   never does, and the sticky save bar has nothing to stick to. */
+#root { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); }
 
 header {
   display: flex;
@@ -25,37 +27,40 @@ header h1 {
   font-size: 0.95rem; font-weight: 600; letter-spacing: 0.18em;
   text-transform: uppercase; margin: 0;
 }
-header .preview { font-size: 0.62rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
-header a { color: var(--accent); font-size: 0.72rem; text-decoration: none; }
-header a:first-of-type { margin-left: auto; }
-header a:hover { text-decoration: underline; }
+header .preview { font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
+header .links { margin-left: auto; display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; }
+header .links a { color: var(--accent); font-size: 0.72rem; text-decoration: none; }
+header .links a:hover { text-decoration: underline; }
+header .links a[aria-current="page"] { color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 0.3em; }
 
 main {
   display: grid;
   grid-template-columns: 220px 1fr;
+  grid-template-rows: minmax(0, 1fr);
   min-height: 0;
 }
+main > div { min-width: 0; min-height: 0; overflow-y: auto; }
 
-nav {
+main > nav {
   border-right: 1px solid var(--ink);
   padding: 1rem;
   overflow-y: auto;
 }
-nav h2 {
-  font-size: 0.62rem; letter-spacing: 0.18em; text-transform: uppercase;
-  opacity: 0.6; margin: 0 0 0.75rem;
+main > nav h2 {
+  font-size: 0.7rem; letter-spacing: 0.18em; text-transform: uppercase;
+  color: var(--muted); margin: 0 0 0.75rem;
 }
-nav ul { list-style: none; margin: 0 0 1rem; padding: 0; }
-nav li button {
+main > nav ul { list-style: none; margin: 0 0 1rem; padding: 0; }
+main > nav li button {
   display: block; width: 100%; text-align: left;
   font-family: var(--mono); font-size: 0.78rem;
   background: none; border: none; color: var(--ink);
   padding: 0.35rem 0.4rem; cursor: pointer;
 }
-nav li button:hover { background: var(--fill); }
-nav li button.active { background: var(--fill-hover); }
-nav li button .default-mark { color: var(--accent); }
-nav li .file-error { font-size: 0.62rem; color: var(--accent); padding: 0 0.4rem 0.3rem; }
+main > nav li button:hover { background: var(--fill); }
+main > nav li button.active { background: var(--fill-hover); }
+main > nav li button .default-mark { color: var(--accent); }
+main > nav li .file-error { font-size: 0.7rem; color: var(--accent); padding: 0 0.4rem 0.3rem; }
 
 button.action {
   font-family: var(--mono); font-size: 0.72rem;
@@ -66,9 +71,9 @@ button.action:hover { background: var(--fill); }
 button.action.primary { border-color: var(--accent); color: var(--accent); font-weight: 600; }
 button.action:disabled { opacity: 0.4; cursor: default; }
 
-.editor { padding: 1.25rem 1.5rem 3rem; overflow-y: auto; }
-.placeholder { padding: 2rem; opacity: 0.6; font-size: 0.8rem; }
-.not-ported { font-size: 0.7rem; opacity: 0.7; max-width: 760px; margin: 0 0 1.4rem; }
+.editor { padding: 1.25rem 1.5rem 0; }
+.placeholder { padding: 2rem; color: var(--muted); font-size: 0.8rem; }
+.not-ported { font-size: 0.7rem; color: var(--muted); max-width: 760px; margin: 0 0 1.4rem; }
 
 /* THE BASE SIZE FOR A BLOCK'S OWN TEXT, and it has to be stated here because
    nothing else states it.
@@ -114,9 +119,9 @@ details.block[open] { margin-bottom: 1.2rem; }
    up with the gap and pulls the row apart. */
 .row > label.field { margin-right: 0; }
 details.block > summary > h2 {
-  font-size: 0.68rem; letter-spacing: 0.15em; text-transform: uppercase; margin: 0;
+  font-size: 0.7rem; letter-spacing: 0.15em; text-transform: uppercase; margin: 0;
 }
-details.block > .hint { font-size: 0.65rem; opacity: 0.6; margin: 0.15rem 0 0.6rem; }
+details.block > .hint { font-size: 0.72rem; color: var(--muted); max-width: 72ch; margin: 0.15rem 0 0.6rem; }
 
 label.field { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.72rem; margin-right: 1rem; }
 input[type="text"] {
@@ -149,11 +154,11 @@ input[type="text"]:read-only { background: var(--fill); opacity: 0.8; }
 .appearance-grid { border-collapse: collapse; font-size: 0.72rem; }
 .appearance-grid th, .appearance-grid td { padding: 0.2rem 0.7rem 0.2rem 0; text-align: left; }
 .appearance-grid thead th {
-  font-size: 0.62rem; letter-spacing: 0.1em; text-transform: uppercase;
-  opacity: 0.6; font-weight: normal; border-bottom: 1px solid var(--rule);
+  font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--muted); font-weight: normal; border-bottom: 1px solid var(--rule);
 }
 .appearance-grid tbody th { font-weight: normal; padding-right: 1.2rem; }
-.appearance-grid .cell-absent { opacity: 0.35; cursor: help; }
+.appearance-grid .cell-absent { color: var(--muted); cursor: help; }
 
 /* The hover properties: seven entity/property pairs, read down rather than
    across. A grid with the labels in their own column so the inputs line up --
@@ -166,22 +171,22 @@ input[type="text"]:read-only { background: var(--fill); opacity: 0.8; }
 /* Unset swatches are muted so "following the theme" is visible down a column
    at a glance, rather than needing the button beside each one read. */
 .colour-swatch {
-  width: 2rem; height: 1.1rem; padding: 0; cursor: pointer;
+  width: 2.5rem; height: 1.5rem; padding: 0; cursor: pointer;
   border: 1px solid var(--rule); background: none; opacity: 0.45;
 }
 .colour-swatch.set { border-color: var(--ink); opacity: 1; }
 .colour-reset {
-  font-family: var(--mono); font-size: 0.6rem; cursor: pointer;
+  font-family: var(--mono); font-size: 0.7rem; cursor: pointer;
   background: none; border: 1px solid var(--rule); color: var(--ink);
   padding: 0.05rem 0.25rem;
 }
-.colour-reset:disabled { cursor: default; opacity: 0.4; border-style: dashed; }
+.colour-reset:disabled { cursor: default; color: var(--muted); border-style: dashed; }
 .colour-reset:not(:disabled):hover { border-color: var(--accent); color: var(--accent); }
 
 .tag-colours { display: flex; gap: 0.5rem; margin-top: 0.25rem; }
 
 /* A property a setting names that the project's data does not carry. */
-.warn { color: #c8102e; margin-left: 0.4rem; font-size: 0.8em; cursor: help; }
+.warn { color: var(--danger); margin-left: 0.4rem; font-size: 0.8em; cursor: help; }
 
 /* The blueprint instance parameters: ten rows of the chosen family's parameters, then a scroll bar. A row is 1.6rem, so
    the box is exactly ten of them (and the 2px of border). */
@@ -193,6 +198,29 @@ button.link { background: none; border: 0; padding: 0; margin-right: 0.7rem; fon
    was wider than a 390px screen, so the editor ran off the right edge and its forms could not be reached. */
 @media (max-width: 60rem) {
   main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); overflow-y: auto; }
-  nav { border-right: 0; border-bottom: 1px solid var(--ink); max-height: 30vh; }
-  .editor { min-width: 0; overflow-x: auto; }
+  main > nav { border-right: 0; border-bottom: 1px solid var(--ink); max-height: 30vh; }
+  main > div { overflow: visible; }
+  .editor { min-width: 0; }
 }
+
+button, select, input:not([type="checkbox"]):not([type="radio"]):not([type="color"]) { min-height: 1.5rem; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.chip button, button.action.icon, .colour-reset { min-width: 1.5rem; min-height: 1.5rem; }
+.chip button[title="remove"] { margin-left: 0.4rem; }
+input[type="text"][aria-invalid="true"] { border-color: var(--danger); background: color-mix(in srgb, var(--error) 30%, var(--paper)); }
+/* The save button stays in reach however long the page is. */
+.save-bar { position: sticky; bottom: 0; z-index: 2; background: var(--paper); border-top: 1px solid var(--ink); padding: 0.6rem 0; flex-wrap: wrap; }
+.unsaved { font-size: 0.72rem; font-weight: 600; }
+details.block { scroll-margin-top: 0.5rem; }
+.pins { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.3rem 0.8rem; border: 1px solid var(--rule); margin: 0.4rem 0; padding: 0.4rem 0.6rem; min-width: 0; }
+.pins legend { font-weight: 600; padding: 0 0.3rem; overflow-wrap: anywhere; }
+.pins label { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); align-items: center; gap: 0.4rem; }
+.stale-pin { color: var(--danger); overflow-wrap: anywhere; }
+.row > select { max-width: 100%; }
+.row .file-error, main > nav .file-error { overflow-wrap: anywhere; }
+@media (max-width: 60rem) {
+  .row, .row > label.field { flex-wrap: wrap; min-width: 0; max-width: 100%; }
+  .row input[type="text"] { max-width: 100%; }
+  .appearance-grid { display: block; overflow-x: auto; }
+}
+main > nav ul + button + h2 { margin-top: 1.5rem; }

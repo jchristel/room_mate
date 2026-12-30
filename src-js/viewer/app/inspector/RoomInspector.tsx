@@ -7,6 +7,7 @@
 
 import { useEffect } from "react";
 
+import { readableValue } from "../../grid.js";
 import { describeDocuments, documentsOf, type DocumentIndex } from "../../roomDocuments.js";
 import type { Room } from "../../../renderer/types.js";
 import { watchRoomDocuments } from "../documentData.js";
@@ -36,7 +37,7 @@ function documentRows(room: Room, index: DocumentIndex | null): (readonly [strin
 }
 
 export function RoomInspector({ selection }: { selection: Selection }) {
-  const { payload, inspector, zones, hiddenProperties, roomDocuments } = useViewer();
+  const { payload, scope, inspector, zones, hiddenProperties, roomDocuments } = useViewer();
   useEffect(() => watchRoomDocuments(), []);
   const room = payload?.rooms?.find((r) => r.id === selection.id);
   if (!room) return <Note>Room {selection.id} is not in the current scope.</Note>;
@@ -52,9 +53,12 @@ export function RoomInspector({ selection }: { selection: Selection }) {
   // "the classifier ran and this room fell in the undefined bucket", which is a
   // different statement from "no data". Exempt from hide-empty for that reason.
   const classification = (room.classification ?? []).map(
-    (t) => [t.tier, t.undefined ? "(undefined)" : t.name || t.code || ""] as const,
+    (t) => [t.tier, t.undefined ? "(unclassified)" : t.name || t.code || ""] as const,
   );
-  const all = propertyRows(room.properties);
+  // Revit's ids and long decimals as a person reads them. The phase's name comes with the payload, per model.
+  const levelNames = new Map(levels.map((l) => [l.id, l.name]));
+  const phase = scope.projectId && room.model_id ? payload?.phase_by_model?.[scope.projectId]?.[room.model_id] : undefined;
+  const all = propertyRows(room.properties).map(([k, v]) => [k, k === "Phase" && phase ? phase : readableValue(room.properties?.[k], levelNames) || (v === "-1" ? "" : v)] as const);
   const sources = detectReferenceSources(payload);
   // The chooser covers every PROPERTY the panel lists -- the model block and
   // each joined source -- but not the classification tiers, which are a
@@ -89,7 +93,7 @@ export function RoomInspector({ selection }: { selection: Selection }) {
         if (rows === null) {
           return (
             <div key={name}>
-              <h4>{display}</h4>
+              <h2>{display}</h2>
               <Note>Not joined — this room matched no {display} record.</Note>
             </div>
           );

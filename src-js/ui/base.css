@@ -12,20 +12,30 @@ button, select, input { font-family: var(--mono); font-size: 0.78rem; color: var
 header { display: flex; align-items: baseline; gap: 1rem; flex-wrap: wrap; padding: 0.75rem 1.25rem; border-bottom: 1px solid var(--ink); }
 header h1 { font-size: 0.95rem; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; margin: 0; }
 header select { background: var(--paper); border: 1px solid var(--rule); padding: 0.2rem 0.4rem; }
-header .links { margin-left: auto; display: flex; gap: 1rem; }
+header .links { margin-left: auto; display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; }
 header .links a { color: var(--accent); font-size: 0.72rem; text-decoration: none; }
 header .links a:hover { text-decoration: underline; }
 button { background: var(--fill); border: 1px solid var(--rule); padding: 0.25rem 0.6rem; cursor: pointer; }
 button:hover:not(:disabled) { background: var(--fill-hover); }
 button:disabled { opacity: 0.5; cursor: default; }
 button.on { background: var(--fill); border-color: var(--ink); }
-button.danger { color: var(--accent); }
+button.danger { color: var(--danger); }
+/* The one action a view is for. Everything else is the plain button, and a toggle that is on carries the ink border. */
+button.primary:not(.on) { background: var(--accent); border-color: var(--accent); color: var(--paper); }
+button.primary:hover:not(:disabled) { background: var(--ink); border-color: var(--ink); }
+/* 24px is the smallest target a pointer should be asked to hit. */
+button, select, input:not([type="checkbox"]):not([type="radio"]):not([type="color"]) { min-height: 1.5rem; }
+input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
+::selection { background: var(--fill-hover); }
+header .links a[aria-current="page"] { color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 0.3em; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.banner button { margin-left: 0.75rem; }
 .actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.5rem 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0.5rem 0; }
-.chip { font-size: 0.66rem; padding: 0.1rem 0.45rem; }
-.badge.attention { color: var(--accent); border-color: var(--accent); }
+.chip { font-size: 0.7rem; padding: 0.1rem 0.45rem; }
+.badge.attention { font-weight: 600; color: var(--accent); border-color: var(--accent); }
 hr.sep { border: 0; border-top: 1px solid var(--rule); margin: 0.6rem 0; }
 .spacer { flex: 1; }
 .chip.attention.on { border-color: var(--accent); }
-.badge { font-style: normal; font-size: 0.66rem; border: 1px solid var(--rule); padding: 0 0.35rem; }
+.badge { font-style: normal; font-size: 0.7rem; border: 1px solid var(--rule); padding: 0 0.35rem; }
 .banner.error { border-color: var(--danger); color: var(--danger); }

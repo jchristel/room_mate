@@ -75,7 +75,7 @@ export function ReachesPanel() {
                 <td title={r.sources.map((s) => roomNames.get(s.room.room_id) ?? s.room.room_id).join(", ")}>{r.name}</td>
                 <td>{describeSaved(r)}</td>
                 <td className="fit">
-                  <button className="link" onClick={() => show(r.id)} title="Measure this reach in the zone the reach tool is in, replacing what it holds">
+                  <button className="link" onClick={() => show(r.id)} title="Measure this reach on the plan the reach tool is on, replacing what it holds">
                     show
                   </button>
                 </td>

@@ -15,7 +15,8 @@
 // chooser names a disabled one, so a shell that owned the rows would have
 // grown a variant per caller — which is the thing it was extracted to stop.
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useDismiss } from "../../ui/dismiss.js";
 
 /**
  * Every open menu's close function, so opening one shuts the rest.
@@ -48,26 +49,21 @@ export function DropMenu({
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement | null>(null);
 
-  // A click anywhere else closes it, the way the search field picker does.
+  const close = useCallback(() => setOpen(false), []);
+  useDismiss(open, root, close);
   useEffect(() => {
     if (!open) return;
-    const shut = () => setOpen(false);
-    openMenus.add(shut);
-    const close = (e: MouseEvent) => {
-      if (!root.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("click", close);
-    return () => {
-      openMenus.delete(shut);
-      document.removeEventListener("click", close);
-    };
-  }, [open]);
+    openMenus.add(close);
+    return () => void openMenus.delete(close);
+  }, [open, close]);
 
   return (
     <div className="layer-menu" ref={root}>
       <button
         className={`ctl${on ? " on" : ""}`}
         title={title}
+        type="button"
+        aria-expanded={open}
         onClick={(e) => {
           // The zone under this button selects on a click; the menu's own
           // clicks are not plan clicks.

@@ -104,8 +104,8 @@ export function PropertyChooser({ scope, items }: { scope: PropertyScope; items:
           over a list 162 names long. */}
       <div className="menu-head">
         <div className="fields-actions">
-          <a onClick={checkShown}>Check all visible</a>
-          <a onClick={uncheckShown}>Uncheck all visible</a>
+          <button type="button" onClick={checkShown}>Check all visible</button>
+          <button type="button" onClick={uncheckShown}>Uncheck all visible</button>
         </div>
         <input
           type="search"

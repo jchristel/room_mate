@@ -12,7 +12,7 @@
 // releases the WebGL context, and only the second is what the browser's cap
 // counts. A zone closed without it eventually blanks a different zone.
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { levelLabel, levelsForPayload, pickerOrder, resolveLevel, roomsOnLevel } from "../levels.js";
 import { detectReferenceSources } from "../properties.js";
@@ -54,10 +54,11 @@ import { elementColours, evaluateFilters, NO_FILTERS } from "../filters.js";
 import { entitiesUsed, makeFilterWorld } from "./filterWorld.js";
 import { onStoreysChanged } from "./poll.js";
 import { fittedBounds, GlPlanRenderer, type PlanRendererInstance } from "./planRenderer.js";
-import { closePickList, setZoneAreas, setZoneBlueprintMode, setZoneColourPlan, setZoneEditMode, setZoneLevel, setZoneReachMode, setZoneViewMode, setZoneRlsMode, setZoneRouteMode, type ZoneRow } from "./store.js";
+import { closePickList, getState, setZoneAreas, setZoneBlueprintMode, setZoneColourPlan, setZoneEditMode, setZoneLevel, setZoneReachMode, setZoneViewMode, setZoneRlsMode, setZoneRouteMode, type ZoneRow } from "./store.js";
 import { useViewer } from "./useViewer.js";
 import { wirePlanGestures } from "./gestures.js";
-import { register, unregister, type ZoneHandle } from "./zoneRegistry.js";
+import { commitView, register, unregister, type ZoneHandle } from "./zoneRegistry.js";
+import { stillView, type Box } from "../keepStill.js";
 import type { Room } from "../../renderer/types.js";
 import { planHidden } from "../rlsTool.js";
 
@@ -95,6 +96,17 @@ export function Zone({ zone }: { zone: ZoneRow }) {
   const { layers, showRooms, showLabels, spacesModel, ffeModelsOff } = zone;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const toolbarRef = useRef<HTMLDivElement | null>(null);
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    const el = toolbarRef.current;
+    if (!el) return;
+    const measure = () => setCompact(el.clientWidth < COMPACT_BELOW_PX);
+    measure();
+    const seen = new ResizeObserver(measure);
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, []);
   const handleRef = useRef<ZoneHandle | null>(null);
   const busyRef = useRef<HTMLDivElement | null>(null);
   const tipRef = useRef<HTMLDivElement | null>(null);
@@ -129,6 +141,41 @@ export function Zone({ zone }: { zone: ZoneRow }) {
       renderer.destroy();
     };
   }, [zone.id]);
+
+  // A panel or a tool bar that moves or resizes this plan's box leaves the plan where it was on screen. A window
+  // resize and a dragged divider are the person asking for a bigger or smaller plan, and those still refit.
+  useEffect(() => {
+    const host = canvasRef.current?.parentElement;
+    if (!host) return;
+    let box: Box | null = null;
+    let windowSize = "";
+    const seen = new ResizeObserver(() => {
+      const now = host.getBoundingClientRect();
+      const size = `${window.innerWidth}x${window.innerHeight}`;
+      const handle = handleRef.current;
+      const asked = size !== windowSize || document.querySelector(".dragging") !== null || getState().linkViews;
+      if (handle && paintedLevel.current && box && !asked && now.width && now.height && box.width && box.height) {
+        commitView(zone.id, stillView(handle.view, box, now), false);
+      }
+      box = now;
+      windowSize = size;
+    });
+    seen.observe(host);
+    return () => seen.disconnect();
+  }, [zone.id]);
+
+  // Escape closes the Areas overlay as it closes a tool, once nothing over it has a use for the key.
+  const toolOpen = [zone.route, zone.reach, zone.view, zone.blueprint, zone.rls, zone.edit].some((t) => t !== null);
+  useEffect(() => {
+    if (!zone.areasMode || toolOpen) return;
+    const key = (e: KeyboardEvent) => {
+      const at = e.target;
+      if (e.key !== "Escape" || at instanceof HTMLInputElement || at instanceof HTMLSelectElement) return;
+      setZoneAreas(zone.id, { areasMode: false });
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [zone.id, zone.areasMode, toolOpen]);
 
   const levels = payload ? levelsForPayload(payload) : [];
   // The zone's level, resolved against what the payload actually has. Written
@@ -361,7 +408,7 @@ export function Zone({ zone }: { zone: ZoneRow }) {
 
   return (
     <div className={`zone${planHidden(zone.rls) ? " plan-collapsed" : ""}`}>
-      <div className="zone-toolbar">
+      <div className="zone-toolbar" ref={toolbarRef}>
         {/* On the toolbar's bottom rule, not a row of its own: a row that came
             and went would resize the canvas under it, and the plan would jump
             on every level switch. Indeterminate on purpose -- the server's
@@ -370,6 +417,7 @@ export function Zone({ zone }: { zone: ZoneRow }) {
         {/* First on the toolbar (2026-12-23): the storey is the choice every other control is read against. */}
         <select
           className={`picker levelSelect${levels.length > 1 ? "" : " hidden"}`}
+          aria-label="Level"
           value={levelId ?? ""}
           onChange={(e) => setZoneLevel(zone.id, e.target.value)}
         >
@@ -389,6 +437,7 @@ export function Zone({ zone }: { zone: ZoneRow }) {
             project declares none, which is the ordinary case. */}
         <select
           className="picker colourSelect"
+          aria-label="Colour the plan by"
           value={zone.colourPlan ?? ""}
           onChange={(e) => setZoneColourPlan(zone.id, e.target.value || null)}
         >
@@ -450,68 +499,14 @@ export function Zone({ zone }: { zone: ZoneRow }) {
         {/* The zone's own layers decide what each file draws; the menu only
             asks which levels. */}
         <ExportMenu zone={zone} levels={levels} plan={plan} errorRooms={errorRooms} />
-        <button
-          className={`areas-toggle${zone.areasMode ? " on" : ""}`}
-          title="Show hierarchy footprints on this zone's plan"
-          onClick={() => setZoneAreas(zone.id, { areasMode: !zone.areasMode })}
-        >
-          Areas
-        </button>
-        {/* Route, Reach and View all answer "how do people get from, or see from, here": one menu, one tool at a time.
-            The button names the tool that is on, so the menu does not hide which one is. */}
-        <DropMenu
-          on={zone.route !== null || zone.reach !== null || zone.view !== null}
-          label={zone.route ? "Distance: Route" : zone.reach ? "Distance: Reach" : zone.view ? "Distance: View" : "Distance"}
-          title="Route between two rooms, how far a walk reaches, or what an eye can see"
-          closeOnPick
-        >
-          <button
-            className={`menu-item${zone.route ? " on" : ""}`}
-            title="Pick a start room and an end room on this zone, and show the shortest route through doors"
-            onClick={() => setZoneRouteMode(zone.id, zone.route === null)}
-          >
-            Route
-          </button>
-          <button
-            className={`menu-item${zone.reach ? " on" : ""}`}
-            title="Colour the plan by how far a walk reaches from chosen rooms (a hose reel, an exit)"
-            onClick={() => setZoneReachMode(zone.id, zone.reach === null)}
-          >
-            Reach
-          </button>
-          <button
-            className={`menu-item${zone.view ? " on" : ""}`}
-            title="Click a point and see what an eye there can see at a height, and what the walls hide"
-            onClick={() => setZoneViewMode(zone.id, zone.view === null)}
-          >
-            View
-          </button>
-        </DropMenu>
-        <button
-          className={`route-toggle${zone.blueprint ? " on" : ""}`}
-          title="Lay a blueprint into a room as a ghost, choose which rotation fits, and assign it"
-          onClick={() => setZoneBlueprintMode(zone.id, zone.blueprint === null)}
-        >
-          Blueprint
-        </button>
-        <button
-          className={`route-toggle${zone.rls ? " on" : ""}`}
-          title="Make room layout sheets: choose a library sheet, click the rooms to make it for, and queue the tasks for Revit"
-          onClick={() => setZoneRlsMode(zone.id, zone.rls === null)}
-        >
-          RLS
-        </button>
-        <button
-          className={`route-toggle${zone.edit ? " on" : ""}`}
-          title="Define open zones (rooms the model does not join with doors) and vertical links (floor-to-floor hops for lifts and stairs)"
-          onClick={() => setZoneEditMode(zone.id, zone.edit === null)}
-        >
-          Connections
-        </button>
-        {zone.areasMode && areas ? (
+        <ZoneTools
+          zone={zone}
+          compact={compact}
+          tier={
+            zone.areasMode && areas ? (
           <select
             className="picker areasTier"
-            title="Footprint tier (this zone's overlay)"
+            title="Footprint tier (this plan's overlay)"
             value={zone.areasTier}
             onChange={(e) => setZoneAreas(zone.id, { areasTier: Number(e.target.value) })}
           >
@@ -521,10 +516,12 @@ export function Zone({ zone }: { zone: ZoneRow }) {
               </option>
             ))}
           </select>
-        ) : null}
+        ) : null
+          }
+        />
         <span className="meta">
           {payload
-            ? `${levelName || "—"} · ${rooms.length} room${rooms.length === 1 ? "" : "s"} · v${payload.schema_version}${
+            ? `${levelName || "—"} · ${rooms.length} room${rooms.length === 1 ? "" : "s"}${
                 // The match count spans the whole payload, not this level: the
                 // highlight is visible only here, but "how many matched" is a
                 // question about the search, not about the storey.
@@ -543,7 +540,12 @@ export function Zone({ zone }: { zone: ZoneRow }) {
       <OpenZonePanel zone={zone} />
       <div className="zone-canvas">
         <canvas className="plan-gl" ref={canvasRef} />
-        <svg className={`plan${zone.areasMode ? " areas-active" : ""}`} ref={svgRef} xmlns="http://www.w3.org/2000/svg">
+        <svg className={`plan${zone.areasMode ? " areas-active" : ""}`} ref={svgRef}
+          xmlns="http://www.w3.org/2000/svg"
+          tabIndex={0}
+          role="group"
+          aria-label={`Plan of ${levelName || "this level"}, ${rooms.length} rooms, listed in the Rooms table. Arrow keys pan, plus and minus zoom, 0 fits.`}
+        >
           {/* The footprints are SVG and stay OUTSIDE the renderer seam: there
               are dozens of them against thousands of rooms, which is the split
               the hybrid was designed around. */}
@@ -567,12 +569,70 @@ export function Zone({ zone }: { zone: ZoneRow }) {
             `<title>`. WebGL has no elements, so it is a DOM node the hover
             code positions. */}
         <div className="plan-tip hidden" ref={tipRef} />
-        <ZoneEmpty payload={!!payload} loading={roomsPending} rooms={rooms.length} levels={levels.length} levelName={levelName} />
+        <ZoneEmpty payload={!!payload} loading={roomsPending} rooms={rooms.length} levels={levels.length} levelName={levelName} milestone={scope.milestone} projectId={scope.projectId} lost={status === "connection lost"} failed={status === "server error"} />
         <div className="plan-busy hidden" ref={busyRef}>
           <span>Drawing plan…</span>
         </div>
       </div>
     </div>
+  );
+}
+
+/** Below this toolbar width the zone's tools go into one menu. */
+const COMPACT_BELOW_PX = 960;
+
+/**
+ * The zone's tools: Areas, the distance tools, Blueprint, RLS and Connections.
+ *
+ * In a narrow zone (two or three plans side by side, or a half-screen window) they are one "Tools" menu: laid out in
+ * full, each zone's toolbar wrapped to four or five rows and took half the plan.
+ */
+function ZoneTools({ zone, compact, tier }: { zone: ZoneRow; compact: boolean; tier: React.ReactNode }) {
+  const distance = [
+    { name: "Route", on: zone.route !== null, title: "Pick a start room and an end room on this zone, and show the shortest route through doors", toggle: () => setZoneRouteMode(zone.id, zone.route === null) },
+    { name: "Reach", on: zone.reach !== null, title: "Colour the plan by how far a walk reaches from chosen rooms (a hose reel, an exit)", toggle: () => setZoneReachMode(zone.id, zone.reach === null) },
+    { name: "View", on: zone.view !== null, title: "Click a point and see what an eye there can see at a height, and what the walls hide", toggle: () => setZoneViewMode(zone.id, zone.view === null) },
+  ];
+  const areas = { name: "Areas", cls: "areas-toggle", on: zone.areasMode, title: "Show hierarchy footprints on this zone's plan", toggle: () => setZoneAreas(zone.id, { areasMode: !zone.areasMode }) };
+  const rest = [
+    { name: "Blueprint", cls: "route-toggle", on: zone.blueprint !== null, title: "Lay a blueprint into a room as a ghost, choose which rotation fits, and assign it", toggle: () => setZoneBlueprintMode(zone.id, zone.blueprint === null) },
+    { name: "RLS", cls: "route-toggle", on: zone.rls !== null, title: "Make room layout sheets: choose a library sheet, click the rooms to make it for, and queue the tasks for Revit", toggle: () => setZoneRlsMode(zone.id, zone.rls === null) },
+    { name: "Connections", cls: "route-toggle", on: zone.edit !== null, title: "Define open zones (rooms the model does not join with doors) and vertical links (floor-to-floor hops for lifts and stairs)", toggle: () => setZoneEditMode(zone.id, zone.edit === null) },
+  ];
+  const item = (t: { name: string; on: boolean; title: string; toggle(): void }) => (
+    <button key={t.name} type="button" className={`menu-item${t.on ? " on" : ""}`} aria-pressed={t.on} title={t.title} onClick={t.toggle}>
+      {t.name}
+    </button>
+  );
+  const button = (t: (typeof rest)[number]) => (
+    <button key={t.name} type="button" className={`${t.cls}${t.on ? " on" : ""}`} aria-pressed={t.on} title={t.title} onClick={t.toggle}>
+      {t.name}
+    </button>
+  );
+  const all = [areas, ...distance, ...rest];
+  const active = all.filter((t) => t.on).map((t) => t.name);
+  if (compact) {
+    return (
+      <>
+        <DropMenu on={active.length > 0} label={active.length ? `Tools: ${active.join(", ")}` : "Tools"} title="Areas, route, reach, view, blueprint, sheets and connections" closeOnPick>
+          {all.map(item)}
+        </DropMenu>
+        {tier}
+      </>
+    );
+  }
+  const onDistance = distance.find((t) => t.on);
+  return (
+    <>
+      {button(areas)}
+      {tier}
+      {/* Route, Reach and View all answer "how do people get from, or see from, here": one menu, one tool at a time.
+          The button names the tool that is on, so the menu does not hide which one is. */}
+      <DropMenu on={onDistance !== undefined} label={onDistance ? `Distance: ${onDistance.name}` : "Distance"} title="Route between two rooms, how far a walk reaches, or what an eye can see" closeOnPick>
+        {distance.map(item)}
+      </DropMenu>
+      {rest.map(button)}
+    </>
   );
 }
 
@@ -588,14 +648,36 @@ function ZoneEmpty({
   rooms,
   levels,
   levelName,
+  milestone,
+  projectId,
+  lost,
+  failed,
 }: {
+  milestone: string | null;
+  projectId: string | null;
+  /** The server cannot be reached: the banner says so, so nothing here may blame the data. */
+  lost: boolean;
+  /** The server answered with an error: the banner says so, but a milestone's own message still stands. */
+  failed: boolean;
   payload: boolean;
   loading: boolean;
   rooms: number;
   levels: number;
   levelName: string;
 }) {
-  if (rooms > 0) return null;
+  if (rooms > 0 || (lost && !payload)) return null;
+  // A milestone with no rooms is a fault in its pins far more often than in the pickers.
+  if (milestone && !loading && (!payload || !levels)) {
+    return (
+      <div className="empty">
+        <strong>“{milestone}” has no data here</strong>
+        <span>
+          Its pins may name snapshots the server no longer holds. <a href={`/settings/?project=${encodeURIComponent(projectId ?? "")}`}>Check the milestone in settings</a>, or choose Latest above.
+        </span>
+      </div>
+    );
+  }
+  if (failed && !payload) return null;
   // Not "No rooms received yet": telling a reader to POST data that is on
   // its way is advice for a problem they do not have.
   if (!payload && loading) {

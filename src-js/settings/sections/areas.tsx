@@ -48,7 +48,7 @@ export function AreasSection({
       hint={
         <>
           What this project&apos;s area figures mean, and how far apart two rooms may be before the gap stops being a
-          wall. Read STRATEGY-AREA-CALCULATION.md before quoting an area to anyone outside the project.
+          wall. Declare the measurement standard before quoting an area to anyone outside the project.
         </>
       }
     >
@@ -64,6 +64,7 @@ export function AreasSection({
         </Field>
         <Field label="max wall thickness (ft)">
           <NumberInput
+            required
             text={thickness}
             title="The widest gap between finish-face rooms still counted as a wall; anything wider is a real void (courtyard, atrium, lightwell) and stays open. Must be positive and finite."
             onChange={(text, parsed) => {

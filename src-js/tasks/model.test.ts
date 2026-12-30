@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { canDismiss, canResend, countByState, findingText, matchesTask, shownTasks, modelsOf, needsAttention, newestFirst, roomsLabel, shortTime } from "./model.js";
+import { canDismiss, canResend, countByState, findingText, matchesTask, shownTasks, modelsOf, needsAttention, newestFirst, roomsLabel, shortTime, confirmText, groupTasks } from "./model.js";
 import type { TaskSummary } from "./types.js";
 
 const row = (id: string, state: TaskSummary["state"], model = "m", at = "2026-10-20T09:00:00Z"): TaskSummary => ({
@@ -94,5 +94,31 @@ describe("the tasks the list shows", () => {
     expect(shownTasks(rows, { ...want, states: new Set(["queued"]) }).map((t) => t.id)).toEqual(["c", "a"]);
     expect(shownTasks(rows, { ...want, onlyWarnings: true, warns: (id) => id === "b" }).map((t) => t.id)).toEqual(["b"]);
     expect(shownTasks(rows, { ...want, text: "no such room" })).toEqual([]);
+  });
+});
+
+describe("confirmText", () => {
+  it("asks nothing for one retry of a task that did not finish", () => {
+    expect(confirmText("resend", ["failed"])).toBeNull();
+    expect(confirmText("dismiss", ["queued"])).toBeNull();
+  });
+
+  it("says what a resend of finished work does", () => {
+    expect(confirmText("resend", ["completed"])).toContain("writes to Revit again");
+  });
+
+  it("always asks before several, counted by state", () => {
+    expect(confirmText("dismiss", ["queued", "failed", "in_progress"])).toContain("3 tasks? (1 queued, 1 in progress, 1 failed)");
+  });
+});
+
+describe("groupTasks", () => {
+  it("puts what went wrong first, then what has not run, then history", () => {
+    const rows = (["completed", "queued", "failed", "dismissed"] as const).map((state) => ({ state }));
+    expect(groupTasks(rows).map(([title, g]) => [title, g.map((r) => r.state)])).toEqual([
+      ["Needs attention", ["failed"]],
+      ["Waiting for Revit", ["queued"]],
+      ["Done", ["completed", "dismissed"]],
+    ]);
   });
 });

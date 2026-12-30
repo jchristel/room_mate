@@ -6,6 +6,8 @@
 // A room with no score is a state, not a low number: an empty room has not been furnished yet, and a room the
 // blueprint does not fit has no places to compare, so each has a colour of its own.
 
+import { STATUS_COLOUR } from "./status.js";
+
 export interface RoomCompliance {
   assignment_id: string;
   blueprint_id: string;
@@ -25,11 +27,11 @@ export interface RoomCompliance {
 /** Best first. A room is in the first band whose `min` its score reaches. Only a score of 1 is "complies": a room that is all a
  *  little off scores one half and reads as such. */
 export const BANDS: readonly { min: number; colour: string; label: string }[] = [
-  { min: 1, colour: "#1a9850", label: "Complies" },
+  { min: 1, colour: STATUS_COLOUR.good, label: "Complies" },
   { min: 0.75, colour: "#a6d96a", label: "75% or more" },
-  { min: 0.5, colour: "#fee08b", label: "50% or more" },
-  { min: 0.25, colour: "#fdae61", label: "25% or more" },
-  { min: 0, colour: "#d73027", label: "Under 25%" },
+  { min: 0.5, colour: STATUS_COLOUR.middling, label: "50% or more" },
+  { min: 0.25, colour: STATUS_COLOUR.poor, label: "25% or more" },
+  { min: 0, colour: STATUS_COLOUR.bad, label: "Under 25%" },
 ];
 /** An assigned room with nothing in it yet. */
 export const EMPTY_COLOUR = "#74add1";

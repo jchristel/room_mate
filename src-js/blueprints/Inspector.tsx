@@ -81,7 +81,7 @@ function One({ item, items, ring, revisions, viewing, readOnly, onItems }: Inspe
 
   return (
     <>
-      <h3>{item.type_name}</h3>
+      <h2>{item.type_name}</h2>
       <p className="sub">
         {item.family_name ? `${item.family_name} · ` : ""}
         {item.category} · {item.class === "wall_device" ? "wall device" : "free-standing"} · {mm(item.size_mm[0])} × {mm(item.size_mm[1])}
@@ -236,7 +236,7 @@ function Many({ chosen, items, ring, revisions, viewing, readOnly, onItems }: In
   const excluded = chosen.filter((i) => i.excluded).length;
   return (
     <>
-      <h3>{chosen.length} items selected</h3>
+      <h2>{chosen.length} items selected</h2>
       <p className="sub">{excluded} of them removed from the blueprint</p>
       <div className="actions">
         <button type="button" disabled={readOnly} onClick={() => onItems(setExcluded(items, ids, true))}>

@@ -64,7 +64,7 @@ export function AssignCanvas({ result, selected, changed, showTags, tagFields, i
   // Refit when the ROOM changes, not when the mapping does: turning a room's rotation over should not
   // throw away where the person had zoomed to.
   const fitted = useMemo(() => fitView(result), [result.outline]); // eslint-disable-line react-hooks/exhaustive-deps
-  const { view, svg, onPointerDown, onPointerMove, onPointerUp } = usePanZoom(fitted);
+  const { view, svg, onPointerDown, onPointerMove, onPointerUp, onKeyDown, unit } = usePanZoom(fitted);
   const flagged = useMemo(() => flaggedItems(result.findings), [result.findings]);
   const r = view.w / 160;
 
@@ -73,8 +73,11 @@ export function AssignCanvas({ result, selected, changed, showTags, tagFields, i
       ref={svg}
       className="canvas"
       viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
-      role="img"
-      aria-label="Blueprint placed in the room"
+      role="group"
+      aria-label="Blueprint placed in the room. Arrow keys pan, plus and minus zoom, 0 fits; Tab reaches the items."
+      tabIndex={0}
+      onKeyDown={onKeyDown}
+      onPointerCancel={() => void onPointerUp()}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={() => {
@@ -94,6 +97,15 @@ export function AssignCanvas({ result, selected, changed, showTags, tagFields, i
           <g
             key={p.item_id}
             className={cls}
+            tabIndex={0}
+            role="button"
+            aria-pressed={selected === p.item_id}
+            aria-label={p.type_name}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" && e.key !== " ") return;
+              e.preventDefault();
+              onSelect(p.item_id);
+            }}
             onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => {
               e.stopPropagation();
@@ -126,9 +138,9 @@ export function AssignCanvas({ result, selected, changed, showTags, tagFields, i
       })}
 
       {es.map((e, i) => {
-        const mid = [e.a[0] + (e.b[0] - e.a[0]) / 2 - e.n[0] * r * 4, e.a[1] + (e.b[1] - e.a[1]) / 2 - e.n[1] * r * 4] as const;
+        const mid = [e.a[0] + (e.b[0] - e.a[0]) / 2 - e.n[0] * unit * 12, e.a[1] + (e.b[1] - e.a[1]) / 2 - e.n[1] * unit * 12] as const;
         return (
-          <text key={`e${i}`} className="edge-no" x={mid[0]} y={-mid[1]} fontSize={r * 3.2} textAnchor="middle" dominantBaseline="central">
+          <text key={`e${i}`} className="edge-no" x={mid[0]} y={-mid[1]} fontSize={unit * 13} textAnchor="middle" dominantBaseline="central">
             {i}
           </text>
         );

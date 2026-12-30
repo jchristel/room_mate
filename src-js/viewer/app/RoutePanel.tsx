@@ -249,7 +249,7 @@ export function RoutePanel({ zone }: { zone: ZoneRow }) {
         Clear
       </button>
       <button className="ctl" onClick={() => setZoneRouteMode(zoneId, false)} title="Leave the route tool (Esc)">
-        Done
+        Close
       </button>
     </div>
   );
@@ -297,7 +297,7 @@ function Slot({
           </button>
         </>
       ) : null}
-      <button className="link" onClick={onShow} title="Show this room's level in this zone">
+      <button className="link" onClick={onShow} title="Show this room's level on this plan">
         show
       </button>
       <button className="link" onClick={onClear} title="Clear this endpoint">

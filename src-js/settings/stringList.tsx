@@ -10,7 +10,8 @@
 // exists, and a half-typed one is not that yet. Enter adds, because the field is
 // otherwise a mouse round-trip per entry.
 
-import { useState } from "react";
+import { useContext, useState } from "react";
+import { RemovingContext } from "./fields.js";
 import type { KeyboardEvent } from "react";
 
 export function StringList({
@@ -28,6 +29,7 @@ export function StringList({
   addLabel?: string;
 }) {
   const [draft, setDraft] = useState("");
+  const removing = useContext(RemovingContext);
 
   const add = () => {
     const value = draft.trim();
@@ -58,13 +60,13 @@ export function StringList({
         {values.map((value, index) => (
           <span className="chip" key={`${index}:${value}`}>
             <span>{value}</span>
-            <button type="button" title="move left" onClick={() => move(index, index - 1)}>
+            <button type="button" title="move left" aria-label={`move ${value} left`} onClick={() => move(index, index - 1)}>
               ‹
             </button>
-            <button type="button" title="move right" onClick={() => move(index, index + 1)}>
+            <button type="button" title="move right" aria-label={`move ${value} right`} onClick={() => move(index, index + 1)}>
               ›
             </button>
-            <button type="button" title="remove" onClick={() => onChange(values.filter((_, i) => i !== index))}>
+            <button type="button" title="remove" aria-label={`remove ${value}`} onClick={() => { removing(); onChange(values.filter((_, i) => i !== index)); }}>
               ✕
             </button>
           </span>
@@ -76,6 +78,7 @@ export function StringList({
           type="text"
           size={16}
           value={draft}
+          aria-label={placeholder || addLabel.replace("+ ", "new ")}
           placeholder={placeholder ?? ""}
           list={list ?? undefined}
           onChange={(ev) => setDraft(ev.target.value)}

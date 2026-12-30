@@ -5,7 +5,7 @@
 // Revit push) sits on the line as pending until a person accepts it or rejects it: it is not part
 // of the history, and nothing pins it.
 //
-// **Only the revisions scroll.** "Move to this revision" acts on the one being viewed and stands outside the scrolling
+// **Only the revisions scroll.** "Re-pin rooms" acts on the one being viewed and stands outside the scrolling
 // strip, so a long history never carries it out of sight. The strip follows the one being viewed: history reads oldest
 // first, so a long one would otherwise open with the current revision off its right end.
 
@@ -47,7 +47,7 @@ export function Timeline({ blueprint, viewing, busy, onView, onSetCurrent, onVie
             const on = viewingPending === null && r.number === viewing;
             return (
               <li key={r.number} className={`rev${on ? " on" : ""}${current ? " current" : ""}`}>
-                <button type="button" onClick={() => onView(r.number)} title={r.note ?? undefined}>
+                <button type="button" onClick={() => onView(r.number)} title={[when(r.created_at), r.note].filter(Boolean).join(" · ")}>
                   <b>r{r.number}</b>
                   <span>{when(r.created_at)}</span>
                   {r.note ? <em>{r.note}</em> : null}
@@ -96,7 +96,7 @@ export function Timeline({ blueprint, viewing, busy, onView, onSetCurrent, onVie
         title={moveBlocked ?? `Assign this blueprint's rooms to r${viewing}. No task is queued.`}
         onClick={onMoveRooms}
       >
-        Move to this revision
+        Re-pin rooms (no Revit change)
       </button>
     </div>
   );

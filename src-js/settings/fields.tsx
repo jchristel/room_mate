@@ -21,6 +21,9 @@ import type { SettingFinding } from "./types.js";
  *  about the SAVED settings and the data stored now, not about unsaved edits. */
 export const FindingsContext = createContext<readonly SettingFinding[]>([]);
 
+/** Called just before a row or a chip is removed, so the page can offer to put it back. */
+export const RemovingContext = createContext<() => void>(() => {});
+
 /** A red triangle for the findings at `setting` (exactly; with `within`, every
  *  finding of the section of that name), with the missing names in its tooltip.
  *  Nothing when there are none. */
@@ -62,12 +65,14 @@ interface TextInputProps {
   list?: string;
   readOnly?: boolean;
   title?: string;
+  /** The box's accessible name, where no visible label wraps it. */
+  label?: string;
 }
 
 /** The `<datalist>` id App draws for one entity's property names (hover, element tags). */
 export const entityListId = (entity: string): string => `entityPropertyOptions-${entity}`;
 
-export function TextInput({ value, onChange, size = 16, placeholder, list, readOnly, title }: TextInputProps) {
+export function TextInput({ value, onChange, size = 16, placeholder, list, readOnly, title, label }: TextInputProps) {
   return (
     <input
       type="text"
@@ -77,6 +82,7 @@ export function TextInput({ value, onChange, size = 16, placeholder, list, readO
       list={list ?? undefined}
       readOnly={readOnly ?? false}
       title={title ?? undefined}
+      aria-label={label}
       onChange={(ev) => onChange(ev.target.value)}
     />
   );
@@ -116,17 +122,22 @@ export function NumberInput({
   size = 8,
   placeholder,
   title,
+  required = false,
 }: {
   text: string;
   onChange: (text: string, parsed: number | null) => void;
   size?: number;
   placeholder?: string;
   title?: string;
+  /** Blank is wrong too: there is no "not set" for this number. */
+  required?: boolean;
 }) {
+  const invalid = text.trim() === "" ? required : !Number.isFinite(Number(text));
   return (
     <input
       type="text"
       inputMode="decimal"
+      aria-invalid={invalid}
       size={size}
       value={text}
       placeholder={placeholder ?? ""}
@@ -239,9 +250,12 @@ export function OptionalColour({
   fallback,
   onChange,
   title,
+  label,
 }: {
   value: string | null | undefined;
   fallback: string;
+  /** What this colour is of, for the swatch and its button. */
+  label: string;
   /** `null` clears the override. NOT `undefined`: the generated types spell an
    *  absent `Option<String>` as `string | null`, and the page compiles under
    *  `exactOptionalPropertyTypes`, where those two are not interchangeable. */
@@ -255,6 +269,7 @@ export function OptionalColour({
         type="color"
         className={set ? "colour-swatch set" : "colour-swatch"}
         value={set ? value : fallback}
+        aria-label={label}
         onChange={(ev) => onChange(ev.target.value)}
       />
       <button
@@ -262,6 +277,7 @@ export function OptionalColour({
         className="colour-reset"
         disabled={!set}
         title={set ? "Clear this override and follow the theme again" : "Following the theme"}
+        aria-label={set ? `Reset ${label} to the theme` : `${label} follows the theme`}
         onClick={() => onChange(null)}
       >
         {set ? "reset" : "theme"}
@@ -287,6 +303,7 @@ export function ListControls<T>({
   index: number;
   onChange: (next: T[]) => void;
 }) {
+  const removing = useContext(RemovingContext);
   const move = (to: number) => {
     if (to < 0 || to >= list.length) return;
     const next = [...list];
@@ -297,17 +314,21 @@ export function ListControls<T>({
   };
   return (
     <>
-      <button type="button" className="action icon" title="move up" onClick={() => move(index - 1)}>
+      <button type="button" className="action icon" title="move up" aria-label="move up" onClick={() => move(index - 1)}>
         ↑
       </button>
-      <button type="button" className="action icon" title="move down" onClick={() => move(index + 1)}>
+      <button type="button" className="action icon" title="move down" aria-label="move down" onClick={() => move(index + 1)}>
         ↓
       </button>
       <button
         type="button"
         className="action icon"
         title="remove"
-        onClick={() => onChange(list.filter((_, i) => i !== index))}
+        aria-label="remove"
+        onClick={() => {
+          removing();
+          onChange(list.filter((_, i) => i !== index));
+        }}
       >
         ✕
       </button>

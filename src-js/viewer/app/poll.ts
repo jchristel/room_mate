@@ -35,6 +35,7 @@ import { abortStaleLayers, pollLayers } from "./layers.js";
 import { keepBuilding, keepMilestone, resolveProject, roomsUrl, type Scope } from "../scope.js";
 import { elementUrl, visibleStoreys } from "../elementUrls.js";
 import { Serial, coalesced } from "../serial.js";
+import { pollWhileVisible } from "../../ui/poll.js";
 
 const TICK_MS = 2000;
 
@@ -50,6 +51,8 @@ let revision: string | null = null;
 /** The rooms URL whose answer (a payload or a 204) is on screen, so the
  *  loading bar can tell a scope change from the 2-second revalidation. */
 let roomsAccepted: string | null = null;
+/** The scope that answer was read under: where the pickers go back to when the next one cannot be read. */
+let acceptedScope: Scope | null = null;
 /** One-shot: the URL/localStorage restore applies on the first resolve only, so
  *  the 2-second refresh can never clobber a later manual change. */
 let seeded = false;
@@ -145,13 +148,15 @@ async function refreshScope(projects: readonly ProjectRow[]): Promise<void> {
 }
 
 async function pollRooms(): Promise<void> {
-  const url = roomsUrl(getState().scope);
+  const scope = getState().scope;
+  const url = roomsUrl(scope);
   // Cleared however the read ends -- a thrown one included, or the bar would
   // run on under "connection lost".
   const fresh = url !== roomsAccepted;
   if (fresh) setRoomsLoading(true);
   try {
     await readRooms(url);
+    acceptedScope = scope;
   } finally {
     if (fresh) setRoomsLoading(false);
   }
@@ -203,18 +208,36 @@ export async function tick(): Promise<void> {
 
 async function tickReads(): Promise<void> {
   try {
-    // A failed project list is not a failed tick: the rooms read below reports
-    // the connection, in the words the reader sees.
-    const projects = await fetchJson<ProjectRow[]>(projectsUrl).catch(() => null);
+    // A failed project list is not a failed tick while a project is already
+    // chosen: the rooms read below reports the connection, in the words the
+    // reader sees. With none chosen it is, because the rooms read would be
+    // unscoped and answer with every project's rooms as if they were one's.
+    const projects = await fetchJson<ProjectRow[]>(projectsUrl).catch((e: unknown) => {
+      if (!getState().scope.projectId) throw e;
+      return null;
+    });
     if (projects) await refreshScope(projects);
     // Every layer is asked on every tick and only re-renders when IT changed.
     // Before the rooms read, so a tick that changed both paints once with both
     // rather than painting rooms and then repainting to add the elements.
     await pollLayers();
     await pollRooms();
-  } catch {
-    setState({ status: "connection lost" });
+  } catch (e) {
+    // `fetch` rejects with a TypeError when nothing answered. A picker left on a scope that was never read would name
+    // one thing over a plan showing another. A server that answered with an error is left on the scope asked for:
+    // going back would clear the error at the next tick, before it was read.
+    if (e instanceof TypeError) {
+      setState({ status: "connection lost" });
+      keepShownScope();
+    } else setState({ status: "server error", serverError: e instanceof Error ? e.message : String(e) });
   }
+}
+
+function keepShownScope(): void {
+  const { scope } = getState();
+  if (!acceptedScope || roomsUrl(scope) === roomsUrl(acceptedScope)) return;
+  setState({ scope: acceptedScope });
+  persistSelection(acceptedScope.projectId, { building: acceptedScope.building, milestone: acceptedScope.milestone });
 }
 
 /**
@@ -252,6 +275,5 @@ function storeysKey() {
  *  and a loop without cleanup would double the request rate. */
 export function startPolling(): () => void {
   void tick();
-  const id = setInterval(() => void tick(), TICK_MS);
-  return () => clearInterval(id);
+  return pollWhileVisible(() => void tick(), TICK_MS);
 }

@@ -13,11 +13,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import * as api from "./api.js";
+import { Nav } from "../ui/Nav.js";
 import { persistSelection, seedProjectId } from "../ui/common.js";
 import { TaskDetail } from "./TaskDetail.js";
 import { TaskList } from "./TaskList.js";
 import { MultiPanel, useSelection } from "../ui/Selection.js";
-import { canDismiss, canResend, roomsLabel, shownTasks } from "./model.js";
+import { canDismiss, canResend, confirmText, roomsLabel, shownTasks } from "./model.js";
+import { Banners, useFading } from "../ui/Banner.js";
+import { pollWhileVisible } from "../ui/poll.js";
+import { discardOk, useUnsavedGuard } from "../ui/unsaved.js";
 import { sheetStatus, type SheetStatus } from "./sheetPreviews.js";
 import type { ProjectRow, Task, TaskState, TaskSummary, ViewportMovesBody, CameraAimsBody } from "./types.js";
 import { message } from "../ui/api.js";
@@ -40,7 +44,15 @@ export function App() {
   const selection = useSelection();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  useFading(notice, setNotice);
   const [error, setError] = useState<string | null>(null);
+  // Why the list could not be read, apart from why an action failed: the next good read clears it.
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [dirty, setDirty] = useState(false);
+  // what each library sheet is called, so a task names its sheet and not the id it is stored under
+  const [libraryNames, setLibraryNames] = useState<ReadonlyMap<string, string>>(new Map());
+  useUnsavedGuard(dirty);
+  const mayLeave = () => discardOk(dirty, "these sheets");
 
   useEffect(() => {
     api
@@ -54,11 +66,18 @@ export function App() {
         setProjectId(id);
         persistSelection(id);
       })
-      .catch((e: unknown) => setError(message(e)));
+      .catch((e: unknown) => setLoadError(message(e)));
   }, []);
 
   const refresh = useCallback(
-    (project: string) => api.listTasks(project).then(setRows).catch((e: unknown) => setError(message(e))),
+    (project: string) =>
+      api
+        .listTasks(project)
+        .then((list) => {
+          setRows(list);
+          setLoadError(null);
+        })
+        .catch((e: unknown) => setLoadError(message(e))),
     [],
   );
 
@@ -70,8 +89,7 @@ export function App() {
     setStatus(new Map());
     if (!projectId) return;
     void refresh(projectId);
-    const timer = window.setInterval(() => void refresh(projectId), POLL_MS);
-    return () => window.clearInterval(timer);
+    return pollWhileVisible(() => void refresh(projectId), POLL_MS);
   }, [projectId, refresh]);
 
   // Look at the sheets of every queued task that makes some: a list row has no viewports, so the whole task is read
@@ -102,15 +120,24 @@ export function App() {
     for (let i = 0, n = Math.min(LOOK_AT_ONCE, queue.length); i < n; i += 1) void worker();
   }, [projectId, rows, status]);
 
+  const sheetId = selected?.library_sheet_id;
+  useEffect(() => {
+    if (!projectId || !sheetId) return;
+    // a failed read leaves the id showing
+    api.listSheets(projectId).then((list) => setLibraryNames(new Map(list.map((s) => [s.id, `${s.sheet_number} ${s.sheet_name}`])))).catch(() => {});
+  }, [projectId, sheetId]);
+
   // Keep the open task in step with the list: the session may have reported on it.
   const updatedAt = rows?.find((r) => r.id === selected?.id)?.updated_at;
   useEffect(() => {
-    if (!projectId || !selected || !updatedAt || updatedAt === selected.updated_at) return;
+    // With moves not yet saved the task on screen is left as it is: reading it again would drop them.
+    if (dirty || !projectId || !selected || !updatedAt || updatedAt === selected.updated_at) return;
     api.getTask(projectId, selected.id).then(setSelected).catch((e: unknown) => setError(message(e)));
-  }, [projectId, selected, updatedAt]);
+  }, [projectId, selected, updatedAt, dirty]);
 
   const open = async (id: string) => {
-    if (!projectId) return;
+    // The task already open has nothing to read again, and asking to discard for it would discard nothing.
+    if (!projectId || (dirty && id === selected?.id) || !mayLeave()) return;
     setError(null);
     setNotice(null);
     try {
@@ -121,8 +148,9 @@ export function App() {
   };
 
   const act = async (what: "dismiss" | "resend") => {
-    if (!projectId || !selected) return;
-    if (what === "dismiss" && selected.state === "in_progress" && !window.confirm("A Revit session was handed this task. Dismiss it anyway? A late report from that session will be refused.")) return;
+    if (!projectId || !selected || !mayLeave()) return;
+    const ask = confirmText(what, [selected.state]);
+    if (ask && !window.confirm(ask)) return;
     setBusy(true);
     const r = await (what === "dismiss" ? api.dismiss(projectId, selected.id) : api.resend(projectId, selected.id));
     setBusy(false);
@@ -139,7 +167,8 @@ export function App() {
     const can = what === "dismiss" ? canDismiss : canResend;
     const todo = (rows ?? []).filter((t) => selection.picked.has(t.id) && can(t.state));
     if (todo.length === 0) return;
-    if (what === "dismiss" && todo.some((t) => t.state === "in_progress") && !window.confirm("A Revit session was handed at least one of these tasks. Dismiss them anyway? A late report from that session will be refused.")) return;
+    const ask = confirmText(what, todo.map((t) => t.state));
+    if (ask && !window.confirm(ask)) return;
     setBusy(true);
     const failed: string[] = [];
     for (const t of todo) {
@@ -197,6 +226,7 @@ export function App() {
           aria-label="Project"
           value={projectId ?? ""}
           onChange={(e) => {
+            if (!mayLeave()) return;
             setProjectId(e.target.value);
             selection.set([]);
             persistSelection(e.target.value);
@@ -208,13 +238,7 @@ export function App() {
             </option>
           ))}
         </select>
-        <div className="links">
-          <a href="/">viewer</a>
-          <a href="/blueprints/">blueprints</a>
-          <a href="/library/">library</a>
-          <a href="/reports/">reports</a>
-          <a href="/settings/">settings</a>
-        </div>
+        <Nav current="tasks" />
       </header>
       <div className="page">
         <TaskList
@@ -228,14 +252,17 @@ export function App() {
           onModel={setModel}
           onToggleState={toggleState}
           onSelect={(id) => void open(id)}
-          selection={selection}
+          failed={loadError !== null}
+          selection={{ ...selection, setMulti: (on: boolean) => mayLeave() && selection.setMulti(on) }}
           shown={shown}
           filter={filter}
           onFilter={setFilter}
         />
         <main>
-          {error ? <p className="banner error">{error}</p> : null}
-          {notice && !error ? <p className="banner">{notice}</p> : null}
+          <Banners error={loadError ?? error} notice={notice} onRetry={loadError && projectId ? () => void refresh(projectId) : loadError ? () => location.reload() : undefined} />
+          {dirty && updatedAt && selected && updatedAt !== selected.updated_at ? (
+            <p className="banner">This task changed since you started moving things. Save or discard your moves to see it.</p>
+          ) : null}
           {selection.multi ? (
             <MultiPanel
               noun="task"
@@ -254,7 +281,7 @@ export function App() {
               </button>
             </MultiPanel>
           ) : selected ? (
-            <TaskDetail task={selected} busy={busy} onDismiss={() => void act("dismiss")} onResend={() => void act("resend")} onMoveViewports={(b) => void moveViewports(b)} onAimCameras={(b) => void aimCameras(b)} />
+            <TaskDetail task={selected} busy={busy} onDismiss={() => void act("dismiss")} onResend={() => void act("resend")} onMoveViewports={(b) => void moveViewports(b)} onAimCameras={(b) => void aimCameras(b)} onDirty={setDirty} librarySheet={selected.library_sheet_id ? libraryNames.get(selected.library_sheet_id) : undefined} />
           ) : (
             <p className="hint empty">Choose a task on the left. Tasks are made on the blueprints page.</p>
           )}
