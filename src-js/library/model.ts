@@ -3,8 +3,6 @@
 import { matchesAll } from "../ui/match.js";
 import type { RoomSummary, RuleSummary, Sample, SheetSummary, Suggestion } from "./types.js";
 
-const trim = (s: string): string => s.trim();
-
 /** "BED-01 tagged by FTag / Std" -- what a rule is about: the item's type code. */
 export function ruleLabel(r: RuleSummary): string {
   const k = r.key;

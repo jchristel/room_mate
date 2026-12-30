@@ -15,7 +15,6 @@ import { Block, Field, NumberInput, OptionalSelect, OptionalText, Row, RowHead, 
 import { StringList } from "../stringList.js";
 import type {
   CompareMode,
-  FfePolicy,
   FieldType,
   NestedComponents,
   OpeningPolicy,

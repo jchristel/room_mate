@@ -5,7 +5,7 @@
 // viewports on that paper, each sized for the task's room (`fitToRoom`) and centred where the template had it. A set task's sheets are its own layout (each view's centre and size), turned into
 // the viewport shape the library preview reads. Nothing here places a view: the positions are the task's or the template's.
 
-import type { SheetDrawing, ViewportInfo } from "../ui/sheet/types.js";
+import type { ViewportInfo } from "../ui/sheet/types.js";
 import type { SheetRecord } from "../library/types.js";
 import { kindOf, previewOf } from "../ui/sheet/preview.js";
 import { aimed, boxExtent, headingOf, arrowLength, type Aims, type Vec } from "./camera.js";

@@ -12,8 +12,6 @@
 //    not evidence of a different one. The action beside the warning rewrites the
 //    condition as `any(is not Living, is blank)` rather than changing the rule.
 
-import { useState } from "react";
-
 import {
   addTo,
   complete,
@@ -25,12 +23,10 @@ import {
   NEGATIVE,
   NO_VALUE,
   OPS,
-  opLabel,
   replaceNode,
   setMode,
   type Condition,
   type FieldType,
-  type FilterNode,
   type Group,
   type Side,
 } from "./filter.js";

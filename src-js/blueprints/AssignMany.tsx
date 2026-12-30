@@ -15,7 +15,6 @@ import * as api from "./api.js";
 import { SearchBox } from "../ui/ListPane.js";
 import { matchesAll } from "../ui/match.js";
 import type { AssignmentRow, Blueprint, RoomRow, RoomSolve, Verdict } from "./types.js";
-import { message } from "../ui/api.js";
 
 export interface AssignManyProps {
   project: string;

@@ -30,7 +30,6 @@ import {
   removeMember,
   setTool,
   whyNotSavable,
-  type ConnectionsDoc,
   type DocBody,
   type EditKind,
   type PassageReport,
