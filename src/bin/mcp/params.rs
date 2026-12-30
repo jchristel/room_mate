@@ -786,6 +786,9 @@ pub(super) struct FieldOfViewParams {
     /// The number of rays in the fan, 90 to 7200; 720 when omitted.
     #[serde(default)]
     pub(super) rays: Option<usize>,
+    /// Whether doors let the view through; true when omitted. False treats every door as the wall it sits in.
+    #[serde(default)]
+    pub(super) doors_open: Option<bool>,
     /// Opaque building key from `list_buildings`. Omit for no building filter.
     #[serde(default)]
     pub(super) building: Option<String>,

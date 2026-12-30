@@ -35,12 +35,15 @@ export function DropMenu({
   title,
   children,
   closeOnPick = false,
+  on = false,
 }: {
   label: ReactNode;
   title: string;
   children: ReactNode;
   /** Shut the panel when something in it is clicked: for a menu of actions rather than of checkboxes. */
   closeOnPick?: boolean;
+  /** Something in the menu is switched on: the button is drawn like the toggles beside it. */
+  on?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement | null>(null);
@@ -63,7 +66,7 @@ export function DropMenu({
   return (
     <div className="layer-menu" ref={root}>
       <button
-        className="ctl"
+        className={`ctl${on ? " on" : ""}`}
         title={title}
         onClick={(e) => {
           // The zone under this button selects on a click; the menu's own

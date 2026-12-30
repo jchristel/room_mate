@@ -21,7 +21,7 @@ export function ViewOverlay({ zoneId, levelId, view }: { zoneId: string; levelId
   const d = `M${body.polygon.map((p) => `${p.x},${-p.y}`).join("L")}Z`;
   return (
     <g className="view-overlay">
-      <path className="view-region" d={d} style={{ opacity: view.opacity / 100 }} />
+      <path className="view-region" d={d} style={{ fillOpacity: view.opacity / 100 }} />
       <circle className="view-eye" cx={body.eye.at.x} cy={-body.eye.at.y} r={r} />
     </g>
   );

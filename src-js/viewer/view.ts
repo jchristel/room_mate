@@ -29,9 +29,13 @@ export interface ViewBody {
   blocked_rays: number;
   walls_pushed: boolean;
   walls_without_heights: number;
+  doors_open: boolean;
   rooms: { room_id: string; name: string; visible_fraction: number }[];
   blockers: { wall_id: string; rays: number; uncertain: boolean }[];
+  /** What is special about this answer; absent when nothing is. */
   note?: string;
+  /** What the method never models, the same every time. */
+  limits?: string;
 }
 
 export type ViewResult =
@@ -46,6 +50,8 @@ export interface ViewState {
   height: string;
   /** How far to look in metres, as typed. */
   range: string;
+  /** Whether doors let the view through. Windows always do: see `service::field_of_view`. */
+  doorsOpen: boolean;
   /** How opaque the visible region is, in percent. */
   opacity: number;
   result: ViewResult;
@@ -56,7 +62,7 @@ const MAX_HEIGHT_MM = 10_000;
 const MAX_RANGE_MM = 1_000_000;
 
 export function newView(): ViewState {
-  return { eye: null, height: "1.7", range: "30", opacity: 45, result: { state: "idle" } };
+  return { eye: null, height: "1.7", range: "30", doorsOpen: true, opacity: 25, result: { state: "idle" } };
 }
 
 /**
@@ -95,10 +101,19 @@ export function viewRequest(scope: Scope, state: ViewState): { url: string; body
     ...(state.eye.at ? { x: state.eye.at.x, y: state.eye.at.y } : {}),
     eye_height_mm: parseMetres(state.height),
     range_mm: parseMetres(state.range),
+    doors_open: state.doorsOpen,
     ...(scope.building ? { building: scope.building } : {}),
     ...(scope.milestone ? { milestone: scope.milestone } : {}),
   };
   return { url: `/projects/${encodeURIComponent(scope.projectId)}/field-of-view`, body: JSON.stringify(body) };
+}
+
+/** The rooms the eye sees other than its own, most seen first, as `{ id, name, percent }`. */
+export function seenRooms(body: ViewBody): { id: string; name: string; percent: number }[] {
+  return body.rooms
+    .filter((r) => r.room_id !== body.eye.room_id)
+    .map((r) => ({ id: r.room_id, name: r.name, percent: Math.round(r.visible_fraction * 100) }))
+    .sort((a, b) => b.percent - a.percent);
 }
 
 /** The answer as one line. */
@@ -112,7 +127,7 @@ export function describeView(result: ViewResult): string {
       return result.message;
     case "done": {
       const b = result.body;
-      const seen = b.rooms.filter((r) => r.room_id !== b.eye.room_id).length;
+      const seen = seenRooms(b).length;
       const far = (b.farthest_mm / 1000).toFixed(1);
       return `${b.visible_area_m2.toFixed(1)} m² seen, out to ${far} m, ${seen} other room${seen === 1 ? "" : "s"} in view`;
     }

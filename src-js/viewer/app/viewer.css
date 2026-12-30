@@ -745,8 +745,18 @@
 
   /* The view tool: the region an eye can see. A tint, so the rooms and their labels read through it. */
   .view-overlay { pointer-events: none; }
-  .view-region { fill: var(--accent); stroke: var(--accent); stroke-width: 1.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+  .view-region { fill: #fff; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
   .view-eye { fill: #d64545; stroke: var(--paper); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+  /* The bar's own parts: numbers with their unit, the two groups, the rooms in view, the help mark. 11px floor on every one. */
+  .viewBar { align-items: center; }
+  .viewBar .meta { font-size: 0.7rem; }
+  .viewBar .viewGroup { display: inline-flex; align-items: center; gap: 0.3rem 0.9rem; flex-wrap: wrap; }
+  .viewBar label { display: inline-flex; align-items: center; gap: 0.3rem; }
+  .routeBar input.viewNum { width: 3.4rem; min-width: 0; text-align: right; }
+  .viewBar .viewSeen { display: inline-flex; flex-wrap: wrap; gap: 0.25rem; }
+  .viewBar .viewChip { border: 1px solid var(--rule); background: var(--fill); padding: 0.05rem 0.4rem; }
+  .viewBar .viewHelp { border: 1px solid var(--ink); border-radius: 50%; width: 1.2rem; height: 1.2rem; display: inline-flex; align-items: center; justify-content: center; cursor: help; }
+  .viewBar .viewHelp:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   /* The Distance menu: one action per row, the tool that is on marked like a toggled button. */
   .fields-panel button.menu-item {
     display: block; width: 100%; text-align: left; font-family: var(--mono); font-size: 0.72rem;
@@ -939,6 +949,7 @@
     border: 1px solid var(--ink); padding: 0.2rem 0.4rem; cursor: pointer;
   }
   .layer-menu > button.ctl:hover { background: var(--fill); }
+  .layer-menu > button.ctl.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
   /* An option that cannot be chosen, and the menu says why rather than hiding
      it: the room panel's Spaces entry, and the property chooser's "nothing
      matched" line. */

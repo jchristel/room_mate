@@ -98,9 +98,15 @@ fn state(walls: Vec<serde_json::Value>) -> AppState {
 
 fn look(state: &AppState, height_mm: f64, range_mm: f64) -> FieldOfView {
     let e = eye("a", Some("m1"), Some(5.0), Some(5.0)).unwrap();
-    assemble_field_of_view(state, "p1", &FovScope::default(), &e, height_mm, range_mm, 720)
-        .unwrap()
-        .expect("rooms were pushed")
+    assemble_field_of_view(
+        state,
+        "p1",
+        &FovScope::default(),
+        &e,
+        &params(Some(height_mm), Some(range_mm), Some(720), None).unwrap(),
+    )
+    .unwrap()
+    .expect("rooms were pushed")
 }
 
 fn seen(result: &FieldOfView, room: &str) -> f64 {
@@ -165,6 +171,7 @@ fn test_a_wall_without_heights_blocks_on_the_eyes_storey_and_is_counted() {
     assert_eq!(seen(&r, "c"), 0.0);
     assert_eq!(r.walls_without_heights, 2);
     assert!(r.note.as_deref().unwrap().contains("without heights"));
+    assert!(r.limits.contains("not modelled"));
 }
 
 #[test]
@@ -172,22 +179,25 @@ fn test_the_range_cuts_the_view_and_no_walls_is_a_circle_that_says_so() {
     let r = look(&state(vec![]), 1_700.0, 4_000.0);
     assert!(r.farthest_mm <= 4_000.5 && r.nearest_mm >= 3_999.0);
     assert_eq!(r.open_rays, 720);
-    assert!(
-        !r.note.as_deref().unwrap().contains("nothing hides anything"),
-        "walls were pushed (an empty list)"
-    );
+    assert!(r.note.is_none(), "walls were pushed (an empty list), so there is nothing to say");
 }
 
 #[test]
 fn test_the_numbers_and_the_eye_are_checked() {
-    assert!(params(None, None, None).is_ok());
-    assert!(params(Some(-1.0), None, None).is_err());
-    assert!(params(None, Some(0.0), None).is_err());
-    assert!(params(None, None, Some(10)).is_err());
+    assert!(params(None, None, None, None).is_ok());
+    assert!(params(Some(-1.0), None, None, None).is_err());
+    assert!(params(None, Some(0.0), None, None).is_err());
+    assert!(params(None, None, Some(10), None).is_err());
     assert!(eye(" ", None, None, None).is_err());
     assert!(eye("a", None, Some(1.0), None).is_err(), "both coordinates or neither");
     let outside = eye("a", Some("m1"), Some(50.0), Some(50.0)).unwrap();
-    let err = assemble_field_of_view(&state(vec![]), "p1", &FovScope::default(), &outside, 1_700.0, 5_000.0, 90);
+    let err = assemble_field_of_view(
+        &state(vec![]),
+        "p1",
+        &FovScope::default(),
+        &outside,
+        &params(None, Some(5_000.0), Some(90), None).unwrap(),
+    );
     assert!(matches!(err, Err(ServiceError::Invalid(_))));
 }
 
@@ -245,4 +255,52 @@ fn test_a_door_in_a_solid_wall_lets_the_view_through_it() {
     let after = look(&st, 1_700.0, 30_000.0);
     assert!(seen(&after, "b") > 0.02, "the doorway shows b: {}", seen(&after, "b"));
     assert_eq!(seen(&after, "c"), 0.0, "and the solid wall beyond still hides c");
+}
+
+#[test]
+fn test_closed_doors_are_the_wall_they_sit_in() {
+    // The same state as the open-door test, asked with the doors shut: b stays hidden.
+    use crate::contract::{DoorPayload, Opening, SUPPORTED_DOOR_SCHEMA};
+    let st = state(vec![wall("ab", &[(9.9, 0.0, 10.1, 10.0)], TALL)]);
+    let door = Opening {
+        id: "d1".to_string(),
+        level_id: "lvl1".to_string(),
+        loops: vec![Loop {
+            points: vec![
+                Point2D { x: 9.8, y: 4.0 },
+                Point2D { x: 10.2, y: 4.0 },
+                Point2D { x: 10.2, y: 6.0 },
+                Point2D { x: 9.8, y: 6.0 },
+            ],
+        }],
+        from_room: Some("a".to_string()),
+        to_room: Some("b".to_string()),
+        insertion_point: None,
+        through_wall_normal: None,
+        sub_components: Vec::new(),
+        type_id: "t1".to_string(),
+        type_name: "Single".to_string(),
+        properties: Default::default(),
+        type_properties: Default::default(),
+    };
+    st.set_door_snapshot(DoorPayload {
+        schema_version: SUPPORTED_DOOR_SCHEMA,
+        project: Project { id: "p1".into(), name: "P".into() },
+        model: Model { id: "m1".into(), name: "M".into(), source: "revit".into() },
+        snapshot: Snapshot { taken_at: "2026-01-01T00:00:00Z".into() },
+        phase: Some("New Construction".into()),
+        model_to_shared: None,
+        levels: vec![Level { id: "lvl1".into(), name: "Level 1".into(), elevation: 0.0 }],
+        doors: vec![door],
+    })
+    .unwrap();
+    let e = eye("a", Some("m1"), Some(5.0), Some(5.0)).unwrap();
+    let ask = |open| {
+        let look = params(None, None, Some(720), Some(open)).unwrap();
+        assemble_field_of_view(&st, "p1", &FovScope::default(), &e, &look).unwrap().unwrap()
+    };
+    assert!(seen(&ask(true), "b") > 0.02);
+    let shut = ask(false);
+    assert_eq!(seen(&shut, "b"), 0.0);
+    assert!(!shut.doors_open);
 }

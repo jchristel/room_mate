@@ -460,7 +460,8 @@ export function Zone({ zone }: { zone: ZoneRow }) {
         {/* Route, Reach and View all answer "how do people get from, or see from, here": one menu, one tool at a time.
             The button names the tool that is on, so the menu does not hide which one is. */}
         <DropMenu
-          label={zone.route ? "Route" : zone.reach ? "Reach" : zone.view ? "View" : "Distance"}
+          on={zone.route !== null || zone.reach !== null || zone.view !== null}
+          label={zone.route ? "Distance: Route" : zone.reach ? "Distance: Reach" : zone.view ? "Distance: View" : "Distance"}
           title="Route between two rooms, how far a walk reaches, or what an eye can see"
           closeOnPick
         >

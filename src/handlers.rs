@@ -3259,6 +3259,9 @@ pub struct FieldOfViewBody {
     /// The fan's size; 720 when absent.
     #[serde(default)]
     pub rays: Option<usize>,
+    /// Whether doors let the view through; true when absent.
+    #[serde(default)]
+    pub doors_open: Option<bool>,
     #[serde(default)]
     pub building: Option<String>,
     #[serde(default)]
@@ -3273,12 +3276,11 @@ pub async fn post_project_field_of_view(
     Json(body): Json<FieldOfViewBody>,
 ) -> Result<Response, (StatusCode, String)> {
     let eye = field_of_view::eye(&body.room_id, body.model_id.as_deref(), body.x, body.y).map_err(map_service_error)?;
-    let (eye_height_mm, range_mm, rays) =
-        field_of_view::params(body.eye_height_mm, body.range_mm, body.rays).map_err(map_service_error)?;
+    let look = field_of_view::params(body.eye_height_mm, body.range_mm, body.rays, body.doors_open)
+        .map_err(map_service_error)?;
     let scope = field_of_view::FovScope { building: body.building.as_deref(), milestone: body.milestone.as_deref() };
     let result =
-        field_of_view::assemble_field_of_view(&state, &project_id, &scope, &eye, eye_height_mm, range_mm, rays)
-            .map_err(map_service_error)?;
+        field_of_view::assemble_field_of_view(&state, &project_id, &scope, &eye, &look).map_err(map_service_error)?;
     match result {
         None => Ok(StatusCode::NO_CONTENT.into_response()),
         Some(result) => Ok(Json(result).into_response()),

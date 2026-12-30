@@ -20,11 +20,11 @@
 //! storey and to be ignored otherwise. That is a guess about walls the producer did not describe, so the answer counts
 //! them (`walls_without_heights`) and says so in `note`: a re-export fixes it.
 //!
-//! **A door is open.** A wall's footprint is its whole underside (House A's interior doors leave no gap in it), so the
-//! doors on the eye's storey are read as well: a ray that meets a wall within `DOORWAY_SLACK_FT` of a door's footprint
-//! passes through. A shut door would hide the room, and a person standing in a doorway sees through it, so open is the
-//! useful answer for "what could be seen". A window is cut above the floor and is treated as the wall it sits in:
-//! glass is not seen through. Both are limits of the method and are said so.
+//! **Doors and windows are already cut out of the walls.** `assemble_surfaces` subtracts every door and window footprint on a
+//! wall's storey from its underside (so the plan shows the opening), which is what makes a doorway a gap a ray passes
+//! through, and a window one too: glass is seen through, which is right at standing height for an ordinary window and wrong for
+//! a high or a low one (their heights are not on the wire). `Look::doors_open` false puts the door footprints back as walls
+//! (`close_doors`), so a person behind a shut door sees nothing past it. Windows stay see-through either way.
 //!
 //! **The method is a fan of rays**, `rays` evenly spaced round the eye, each cast against the footprint edges of every
 //! blocking wall in range, and the first hit (or the range) is the ray's length. The polygon joins the ends of the rays.
@@ -72,18 +72,26 @@ const MAX_RAYS: usize = 7_200;
 const MAX_BLOCKERS: usize = 100;
 /// A room seen less than this share of is left out of the list: a sliver of a doorway's view is not "seen".
 const MIN_VISIBLE_FRACTION: f64 = 0.001;
-/// How far from a door's footprint a wall hit still counts as the doorway, in feet: the footprint is the leaf's
-/// rectangle and the wall's face can sit a little outside it.
-const DOORWAY_SLACK_FT: f64 = 0.3;
 /// Two levels this close (mm) are one storey.
 const SAME_STOREY_MM: f64 = 100.0;
+
+/// How the eye looks: checked numbers, and whether the doors are open (they are by default: see the module header).
+#[derive(Debug, Clone, Copy)]
+pub struct Look {
+    pub eye_height_mm: f64,
+    pub range_mm: f64,
+    pub rays: usize,
+    /// Doors on the eye's storey let the view through. Closed, a door is the wall it sits in.
+    pub doors_open: bool,
+}
 
 /// The numbers a caller sends, checked once for both front doors. Eye height and range in mm; `rays` the fan's size.
 pub fn params(
     eye_height_mm: Option<f64>,
     range_mm: Option<f64>,
     rays: Option<usize>,
-) -> Result<(f64, f64, usize), ServiceError> {
+    doors_open: Option<bool>,
+) -> Result<Look, ServiceError> {
     let eye = eye_height_mm.unwrap_or(DEFAULT_EYE_HEIGHT_MM);
     if !eye.is_finite() || !(0.0..=MAX_EYE_HEIGHT_MM).contains(&eye) {
         return Err(ServiceError::Invalid(format!(
@@ -102,7 +110,12 @@ pub fn params(
             "rays must be between {MIN_RAYS} and {MAX_RAYS}, not {rays}"
         )));
     }
-    Ok((eye, range, rays))
+    Ok(Look {
+        eye_height_mm: eye,
+        range_mm: range,
+        rays,
+        doors_open: doors_open.unwrap_or(true),
+    })
 }
 
 /// The eye as a caller names it: a room, the model when the id exists in several, and where in the room (both coordinates
@@ -135,6 +148,8 @@ pub struct FieldOfView {
     pub eye: Eye,
     pub range_mm: f64,
     pub rays: usize,
+    /// Whether doors on the eye's storey let the view through.
+    pub doors_open: bool,
     /// The visible region's outline, in the plan frame (feet, y up): the eye, then the end of each ray in turn.
     pub polygon: Vec<Point2D>,
     pub visible_area_m2: f64,
@@ -155,8 +170,11 @@ pub struct FieldOfView {
     pub rooms: Vec<VisibleRoom>,
     /// The walls that stopped rays, by how many.
     pub blockers: Vec<Blocker>,
+    /// What is special about this answer (no walls, walls taken on trust), or absent.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
+    /// What the method never models; the same every time. See `LIMITS`.
+    pub limits: &'static str,
 }
 
 #[derive(Serialize)]
@@ -340,36 +358,33 @@ fn blocking_walls(
     Ok(out)
 }
 
-/// The footprints of the doors on the eye's storey, in the plan frame.
-fn doorways(
+/// Put the doors on the eye's storey back as walls: the surfaces read has cut them out, and a shut door hides what is behind it.
+fn close_doors(
     state: &AppState,
     project: &str,
     milestone: Option<&str>,
     floor_mm: f64,
-) -> Result<Vec<Polygon<f64>>, ServiceError> {
+    blocking: &mut Blocking,
+) -> Result<(), ServiceError> {
     let scope = OpeningScope { project: Some(project), milestone, ..Default::default() };
     let Some(assembled) = assemble_openings::<DoorPayload>(state, OpeningKind::Doors, &scope)? else {
-        return Ok(Vec::new());
+        return Ok(());
     };
-    Ok(assembled
-        .openings
-        .iter()
-        .filter(|d| {
-            assembled
-                .levels_by_model
-                .get(&d.model_id)
-                .and_then(|l| level_elevation(l, &d.door.level_id))
-                .is_some_and(|e| (e - floor_mm).abs() < SAME_STOREY_MM)
-        })
-        .filter_map(|d| d.door.loops.first().filter(|l| l.points.len() >= 3).map(|l| polygon_of(&l.points)))
-        .collect())
-}
-
-/// Whether a wall hit at `p` is inside a doorway.
-fn in_doorway(doors: &[Polygon<f64>], p: (f64, f64)) -> bool {
-    use geo::algorithm::line_measures::{Distance, Euclidean};
-    let point = geo::Point::new(p.0, p.1);
-    doors.iter().any(|d| Euclidean.distance(d, &point) <= DOORWAY_SLACK_FT)
+    for d in &assembled.openings {
+        let on_storey = assembled
+            .levels_by_model
+            .get(&d.model_id)
+            .and_then(|l| level_elevation(l, &d.door.level_id))
+            .is_some_and(|e| (e - floor_mm).abs() < SAME_STOREY_MM);
+        let Some(footprint) = d.door.loops.first().filter(|l| on_storey && l.points.len() >= 3) else {
+            continue;
+        };
+        let index = blocking.walls.len();
+        blocking.walls.push((format!("door {}", d.door.id), d.model_id.clone(), Verdict::Blocks));
+        blocking.blocking += 1;
+        ring_edges(&footprint.points, index, &mut blocking.edges);
+    }
+    Ok(())
 }
 
 /// The fan: where each ray ended, and what stopped it.
@@ -382,7 +397,7 @@ struct Fan {
     blocked: usize,
 }
 
-fn cast_fan(sight: &Sight, edges: &[Edge], doors: &[Polygon<f64>], walls: usize, rays: usize) -> Fan {
+fn cast_fan(sight: &Sight, edges: &[Edge], walls: usize, rays: usize) -> Fan {
     let origin = sight.origin;
     let mut fan = Fan {
         polygon: vec![Point2D { x: origin.0, y: origin.1 }],
@@ -400,9 +415,6 @@ fn cast_fan(sight: &Sight, edges: &[Edge], doors: &[Polygon<f64>], walls: usize,
             let Some(t) = hit(origin, d, e.a, e.b).filter(|t| *t < best) else {
                 continue;
             };
-            if in_doorway(doors, (origin.0 + d.0 * t, origin.1 + d.1 * t)) {
-                continue;
-            }
             best = t;
             by = Some(e.wall);
         }
@@ -477,7 +489,8 @@ fn blockers_of(blocking: &Blocking, stopped_by: &[usize]) -> Vec<Blocker> {
     blockers
 }
 
-fn note_of(blocking: &Blocking) -> String {
+/// What is true of THIS answer and a reader should know: no walls, or walls taken on trust. `None` when nothing is.
+fn note_of(blocking: &Blocking) -> Option<String> {
     let mut notes: Vec<String> = Vec::new();
     if !blocking.pushed {
         notes.push(
@@ -490,12 +503,12 @@ fn note_of(blocking: &Blocking) -> String {
             blocking.unmeasured
         ));
     }
-    notes.push(
-        "doors are taken as open and windows as walls; furniture, columns that are not walls and anything above or below the eye are not modelled"
-            .to_string(),
-    );
-    notes.join("; ")
+    (!notes.is_empty()).then(|| notes.join("; "))
 }
+
+/// What the method never models, the same for every answer: kept apart from `note` so a front end can show it once, behind a
+/// help control, and keep `note` for what is special about this answer.
+const LIMITS: &str = "doors and windows are gaps in the walls (doors are walls when `doors_open` is false); furniture, columns that are not walls, glass that blocks and anything above or below the eye are not modelled";
 
 /// The field of view from `eye`, or `None` when no rooms have ever been pushed.
 pub fn assemble_field_of_view(
@@ -503,10 +516,9 @@ pub fn assemble_field_of_view(
     project: &str,
     scope: &FovScope<'_>,
     eye: &Endpoint,
-    eye_height_mm: f64,
-    range_mm: f64,
-    rays: usize,
+    look: &Look,
 ) -> Result<Option<FieldOfView>, ServiceError> {
+    let Look { eye_height_mm, range_mm, rays, doors_open } = *look;
     let graph_scope = ConnectivityScope { building: scope.building, milestone: scope.milestone, ..Default::default() };
     let Some(graph) = build_graph(state, project, &graph_scope)? else {
         return Ok(None);
@@ -536,9 +548,11 @@ pub fn assemble_field_of_view(
         range_ft: range_mm / MM_PER_FT,
     };
 
-    let blocking = blocking_walls(state, project, scope.milestone, &sight)?;
-    let doors = doorways(state, project, scope.milestone, floor_mm)?;
-    let fan = cast_fan(&sight, &blocking.edges, &doors, blocking.walls.len(), rays);
+    let mut blocking = blocking_walls(state, project, scope.milestone, &sight)?;
+    if !doors_open {
+        close_doors(state, project, scope.milestone, floor_mm, &mut blocking)?;
+    }
+    let fan = cast_fan(&sight, &blocking.edges, blocking.walls.len(), rays);
     let visible = polygon_of(&fan.polygon);
     let visible_ft2 = visible.unsigned_area();
 
@@ -558,6 +572,7 @@ pub fn assemble_field_of_view(
         },
         range_mm,
         rays,
+        doors_open,
         visible_area_m2: (visible_ft2 / SQ_FT_PER_SQ_M * 100.0).round() / 100.0,
         farthest_mm: fan.farthest_mm.round(),
         nearest_mm: if fan.nearest_mm.is_finite() { fan.nearest_mm.round() } else { 0.0 },
@@ -569,7 +584,8 @@ pub fn assemble_field_of_view(
         walls_without_heights: blocking.unmeasured,
         rooms: visible_rooms(&graph, &room_outlines, &visible, &node.level_id),
         blockers: blockers_of(&blocking, &fan.stopped_by),
-        note: Some(note_of(&blocking)),
+        note: note_of(&blocking),
+        limits: LIMITS,
         polygon: fan.polygon,
     }))
 }
