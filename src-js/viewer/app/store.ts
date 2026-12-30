@@ -31,6 +31,7 @@ import { newEdit, pickForEdit, type ConnectionsDoc, type PassageReport, type Zon
 import { doneRoomIds, newRlsTool, pickAuto, pickRoom as pickRlsRoom, type RlsToolState } from "../rlsTool.js";
 import { newBlueprintTool, pickRoom as pickBlueprintRoom, type BlueprintToolState } from "../blueprintTool.js";
 import { newReach, pickSource, type ReachState } from "../reach.js";
+import { newView, pickEye, type ViewState } from "../view.js";
 import { newRoute, pickEndpoint, type PlanPoint, type RouteResult, type RouteState } from "../route.js";
 
 /** What the page is doing, in the words the old page's zone meta used. Not an
@@ -57,6 +58,9 @@ export interface ZoneRow {
    *  `edit`: all three claim a room pick. While it is on and has an answer, the
    *  zone draws the heat map. */
   reach: ReachState | null;
+  /** This zone's view tool, or `null` when it is off: one eye clicked on the plan and the region it can see at an
+   *  eye height, from the server. Exclusive with the other tools, which all claim a room pick. */
+  view: ViewState | null;
   /** This zone's blueprint tool, or `null` when it is off: a blueprint laid into a clicked room as a
    *  ghost, to choose its rotation and assign it. Exclusive with the other three tools, which all
    *  claim a room pick. Presentation only; it is not in the SVG export. */
@@ -434,6 +438,7 @@ export function newZone(id: string, from?: ZoneRow): ZoneRow {
     route: null,
     edit: null,
     reach: null,
+    view: null,
     blueprint: null,
     rls: null,
   };
@@ -601,6 +606,7 @@ export function select(
       if (zone.route) patchZoneRoute(target, pickEndpoint(zone.route, id, at));
       else if (zone.edit) patchZoneEdit(target, pickForEdit(zone.edit, id, at));
       else if (zone.reach) patchZoneReach(target, pickSource(zone.reach, id, at));
+      else if (zone.view) patchZoneView(target, pickEye(zone.view, id, at));
       else if (zone.blueprint) patchZoneBlueprint(target, pickBlueprintRoom(zone.blueprint, id));
       else if (zone.rls)
         patchZoneRls(
@@ -615,7 +621,7 @@ export function select(
 
 /** Whether a zone has a room-picking tool on. */
 function hasTool(z: ZoneRow): boolean {
-  return z.route !== null || z.edit !== null || z.reach !== null || z.blueprint !== null || z.rls !== null;
+  return z.route !== null || z.edit !== null || z.reach !== null || z.view !== null || z.blueprint !== null || z.rls !== null;
 }
 
 /** Which zone's tool a room pick is for, or `null` for none.
@@ -638,7 +644,7 @@ function toolTarget(zoneId: string | null): string | null {
 export function setZoneRouteMode(id: string, on: boolean): void {
   setState({
     zones: state.zones.map((z) =>
-      z.id === id ? { ...z, route: on ? (z.route ?? newRoute()) : null, edit: on ? null : z.edit, reach: on ? null : z.reach, blueprint: on ? null : z.blueprint, rls: on ? null : z.rls } : z,
+      z.id === id ? { ...z, route: on ? (z.route ?? newRoute()) : null, edit: on ? null : z.edit, reach: on ? null : z.reach, view: on ? null : z.view, blueprint: on ? null : z.blueprint, rls: on ? null : z.rls } : z,
     ),
     toolFocus: on ? id : state.toolFocus,
   });
@@ -648,7 +654,7 @@ export function setZoneRouteMode(id: string, on: boolean): void {
 export function setZoneEditMode(id: string, on: boolean): void {
   setState({
     zones: state.zones.map((z) =>
-      z.id === id ? { ...z, edit: on ? (z.edit ?? newEdit()) : null, route: on ? null : z.route, reach: on ? null : z.reach, blueprint: on ? null : z.blueprint, rls: on ? null : z.rls } : z,
+      z.id === id ? { ...z, edit: on ? (z.edit ?? newEdit()) : null, route: on ? null : z.route, reach: on ? null : z.reach, view: on ? null : z.view, blueprint: on ? null : z.blueprint, rls: on ? null : z.rls } : z,
     ),
     toolFocus: on ? id : state.toolFocus,
   });
@@ -658,10 +664,27 @@ export function setZoneEditMode(id: string, on: boolean): void {
 export function setZoneReachMode(id: string, on: boolean): void {
   setState({
     zones: state.zones.map((z) =>
-      z.id === id ? { ...z, reach: on ? (z.reach ?? newReach()) : null, route: on ? null : z.route, edit: on ? null : z.edit, blueprint: on ? null : z.blueprint, rls: on ? null : z.rls } : z,
+      z.id === id ? { ...z, reach: on ? (z.reach ?? newReach()) : null, route: on ? null : z.route, edit: on ? null : z.edit, view: on ? null : z.view, blueprint: on ? null : z.blueprint, rls: on ? null : z.rls } : z,
     ),
     toolFocus: on ? id : state.toolFocus,
   });
+}
+
+/** Turn one zone's view tool on (fresh) or off, and the other tools off. */
+export function setZoneViewMode(id: string, on: boolean): void {
+  setState({
+    zones: state.zones.map((z) =>
+      z.id === id
+        ? { ...z, view: on ? (z.view ?? newView()) : null, route: on ? null : z.route, edit: on ? null : z.edit, reach: on ? null : z.reach, blueprint: on ? null : z.blueprint, rls: on ? null : z.rls }
+        : z,
+    ),
+    toolFocus: on ? id : state.toolFocus,
+  });
+}
+
+/** Replace one zone's view state; a no-op when its tool is off. */
+export function patchZoneView(id: string, next: ViewState): void {
+  setState({ zones: state.zones.map((z) => (z.id === id && z.view ? { ...z, view: next } : z)) });
 }
 
 /** Turn one zone's blueprint tool on (fresh) or off, and the other tools off. */
@@ -669,7 +692,7 @@ export function setZoneBlueprintMode(id: string, on: boolean): void {
   setState({
     zones: state.zones.map((z) =>
       z.id === id
-        ? { ...z, blueprint: on ? (z.blueprint ?? newBlueprintTool()) : null, route: on ? null : z.route, edit: on ? null : z.edit, reach: on ? null : z.reach, rls: on ? null : z.rls }
+        ? { ...z, blueprint: on ? (z.blueprint ?? newBlueprintTool()) : null, route: on ? null : z.route, edit: on ? null : z.edit, reach: on ? null : z.reach, view: on ? null : z.view, rls: on ? null : z.rls }
         : z,
     ),
     toolFocus: on ? id : state.toolFocus,
@@ -681,7 +704,7 @@ export function setZoneRlsMode(id: string, on: boolean): void {
   setState({
     zones: state.zones.map((z) =>
       z.id === id
-        ? { ...z, rls: on ? (z.rls ?? newRlsTool()) : null, route: on ? null : z.route, edit: on ? null : z.edit, reach: on ? null : z.reach, blueprint: on ? null : z.blueprint }
+        ? { ...z, rls: on ? (z.rls ?? newRlsTool()) : null, route: on ? null : z.route, edit: on ? null : z.edit, reach: on ? null : z.reach, view: on ? null : z.view, blueprint: on ? null : z.blueprint }
         : z,
     ),
     toolFocus: on ? id : state.toolFocus,

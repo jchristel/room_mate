@@ -742,6 +742,18 @@
   .route-mark-grab:active { cursor: grabbing; }
   .route-mark.start { fill: #2e9e4f; }
   .route-mark.end { fill: #d64545; }
+
+  /* The view tool: the region an eye can see. A tint, so the rooms and their labels read through it. */
+  .view-overlay { pointer-events: none; }
+  .view-region { fill: var(--accent); stroke: var(--accent); stroke-width: 1.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+  .view-eye { fill: #d64545; stroke: var(--paper); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+  /* The Distance menu: one action per row, the tool that is on marked like a toggled button. */
+  .fields-panel button.menu-item {
+    display: block; width: 100%; text-align: left; font-family: var(--mono); font-size: 0.72rem;
+    background: none; color: var(--ink); border: 0; padding: 0.25rem 0.5rem; cursor: pointer;
+  }
+  .fields-panel button.menu-item:hover { background: var(--fill); }
+  .fields-panel button.menu-item.on { color: var(--accent); font-weight: 600; }
   /* The blueprint ghost: strokes and a light tint only, so the plan beneath stays readable; it
      never takes a click, which belongs to the room pick. */
   .bp-room { fill: none; stroke: var(--accent); stroke-width: 3; vector-effect: non-scaling-stroke; pointer-events: none; }

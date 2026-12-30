@@ -30,7 +30,18 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
  */
 const openMenus = new Set<() => void>();
 
-export function DropMenu({ label, title, children }: { label: ReactNode; title: string; children: ReactNode }) {
+export function DropMenu({
+  label,
+  title,
+  children,
+  closeOnPick = false,
+}: {
+  label: ReactNode;
+  title: string;
+  children: ReactNode;
+  /** Shut the panel when something in it is clicked: for a menu of actions rather than of checkboxes. */
+  closeOnPick?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement | null>(null);
 
@@ -65,7 +76,9 @@ export function DropMenu({ label, title, children }: { label: ReactNode; title: 
       >
         {label} ▾
       </button>
-      <div className={`fields-panel${open ? "" : " hidden"}`}>{children}</div>
+      <div className={`fields-panel${open ? "" : " hidden"}`} onClick={closeOnPick ? () => setOpen(false) : undefined}>
+        {children}
+      </div>
     </div>
   );
 }

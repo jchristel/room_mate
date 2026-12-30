@@ -103,7 +103,11 @@ The viewer draws it as a heat map (below).
   so its error is the angle between them (720 by default).
 - **Measured on House A (2026-12-30), run in Revit:** `wall_extents` gives all 190 walls their heights, 61 with a sloped top. Geometry is in
   project coordinates and `Level.Elevation` is the shared one (361.7 ft against 1.5), so heights are taken from `Level.ProjectElevation`.
-  Per-vertex tops are not stored (scalars only). No viewer tool yet: the answer is the HTTP route and `get_field_of_view`.
+  Per-vertex tops are not stored (scalars only).
+- **The viewer's View tool** (`src-js/viewer/view.ts`, `ViewPanel`, `ViewOverlay`): click a room (a plan click puts the eye at the click, a second click
+  moves it), eye height and range in metres, and the visible region is a tinted polygon on the eye's storey. It asks by itself 350 ms after a change:
+  one fan of rays is cheap, unlike reach. Route, Reach and View share one **Distance** toolbar menu (`DropMenu closeOnPick`), one tool at a time like
+  before; the button names the tool that is on. Driven headless on House A 2026-12-30: eye in RAMPUS 00.01 shows the room and a sliver through its door.
 
 ## Linked models: one frame, one storey rule
 
