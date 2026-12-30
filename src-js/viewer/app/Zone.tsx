@@ -29,6 +29,9 @@ import { BlueprintPanel } from "./BlueprintPanel.js";
 import { RlsOverlay } from "./RlsOverlay.js";
 import { RlsPanel } from "./RlsPanel.js";
 import { ReachPanel } from "./ReachPanel.js";
+import { ViewPanel } from "./ViewPanel.js";
+import { ViewOverlay } from "./ViewOverlay.js";
+import { DropMenu } from "./DropMenu.js";
 import { layerFor } from "../reach.js";
 import { LayerMenu } from "./LayerMenu.js";
 import { SelectionFilter } from "./SelectionFilter.js";
@@ -51,7 +54,7 @@ import { elementColours, evaluateFilters, NO_FILTERS } from "../filters.js";
 import { entitiesUsed, makeFilterWorld } from "./filterWorld.js";
 import { onStoreysChanged } from "./poll.js";
 import { fittedBounds, GlPlanRenderer, type PlanRendererInstance } from "./planRenderer.js";
-import { closePickList, setZoneAreas, setZoneBlueprintMode, setZoneColourPlan, setZoneEditMode, setZoneLevel, setZoneReachMode, setZoneRlsMode, setZoneRouteMode, type ZoneRow } from "./store.js";
+import { closePickList, setZoneAreas, setZoneBlueprintMode, setZoneColourPlan, setZoneEditMode, setZoneLevel, setZoneReachMode, setZoneViewMode, setZoneRlsMode, setZoneRouteMode, type ZoneRow } from "./store.js";
 import { useViewer } from "./useViewer.js";
 import { wirePlanGestures } from "./gestures.js";
 import { register, unregister, type ZoneHandle } from "./zoneRegistry.js";
@@ -454,20 +457,36 @@ export function Zone({ zone }: { zone: ZoneRow }) {
         >
           Areas
         </button>
-        <button
-          className={`route-toggle${zone.route ? " on" : ""}`}
-          title="Pick a start room and an end room on this zone, and show the shortest route through doors"
-          onClick={() => setZoneRouteMode(zone.id, zone.route === null)}
+        {/* Route, Reach and View all answer "how do people get from, or see from, here": one menu, one tool at a time.
+            The button names the tool that is on, so the menu does not hide which one is. */}
+        <DropMenu
+          on={zone.route !== null || zone.reach !== null || zone.view !== null}
+          label={zone.route ? "Distance: Route" : zone.reach ? "Distance: Reach" : zone.view ? "Distance: View" : "Distance"}
+          title="Route between two rooms, how far a walk reaches, or what an eye can see"
+          closeOnPick
         >
-          Route
-        </button>
-        <button
-          className={`route-toggle${zone.reach ? " on" : ""}`}
-          title="Colour the plan by how far a walk reaches from chosen rooms (a hose reel, an exit)"
-          onClick={() => setZoneReachMode(zone.id, zone.reach === null)}
-        >
-          Reach
-        </button>
+          <button
+            className={`menu-item${zone.route ? " on" : ""}`}
+            title="Pick a start room and an end room on this zone, and show the shortest route through doors"
+            onClick={() => setZoneRouteMode(zone.id, zone.route === null)}
+          >
+            Route
+          </button>
+          <button
+            className={`menu-item${zone.reach ? " on" : ""}`}
+            title="Colour the plan by how far a walk reaches from chosen rooms (a hose reel, an exit)"
+            onClick={() => setZoneReachMode(zone.id, zone.reach === null)}
+          >
+            Reach
+          </button>
+          <button
+            className={`menu-item${zone.view ? " on" : ""}`}
+            title="Click a point and see what an eye there can see at a height, and what the walls hide"
+            onClick={() => setZoneViewMode(zone.id, zone.view === null)}
+          >
+            View
+          </button>
+        </DropMenu>
         <button
           className={`route-toggle${zone.blueprint ? " on" : ""}`}
           title="Lay a blueprint into a room as a ghost, choose which rotation fits, and assign it"
@@ -518,6 +537,7 @@ export function Zone({ zone }: { zone: ZoneRow }) {
       </div>
       <RoutePanel zone={zone} />
       <ReachPanel zone={zone} />
+      <ViewPanel zone={zone} />
       <BlueprintPanel zone={zone} />
       <RlsPanel zone={zone} rooms={rooms} />
       <OpenZonePanel zone={zone} />
@@ -539,6 +559,7 @@ export function Zone({ zone }: { zone: ZoneRow }) {
           <SavedRoutesOverlay zoneId={zone.id} levelId={levelId} />
           {/* Above the footprints: a route is the thing being asked about. */}
           <RouteOverlay zoneId={zone.id} levelId={levelId} route={zone.route} />
+          <ViewOverlay zoneId={zone.id} levelId={levelId} view={zone.view} />
           <BlueprintOverlay zoneId={zone.id} levelId={levelId} tool={zone.blueprint} />
           <RlsOverlay levelId={levelId} tool={zone.rls} />
         </svg>

@@ -82,6 +82,28 @@ impl RoommateMcp {
         }
     }
 
+    /// What an eye at a point can see at a height, and what the walls hide -- see `service::field_of_view`. The same
+    /// read as `POST /projects/{id}/field-of-view`.
+    #[tool(
+        description = "What a person standing at a point can SEE, and what the walls hide: a field of view on one storey, at an eye height (1700 mm by default), out to `range_mm` (30000 by default). Pass `room_id` (and `model_id` when the id exists in several models) and optionally the point `x`, `y` in the plan frame (feet); neither means the room's centre.
+                       A wall hides only what its solid spans at the eye's height, from the heights the Revit export measured: a low wall does not hide a 1.7 m eye, and a wall whose top follows a roof and crosses the eye's height blocks and is flagged `uncertain`. Walls pushed before heights were measured are taken to block on the eye's own storey and counted in `walls_without_heights`: re-export walls to fix that.
+                       THE ANSWER: `polygon` is the visible region in the plan frame (the eye, then the end of each ray); `rooms` the rooms on the eye's storey it covers and how much of each (`visible_fraction`); `blockers` the walls that stopped rays, by how many. `open_rays` / `blocked_rays` and `farthest_mm` / `nearest_mm` summarise the fan.
+                       LIMITS: doors and windows are gaps in the walls (the walls read cuts their footprints out), so the view passes through both; `doors_open: false` puts the doors on the eye's storey back as walls (named `door <id>` in `blockers`). Windows are always seen through, which is wrong for a high or a low one. furniture, columns that are not walls and anything above or below the eye are not modelled. The method is a fan of `rays` rays (the angle between them is the error). `note` says what is special about this answer (no walls pushed, so the view is a circle; walls without heights); `limits` is the standing list of what is not modelled."
+    )]
+    fn get_field_of_view(&self, Parameters(p): Parameters<FieldOfViewParams>) -> Result<CallToolResult, McpError> {
+        let eye = field_of_view::eye(&p.room_id, p.model_id.as_deref(), p.x, p.y).map_err(to_mcp_error)?;
+        let look = field_of_view::params(p.eye_height_mm, p.range_mm, p.rays, p.doors_open).map_err(to_mcp_error)?;
+        let scope = field_of_view::FovScope { building: p.building.as_deref(), milestone: p.milestone.as_deref() };
+        let result = field_of_view::assemble_field_of_view(&self.state, &p.project_id, &scope, &eye, &look)
+            .map_err(to_mcp_error)?;
+        match result {
+            None => Ok(CallToolResult::success(vec![ContentBlock::text(
+                "no snapshots have been pushed to this server yet",
+            )])),
+            Some(result) => json_result(&result),
+        }
+    }
+
     /// Door connectivity and the shortest route between two rooms -- see
     /// `service::connectivity::assemble_connectivity`. The same read the HTTP
     /// `GET /projects/{id}/connectivity` uses, including the refusal to guess

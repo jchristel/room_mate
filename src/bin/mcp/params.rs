@@ -764,6 +764,40 @@ pub(super) struct ReachParams {
 }
 
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub(super) struct FieldOfViewParams {
+    /// The project id, as returned by `list_projects`.
+    pub(super) project_id: String,
+    /// The room the eye stands in (`get_rooms`).
+    pub(super) room_id: String,
+    /// Only needed when `room_id` exists in more than one model.
+    #[serde(default)]
+    pub(super) model_id: Option<String>,
+    /// Where in the room, in the plan frame (feet, y up); give both or neither (neither is the room's centre).
+    #[serde(default)]
+    pub(super) x: Option<f64>,
+    #[serde(default)]
+    pub(super) y: Option<f64>,
+    /// The eye's height above the room's floor, in mm; 1700 when omitted.
+    #[serde(default)]
+    pub(super) eye_height_mm: Option<f64>,
+    /// How far to look, in mm; 30000 when omitted.
+    #[serde(default)]
+    pub(super) range_mm: Option<f64>,
+    /// The number of rays in the fan, 90 to 7200; 720 when omitted.
+    #[serde(default)]
+    pub(super) rays: Option<usize>,
+    /// Whether doors let the view through; true when omitted. False treats every door as the wall it sits in.
+    #[serde(default)]
+    pub(super) doors_open: Option<bool>,
+    /// Opaque building key from `list_buildings`. Omit for no building filter.
+    #[serde(default)]
+    pub(super) building: Option<String>,
+    /// Milestone name from `list_milestones`. Omit for the latest snapshots.
+    #[serde(default)]
+    pub(super) milestone: Option<String>,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
 pub(super) struct ConnectivityParams {
     /// The project id, as returned by `list_projects`.
     pub(super) project_id: String,

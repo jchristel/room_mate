@@ -55,7 +55,7 @@ use roommate::handlers::{
     get_report_columns, get_room_documents, get_rooms, get_spaces, get_walls, get_windows, ingest_ceilings,
     ingest_ceilings_stream, ingest_doors, ingest_doors_stream, ingest_ffe, ingest_ffe_stream, ingest_floors,
     ingest_floors_stream, ingest_rooms, ingest_rooms_stream, ingest_spaces, ingest_spaces_stream, ingest_walls,
-    ingest_walls_stream, ingest_windows, ingest_windows_stream, post_project_reach,
+    ingest_walls_stream, ingest_windows, ingest_windows_stream, post_project_field_of_view, post_project_reach,
 };
 use roommate::network::{self, HostPolicy};
 use roommate::reports_api::{http_delete_report, http_get_report, http_list_reports, http_save_report};
@@ -352,6 +352,9 @@ fn build_router(state: roommate::state::Shared, hosts: HostPolicy) -> Router {
         // grid over the plan (coverage from start points). POST for its list body, like
         // /comparison; it reads and writes nothing. See service::reach.
         .route("/projects/{id}/reach", post(post_project_reach))
+        // What an eye at a point can see at a height, and what the walls hide. Reads and writes nothing.
+        // See service::field_of_view.
+        .route("/projects/{id}/field-of-view", post(post_project_field_of_view))
         // The rooms over and under one room, ranked: candidates for a vertical link.
         .route("/projects/{id}/stack", get(get_project_stack))
         // The authored half of connectivity: open zones. PUT replaces the whole

@@ -87,6 +87,31 @@ The viewer draws it as a heat map (below).
   still gets a verdict. The grid's origin is a whole multiple of the spacing, so
   two reads at one spacing share cell edges.
 
+## Field of view: a fan of rays against the walls that span the eye
+
+`POST /projects/{id}/field-of-view` / `get_field_of_view` answers what an eye at a point can see at a height (`service::field_of_view`).
+
+- **A wall blocks only where its solid spans the eye's height.** The exporter measures `Surface::z_base`, `z_top_min` and `z_top_max` (feet
+  above the wall's level, from the geometry: 74 of House A's 190 walls have their top attached, so the parameters cannot say). The server puts
+  them on the eye's axis by the level elevations, so a balustrade does not hide a 1.7 m eye and a tall wall on the storey below can.
+- **The eye between a wall's lowest and highest top is answered as blocking and reported `uncertain`.** A wall pushed before the heights were
+  measured has none: it blocks on the eye's own storey and is counted in `walls_without_heights` (re-export walls).
+- **Doors and windows are gaps, because `assemble_surfaces` cuts their footprints out of every wall** (so the plan shows the opening). A ray
+  passes through a doorway and through a window: glass is seen through, right at standing height for an ordinary window and wrong for a high or
+  low one (opening heights are not on the wire). `doors_open: false` (the viewer's "doors" check box, `Look::doors_open`) puts the door
+  footprints back as blockers, named `door <id>` in `blockers`. Windows stay see-through either way.
+  *Correction, 2026-12-30:* an earlier note here said interior doors leave no gap in the footprint. That was measured on a store that had walls
+  and rooms but no doors pushed, so there was nothing to cut; the door code written for it was redundant and was removed.
+- **Not modelled:** furniture, columns that are not walls, glass that blocks, anything above or below the eye. The method is a fan of rays,
+  so its error is the angle between them (720 by default).
+- **Measured on House A (2026-12-30), run in Revit:** `wall_extents` gives all 190 walls their heights, 61 with a sloped top. Geometry is in
+  project coordinates and `Level.Elevation` is the shared one (361.7 ft against 1.5), so heights are taken from `Level.ProjectElevation`.
+  Per-vertex tops are not stored (scalars only).
+- **The viewer's View tool** (`src-js/viewer/view.ts`, `ViewPanel`, `ViewOverlay`): click a room (a plan click puts the eye at the click, a second click
+  moves it), eye height and range in metres, and the visible region is a tinted polygon on the eye's storey. It asks by itself 350 ms after a change:
+  one fan of rays is cheap, unlike reach. The bar also has a "doors open" check box, the rooms in view as chips with their percent, and a "?" holding the standing limits (`limits` in the answer); `note` is shown only when it says something about THIS answer. Route, Reach and View share one **Distance** toolbar menu (`DropMenu closeOnPick`), one tool at a time like
+  before; the button names the tool that is on. Driven headless on House A 2026-12-30: eye in RAMPUS 00.01 shows the room and a sliver through its door.
+
 ## Linked models: one frame, one storey rule
 
 Both were reported as five separate viewer bugs on a large real project and are one cause each.

@@ -31,6 +31,7 @@ use crate::service::adjacency;
 use crate::service::areas;
 use crate::service::comparison::{self, ComparisonResponse};
 use crate::service::connectivity;
+use crate::service::field_of_view;
 use crate::service::items;
 use crate::service::milestones::MilestonesResponse;
 use crate::service::projects::{BuildingsResponse, ProjectSummary};
@@ -3237,6 +3238,55 @@ pub async fn post_project_reach(
     }
 }
 
+/// Where the eye is and how far it sees: a POST body, like reach, because the eye is a room and a point.
+#[derive(Deserialize)]
+pub struct FieldOfViewBody {
+    pub room_id: String,
+    /// Only needed when `room_id` exists in more than one model.
+    #[serde(default)]
+    pub model_id: Option<String>,
+    /// Where in the room, in the plan frame (feet); both or neither (neither is the room's centre).
+    #[serde(default)]
+    pub x: Option<f64>,
+    #[serde(default)]
+    pub y: Option<f64>,
+    /// Above the room's floor, in mm; 1700 when absent.
+    #[serde(default)]
+    pub eye_height_mm: Option<f64>,
+    /// How far to look, in mm; 30000 when absent.
+    #[serde(default)]
+    pub range_mm: Option<f64>,
+    /// The fan's size; 720 when absent.
+    #[serde(default)]
+    pub rays: Option<usize>,
+    /// Whether doors let the view through; true when absent.
+    #[serde(default)]
+    pub doors_open: Option<bool>,
+    #[serde(default)]
+    pub building: Option<String>,
+    #[serde(default)]
+    pub milestone: Option<String>,
+}
+
+/// What an eye at a point can see at a height, and what the walls hide -- see `service::field_of_view`. 204 when no
+/// rooms have ever been pushed.
+pub async fn post_project_field_of_view(
+    State(state): State<Shared>,
+    Path(project_id): Path<String>,
+    Json(body): Json<FieldOfViewBody>,
+) -> Result<Response, (StatusCode, String)> {
+    let eye = field_of_view::eye(&body.room_id, body.model_id.as_deref(), body.x, body.y).map_err(map_service_error)?;
+    let look = field_of_view::params(body.eye_height_mm, body.range_mm, body.rays, body.doors_open)
+        .map_err(map_service_error)?;
+    let scope = field_of_view::FovScope { building: body.building.as_deref(), milestone: body.milestone.as_deref() };
+    let result =
+        field_of_view::assemble_field_of_view(&state, &project_id, &scope, &eye, &look).map_err(map_service_error)?;
+    match result {
+        None => Ok(StatusCode::NO_CONTENT.into_response()),
+        Some(result) => Ok(Json(result).into_response()),
+    }
+}
+
 /// The room whose stack to read, for `GET /projects/{id}/stack`.
 #[derive(Deserialize)]
 pub struct StackQuery {
@@ -3638,6 +3688,9 @@ mod tests {
             type_id: None,
             type_name: None,
             bounds_rooms: vec![],
+            z_base: None,
+            z_top_min: None,
+            z_top_max: None,
         }
     }
 

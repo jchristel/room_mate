@@ -36,6 +36,7 @@ from duHast.Revit.Walls.Export.to_data_wall import get_all_wall_data, get_all_wa
 from duHast.Data.Objects.Collectors import data_wall as dw
 
 from room_m.exporters import surfaces
+from room_m.utils.surfaces import wall_extents
 from room_m.post_walls import (
     post_payload_stream,
 )
@@ -50,6 +51,7 @@ SPEC = surfaces.SurfaceExport(
     data_type=dw.DataWall.data_type,
     offset_parameter=BuiltInParameter.WALL_BASE_OFFSET,
     post_stream=post_payload_stream,
+    extents=wall_extents,
 )
 
 
