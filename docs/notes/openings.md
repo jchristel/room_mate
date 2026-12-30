@@ -187,3 +187,26 @@ be demolished in a later one. So rooms use an equality test
 returns *nothing* — silently. Both paths raise on an unknown phase name, and
 that guard is the only thing standing between a typo and another five empty
 snapshots.
+
+## Curtain panels as windows (2026-12-30)
+
+Curtain glazing is `OST_CurtainWallPanels`, not `OST_Windows`, so no export saw it. The Export window now has a **Curtain panels**
+check box and a **Select panels** button: a tree of every panel family and type the selected models hold, a check box on each node
+(`room_m.curtain_panels`, `curtain_tree_window`).
+
+- **A person chooses; nothing is guessed.** Most panels are infill, spandrels or doors, and no parameter says which are glazing.
+  Nothing is ticked by default, `Check all` leaves the box alone, and ticking it with no type chosen is a problem the window names.
+- **A choice is a (family name, type name) pair, never an id**, so one choice covers every selected model, linked or not. Ticking a family
+  ticks the types it has now; a type added later is not included until ticked.
+- **They ride in the windows push.** The server replaces a model's windows on every windows push, so a push of their own would delete
+  the other. Hence Windows must be ticked too (`export_form.problems`), and the panels are told apart on the server by their type's
+  family and name. `ENTITY_EXPORTERS` has no entry for them (`room_mate.CURTAIN_PANELS`).
+- **Stored in each selected model's own settings** (`project_settings`, key `curtain_panels`, extensible storage) and in `prefs.json` as the
+  per-computer fallback for a model that cannot be written. Only the Export window reads it: unattended runs do not push curtain panels.
+- **duHast's window reader cannot be handed a panel.** Its solid collector skips every solid whose `Id` is the invalid id, and a panel's
+  solids all carry it, so all 17 of House A's panels measured as "no geometry". `curtain_panels.to_window_data` is that reader with its own box.
+  Upstream fix: stop skipping them in `get_solids_from_geometry`.
+- Measured 2026-12-30 on House A (`Building_BF_Framing`, a live session on the Windows VM): 17 panels of two glazed types, windows
+  46 -> 63 on the wire, the settings written, read back and cleared. **Not run in Revit:** the tree window and the Export window's new
+  button (the code behind them is the tested part; WPF cannot be clicked from a batch session), a linked model that is read only, and
+  how the server draws and attributes a panel (a panel has no room reference; `[windows] room_resolution = "project"` resolves it).
