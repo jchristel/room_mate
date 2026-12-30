@@ -13,7 +13,6 @@
 // save.
 
 import { Block, Field, ListControls, NumberInput, OptionalText, Row, RowHead, Select, TextInput, Warn } from "../fields.js";
-import { StringList } from "../stringList.js";
 import type { Band, Colouring, ColourMode, ColourPlan, CompareOp, Settings } from "../types.js";
 
 const MODES = [

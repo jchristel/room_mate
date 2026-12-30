@@ -122,6 +122,5 @@ export const ENTITIES: EntityDef[] = [
 
 export const entityById = (id: string): EntityDef => ENTITIES.find((e) => e.id === id) as EntityDef;
 
-/** Room columns a by-room report opens with, and what it offers beside them. */
+/** Room columns a by-room report opens with. */
 export const ROOM_COLUMNS = ["Number", "$name"];
-export const ROOM_SUGGESTIONS = ["Number", "Name", "$name", "$id", "$level_id", "Department", "Area"];

@@ -47,7 +47,7 @@ export function RoomView({ view, selected, onSelect }: { view: AuditView; select
       }}
     >
       <polygon className="outline" points={view.outline.fine.map(pt).map(s).join(" ")} />
-      {d.places.map(({ placement, look, verdict }) => {
+      {d.places.map(({ placement, look }) => {
         const on = selected?.kind === "item" && selected.id === placement.item_id;
         return (
           <g

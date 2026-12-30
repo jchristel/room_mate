@@ -171,7 +171,6 @@ export class GlPlanRenderer implements PlanRenderer {
   #rooms: readonly Room[] = [];
   #fitted: Rect = { x: 0, y: 0, w: 100, h: 100 };
   #lastPaint: PaintRequest = {};
-  #highlight: HighlightState = { searchActive: false, matchRoomIds: null };
 
   constructor(canvas: HTMLCanvasElement, opts: GlRendererOptions = {}) {
     this.#canvas = canvas;
@@ -247,10 +246,6 @@ export class GlPlanRenderer implements PlanRenderer {
     this.#rooms = rooms;
     this.#fitted = fitted;
     this.#lastPaint = opts;
-    this.#highlight = {
-      searchActive: !!opts.searchActive,
-      matchRoomIds: opts.matchRoomIds ?? null,
-    };
     // Re-read every paint: the theme can change under a running page, and a
     // cached palette would strand the plan in the old one.
     this.#palette = readPalette(this.#themeRoot);
@@ -337,7 +332,6 @@ export class GlPlanRenderer implements PlanRenderer {
   }
 
   applyHighlight(state: HighlightState): void {
-    this.#highlight = state;
     // The fast path. Rewrites vertex colours and stroke widths in place and
     // re-uploads two buffers; it does NOT re-triangulate, re-index or rebuild
     // labels. A search can match thousands of rooms and a keystroke must not

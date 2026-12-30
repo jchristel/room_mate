@@ -1,6 +1,6 @@
 // The left pane: the project's tasks, newest first, narrowed by model and by state.
 
-import { KIND_TEXT, STATES, STATE_TEXT, countByState, groupTasks, modelsOf, needsAttention, newestFirst, roomsLabel, shortTime } from "./model.js";
+import { KIND_TEXT, STATES, STATE_TEXT, countByState, groupTasks, modelsOf, needsAttention, roomsLabel, shortTime } from "./model.js";
 import { Chip, Chips, ListPane, Row, RowList, SearchBox } from "../ui/ListPane.js";
 import { MultiToggle, type Selection } from "../ui/Selection.js";
 import type { SheetStatus } from "./sheetPreviews.js";
