@@ -29,3 +29,12 @@ h3 { font-size: 0.82rem; margin: 1rem 0 0.3rem; }
 table { border-collapse: collapse; font-size: 0.72rem; margin: 0.3rem 0; }
 th, td { text-align: left; border-bottom: 1px solid var(--rule); padding: 0.15rem 0.7rem 0.15rem 0; }
 th { opacity: 0.65; font-weight: 400; }
+
+/* A phone or a narrow window: the list above the detail rather than beside it. At 22rem the list took nearly the whole width of a
+   390px screen and left the detail about 40px, so a chosen task or sheet could not be read. The page scrolls as a whole and the
+   list is capped, so the detail is never pushed off the first screen. */
+@media (max-width: 60rem) {
+  .page { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; align-content: start; overflow-y: auto; }
+  .left { border-right: 0; border-bottom: 1px solid var(--rule); max-height: 40vh; }
+  main { overflow-y: visible; }
+}

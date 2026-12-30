@@ -15,8 +15,9 @@ body {
 
 header {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 1rem;
+  gap: 0.25rem 1rem;
   padding: 0.75rem 1.25rem;
   border-bottom: 1px solid var(--ink);
 }
@@ -187,3 +188,11 @@ input[type="text"]:read-only { background: var(--fill); opacity: 0.8; }
 .param-list { max-height: calc(10 * 1.6rem + 2px); overflow-y: auto; border: 1px solid var(--rule); max-width: 560px; margin: 0.3rem 0 0.5rem; }
 .param-list > label.field { display: flex; height: 1.6rem; margin-right: 0; padding: 0 0.4rem; box-sizing: border-box; }
 button.link { background: none; border: 0; padding: 0; margin-right: 0.7rem; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
+
+/* A phone or a narrow window: the project list above the editor, not beside it. The 220px list plus the editor's own minimum
+   was wider than a 390px screen, so the editor ran off the right edge and its forms could not be reached. */
+@media (max-width: 60rem) {
+  main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); overflow-y: auto; }
+  nav { border-right: 0; border-bottom: 1px solid var(--ink); max-height: 30vh; }
+  .editor { min-width: 0; overflow-x: auto; }
+}

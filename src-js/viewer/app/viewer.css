@@ -67,6 +67,7 @@
 
   /* Global room search: input + a "Fields" checklist popover. */
   header .search { position: relative; display: flex; gap: 0.4rem; align-items: center; }
+  header .search-count { font-size: 0.7rem; white-space: nowrap; opacity: 0.8; }
   header #searchInput {
     font-family: var(--mono); font-size: 0.72rem; color: var(--ink);
     background: var(--paper); border: 1px solid var(--ink); padding: 0.25rem 0.5rem;

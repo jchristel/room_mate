@@ -13,7 +13,7 @@
 // same rect to every zone, which is a cross-component write with no common
 // parent — a context would have to re-render the whole tree to do it.
 
-import { closePickList, getState } from "./store.js";
+import { closePickList, getState, setZoneLevel } from "./store.js";
 import { fittedBounds } from "./planRenderer.js";
 import { UNKNOWN_LEVEL } from "../levels.js";
 import { viewCentredOn } from "../panTo.js";
@@ -92,6 +92,29 @@ export function commitView(originId: string, view: Rect, linked: boolean): void 
  */
 export function panToRoom(room: Room): void {
   panToExtent(room, room.level_id || UNKNOWN_LEVEL);
+}
+
+/**
+ * Show a room the reader asked for by name (a grid row, a search result): bring it into view, and when
+ * NO zone shows its storey, switch the first zone to that storey first.
+ *
+ * `panToRoom` alone leaves a room on another storey selected but unseen -- "storey not on screen" in the
+ * inspector -- which reads as a click that did nothing. A reader who asks "where is this room" with
+ * "Pan to room" on has answered whether they want the plan to follow, so the plan follows. **A zone that
+ * already shows the storey is never switched**, whatever the other zones show: switching it would take
+ * away a level someone chose to look at.
+ */
+export function showRoomOnPlan(room: Room): void {
+  const { zones } = getState();
+  const storey = room.level_id || null;
+  const target = zones[0];
+  if (storey && target && !zones.some((z) => z.levelId === storey)) {
+    setZoneLevel(target.id, storey);
+    // The zone repaints on its new level first; the pan needs that view.
+    window.setTimeout(() => panToRoom(room), 0);
+    return;
+  }
+  panToRoom(room);
 }
 
 /**

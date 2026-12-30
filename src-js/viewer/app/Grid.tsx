@@ -16,9 +16,10 @@ import { buildColumns, buildCsv, columnGroups, computeRows, visibleColumns, type
 import { detectReferenceSources, sourceDisplayName } from "../properties.js";
 import { PropertyChooser } from "./PropertyChooser.js";
 import { gridErrors } from "../validation.js";
+import { levelsForPayload, resolveLevel, roomsOnLevel } from "../levels.js";
 import { select } from "./store.js";
 import { useViewer } from "./useViewer.js";
-import { panToRoom } from "./zoneRegistry.js";
+import { showRoomOnPlan } from "./zoneRegistry.js";
 
 /** Row height in CSS pixels, and the old page's own number. The window
  *  arithmetic is wrong the moment these disagree, which is why it is stated
@@ -41,13 +42,17 @@ const OVERSCAN = 8;
 const DRAG_SLOP = 4;
 
 export function Grid() {
-  const { payload, scope, validation, selection, hiddenProperties } = useViewer();
+  const { payload, scope, validation, selection, hiddenProperties, zones } = useViewer();
   const [showModel, setShowModel] = useState(true);
   /** Whether a row click also brings the room into view. Checked by default —
    *  "where is this room" is what a reader clicking a row is asking — and
    *  deliberately NOT remembered across reloads, like every other view
    *  preference here. */
   const [panTo, setPanTo] = useState(true);
+  /** Whether the table lists every level, or only the one the first plan shows. Off by default: the table sat at
+   *  "33 rooms" beside a plan of 18, in an order unrelated to either, so a row was rarely the room on screen.
+   *  Not remembered across reloads, like the rest of the grid's view choices. */
+  const [allLevels, setAllLevels] = useState(false);
   const [enabled, setEnabled] = useState<ReadonlySet<string>>(new Set());
   const [filters, setFilters] = useState<ReadonlyMap<string, string>>(new Map());
   const [sort, setSort] = useState<SortState>({ key: null, asc: true });
@@ -96,7 +101,25 @@ export function Grid() {
     () => offered.map((c) => ({ id: c.key, label: c.label, group: sourceDisplayName(c.source) })),
     [offered],
   );
-  const rows = useMemo(() => computeRows(payload?.rooms ?? [], cols, filters, sort), [payload, cols, filters, sort]);
+  // The level the first plan shows, resolved the way the plan itself resolves it, so the table and the plan agree even
+  // before the zone has written its resolved level back to the store.
+  const levels = useMemo(() => (payload ? levelsForPayload(payload) : []), [payload]);
+  const shownLevel = resolveLevel(levels, zones[0]?.levelId ?? null);
+  const levelName = levels.find((l) => l.id === shownLevel)?.name ?? "";
+  const scoped = useMemo(() => {
+    if (!payload) return [];
+    if (!allLevels && shownLevel) return roomsOnLevel(payload, shownLevel);
+    // Every level, in level order and then by name, rather than the order the models happened to push in.
+    const order = new Map(levels.map((l, i) => [l.id, i]));
+    return (payload.rooms ?? [])
+      .slice()
+      .sort(
+        (a, b) =>
+          (order.get(a.level_id ?? "") ?? 1e9) - (order.get(b.level_id ?? "") ?? 1e9) ||
+          (a.name ?? a.id).localeCompare(b.name ?? b.id, undefined, { numeric: true }),
+      );
+  }, [payload, allLevels, shownLevel, levels]);
+  const rows = useMemo(() => computeRows(scoped, cols, filters, sort), [scoped, cols, filters, sort]);
 
   // Measured, and RE-measured on resize: the window arithmetic needs the real
   // height of the scroller, and it changes when the region is dragged, when a
@@ -135,8 +158,11 @@ export function Grid() {
         <label>
           <input type="checkbox" checked={showModel} onChange={(e) => setShowModel(e.target.checked)} /> Model
         </label>
-        <label title="A row click also centres the room in every zone showing its storey">
+        <label title="A row click also centres the room in every zone showing its storey, and shows its storey when no zone does">
           <input type="checkbox" checked={panTo} onChange={(e) => setPanTo(e.target.checked)} /> Pan to room
+        </label>
+        <label title="Off: only the rooms on the level the first plan shows">
+          <input type="checkbox" checked={allLevels} onChange={(e) => setAllLevels(e.target.checked)} /> All levels
         </label>
         <span id="srcToggles">
           {sources.map((name) => (
@@ -162,7 +188,7 @@ export function Grid() {
         <button onClick={() => downloadCsv(rows, cols, scope.projectId)} disabled={!rows.length}>
           Download CSV
         </button>
-        <span className="count" id="gridCount">{rows.length === total ? `${total} rooms` : `${rows.length} of ${total} rooms`}</span>
+        <span className="count" id="gridCount">{rows.length === total ? `${total} rooms` : `${rows.length} of ${total} rooms`}{!allLevels && levelName ? ` · ${levelName}` : ""}</span>
       </div>
       {cols.length === 0 ? (
         <div id="gridEmpty">No columns shown — enable Model or a reference source above, or tick some in Customize.</div>
@@ -248,7 +274,7 @@ export function Grid() {
                     downAt.current = null;
                     if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > DRAG_SLOP) return;
                     select("room", room.id);
-                    if (panTo) panToRoom(room);
+                    if (panTo) showRoomOnPlan(room);
                   }}
                 >
                   {cols.map((c) => {
