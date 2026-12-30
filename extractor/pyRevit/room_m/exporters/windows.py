@@ -40,6 +40,7 @@ usually absent -- is that model being ordinary rather than exceptional.
 """
 
 from duHast.Revit.Windows.Export.to_data_window import get_all_window_data
+from duHast.Revit.Common.level_filter import get_level_id_values, is_on_levels
 from duHast.Revit.Levels.Export.to_data_level_building import get_all_level_data
 from duHast.Data.Objects.Collectors import data_window as dw
 from duHast.Data.Objects.Collectors import data_level_building as dl
@@ -48,6 +49,7 @@ from duHast.Data.Utils.data_to_file import build_json_for_file
 from Autodesk.Revit.DB import BuiltInCategory
 
 from room_m.export_form import level_kwargs
+from room_m import curtain_panels
 from room_m import report
 from room_m.post_windows import post_windows_stream
 
@@ -65,12 +67,45 @@ from room_m.utils.openings import (
 stamp_envelope = None
 
 
-def export_model(selected_doc, phase_name, return_value, level_ids=None):
+def _curtain_panel_data(selected_doc, phase_name, chosen, level_ids, return_value):
+    """`(data objects, ids in phase, placements)` for the curtain panels of `selected_doc` whose family and type are in
+    `chosen`, to ride in this model's windows contribution (`room_m.curtain_panels` says why they are not a push of
+    their own). Each panel goes through the window reader duHast uses for a window: a panel is a `FamilyInstance`
+    with an oriented box, a level, phases and properties, which is all that reader asks of it. A panel it cannot
+    read is counted and skipped, never raised, so one odd panel costs itself and not the model's windows."""
+    category = BuiltInCategory.OST_CurtainWallPanels
+    level_values = get_level_id_values(level_ids)
+    data, skipped, last_error = [], 0, None
+    for panel in curtain_panels.chosen_panels(selected_doc, chosen):
+        if not is_on_levels(panel, level_values):
+            continue
+        try:
+            item = curtain_panels.to_window_data(selected_doc, panel)
+        except Exception as e:
+            item = None
+            last_error = str(e)
+        if item is None:
+            skipped += 1
+        else:
+            data.append(item)
+    in_phase = openings_in_phase(selected_doc, phase_name, category)
+    placements = opening_placements(selected_doc, phase_name, category)
+    return_value.append_message(
+        "{}: {} curtain panel(s) added to the windows{}".format(
+            selected_doc.Title, len(data), ", {} could not be read and were left out ({})".format(skipped, last_error or "no geometry")
+            if skipped else ""))
+    return data, in_phase, placements
+
+
+def export_model(selected_doc, phase_name, return_value, level_ids=None, curtain=None):
     """Export one model's windows as this document's contribution to the run's
     windows bucket, or None when it could not be read.
 
     Failures are recorded and swallowed rather than raised, so one unreadable
     document costs its own windows and not the rest of the run's.
+
+    `curtain` is the set of `(family, type)` pairs of curtain panels to add (`room_m.curtain_panels`), or None for
+    none: the panels are pushed with the windows, as windows.
 
     :return: `{"elements", "levels", "placements", "allowed_ids", "nested_ids", "nesting"}`
         -- the raw duHast exports, the Revit-read placements, this document's
@@ -92,6 +127,13 @@ def export_model(selected_doc, phase_name, return_value, level_ids=None):
         placements = opening_placements(selected_doc, phase_name, BuiltInCategory.OST_Windows)
 
         window_data = get_all_window_data(selected_doc, **level_kwargs(level_ids))
+        if curtain:
+            panel_data, panel_ids, panel_placements = _curtain_panel_data(
+                selected_doc, phase_name, curtain, level_ids, return_value)
+            window_data = list(window_data) + panel_data
+            allowed_window_ids = set(allowed_window_ids) | set(panel_ids)
+            placements = dict(placements)
+            placements.update(panel_placements)
         json_formatted_windows = build_json_for_file(
             {dw.DataWindow.data_type: window_data}, "{}".format(selected_doc.Title))
 

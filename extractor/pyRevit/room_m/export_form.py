@@ -18,6 +18,7 @@ ENTITIES = [
     ("cb_rooms", "rooms", "Rooms"),
     ("cb_doors", "doors", "Doors"),
     ("cb_windows", "windows", "Windows"),
+    ("cb_curtain", "curtain_panels", "Curtain panels (pushed as windows)"),
     ("cb_ffe", "ffe", "FF&E (identified by room)"),
     ("cb_ffe_by_space", "ffe_by_space", "FF&E (identified by space: services models)"),
     ("cb_spaces", "spaces", "Spaces"),
@@ -122,8 +123,10 @@ def entities_ticked(ticked):
 
 def entities_all():
     """The control names `Check all` ticks. FF&E by space is left out: it is the services-model alternative to FF&E by
-    room and the two are never both wanted (`problems` refuses both), so ticking everything must not tick both."""
-    return set(name for name, key, _label in ENTITIES if key != "ffe_by_space")
+    room and the two are never both wanted (`problems` refuses both), so ticking everything must not tick both. Curtain
+    panels are left out too: they need a person's choice of which types are windows (`curtain_panels`), and ticking
+    them blind would stop the export until one was made."""
+    return set(name for name, key, _label in ENTITIES if key not in ("ffe_by_space", "curtain_panels"))
 
 
 def default_phase(phases, server_phases):
@@ -197,14 +200,20 @@ def scope_for_doc(levels, names):
     return [level["id"] for level in levels if level["name"] in wanted]
 
 
-def problems(ticked, project, phase, whole_model, chosen_levels):
-    """What stops the export, as lines for the status text; empty when it can run."""
+def problems(ticked, project, phase, whole_model, chosen_levels, curtain_types=None):
+    """What stops the export, as lines for the status text; empty when it can run. `curtain_types` is how many curtain
+    panel types the tree has ticked (None: not asked, as for a caller with no tree)."""
     out = []
     entities = entities_ticked(ticked)
     if not entities:
         out.append("Check at least one thing to export.")
     if "ffe" in entities and "ffe_by_space" in entities:
         out.append("FF&E is identified by room OR by space, not both: they fill the same list.")
+    if "cb_curtain" in ticked:
+        if "cb_windows" not in ticked:
+            out.append("Curtain panels are pushed with the windows: check Windows too.")
+        elif curtain_types is not None and not curtain_types:
+            out.append("Choose which curtain panel types to export (Select panels).")
     if not project:
         out.append("Choose the project to push to.")
     if not phase:
