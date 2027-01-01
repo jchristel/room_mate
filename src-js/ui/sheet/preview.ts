@@ -1,6 +1,7 @@
 // The sheet preview's geometry: the sheet's outline and a box per viewport, in paper millimetres with y
 // pointing down (SVG), so the component only draws. Pure, tested in preview.test.ts.
 
+import { NO_INSETS, usableInsets, type Insets, type SheetLayoutPolicy } from "./area.js";
 import type { PaperBox, SheetDrawing, ViewportInfo } from "./types.js";
 
 export type PortKind = "plan" | "elevation" | "three_d" | "schedule" | "other";
@@ -81,6 +82,8 @@ export interface Preview {
   width: number;
   height: number;
   measured: boolean;
+  /** The usable area as offsets from the edges, when the project sets one for this paper size. */
+  inset?: Insets;
   boxes: PreviewBox[];
   lines: PreviewLine[];
   arrows: PreviewArrow[];
@@ -200,13 +203,14 @@ export function cameraArrows(ports: ViewportInfo[]): PreviewArrow[] {
   return arrows;
 }
 
-function clips(b: { minX: number; maxX: number; minY: number; maxY: number }, width: number, height: number): boolean {
+/** Past the usable area, in the export's frame (y up). */
+function clips(b: { minX: number; maxX: number; minY: number; maxY: number }, width: number, height: number, inset: Insets): boolean {
   const t = CLIP_TOLERANCE_MM;
-  return b.minX < -t || b.minY < -t || b.maxX > width + t || b.maxY > height + t;
+  return b.minX < inset.left - t || b.minY < inset.bottom - t || b.maxX > width - inset.right + t || b.maxY > height - inset.top + t;
 }
 
 /** The preview of a sheet, or null when it has nothing to draw: no viewport has an outline and no paper size is known. */
-export function previewOf(record: SheetDrawing): Preview | null {
+export function previewOf(record: SheetDrawing, layout?: SheetLayoutPolicy): Preview | null {
   const ports = (record.sheet.view_ports ?? []).flatMap((p, port) => (p.bounding_box ? [{ p, port }] : []));
   const boxes = ports.map(({ p, port }) => {
     const b = p.bounding_box!;
@@ -221,12 +225,15 @@ export function previewOf(record: SheetDrawing): Preview | null {
     width = Math.max(...boxes.map((b) => b.maxX)) + MARGIN_MM;
     height = Math.max(...boxes.map((b) => b.maxY)) + MARGIN_MM;
   }
+  const usable = measured ? usableInsets(layout, width, height) : null;
+  const inset = usable ?? NO_INSETS;
   const rect = (r: PaperBox) => ({ x: r.min_x, y: height - r.max_y, w: r.max_x - r.min_x, h: r.max_y - r.min_y });
   const map = planMapping(record.sheet.view_ports ?? []);
   return {
     width,
     height,
     measured,
+    ...(usable && { inset: usable }),
     ...(map && {
       frame: {
         toPaper: (p: readonly [number, number]): [number, number] => {
@@ -255,7 +262,7 @@ export function previewOf(record: SheetDrawing): Preview | null {
       kind: b.kind,
       label: b.label,
       ...(b.sub && { sub: b.sub }),
-      ...(measured && clips(b, width, height) && { clipped: true }),
+      ...(measured && clips(b, width, height, inset) && { clipped: true }),
       ...(b.crops && { crop: rect(b.crops.view), annotation: rect(b.crops.annotation) }),
     })),
   };

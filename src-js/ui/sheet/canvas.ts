@@ -8,6 +8,7 @@
 // outlines are not boxes and are never selected or moved.
 
 import { alignRects, snapTo, type AlignMode, type Rect } from "./align.js";
+import type { Insets } from "./area.js";
 
 /** The space between two sheets on the canvas, paper mm. */
 export const GAP_MM = 60;
@@ -16,11 +17,12 @@ export const LABEL_MM = 14;
 /** The canvas margin round the sheets, paper mm. */
 const EDGE_MM = 5;
 
-/** A sheet's paper. `inset` is a border a box is pulled in to when it is dropped (omitted: none, a box may hang off). */
+/** A sheet's paper. `inset` is the usable area, as offsets from its edges, which a box is pulled into when it is dropped
+ *  (omitted: none, a box may hang off). */
 export interface SheetGeom {
   width: number;
   height: number;
-  inset?: number;
+  inset?: Insets;
 }
 
 /** A box where it is on its own sheet: its top left corner, paper mm, y down. */
@@ -113,9 +115,10 @@ export function keysIn(boxes: readonly CanvasBox[], x0: number, y0: number, x1: 
   return boxes.filter((v) => v.x < r && l < v.x + v.w && v.y < b && t < v.y + v.h).map((v) => v.key);
 }
 
-/** `at` pulled in so `extent` stays `inset` clear of both edges of `paper`; an extent too big for that is left where it is. */
-const fit = (at: number, extent: number, paper: number, inset: number) =>
-  extent > paper - 2 * inset ? at : Math.min(Math.max(at, inset), paper - inset - extent);
+/** `at` pulled in so `extent` stays `near` clear of one edge of `paper` and `far` of the other; an extent too big for
+ *  that is left where it is. */
+const fit = (at: number, extent: number, paper: number, near: number, far: number) =>
+  extent > paper - near - far ? at : Math.min(Math.max(at, near), paper - far - extent);
 
 /**
  * Move the selected boxes by (`dx`, `dy`) on the canvas. With `cross` **a box is on the sheet its middle ends up on**, and
@@ -160,7 +163,7 @@ export function moveBoxes(
     const s = sheets[local[0]!.to]!;
     const [l, t] = [Math.min(...local.map((i) => i.lx)), Math.min(...local.map((i) => i.ly))];
     const [r, b] = [Math.max(...local.map((i) => i.lx + i.w)), Math.max(...local.map((i) => i.ly + i.h))];
-    const [fx, fy] = [fit(l, r - l, s.width, inset), fit(t, b - t, s.height, inset)];
+    const [fx, fy] = [fit(l, r - l, s.width, inset.left, inset.right), fit(t, b - t, s.height, inset.top, inset.bottom)];
     local = local.map((i) => ({ ...i, lx: i.lx + fx - l, ly: i.ly + fy - t }));
   }
   return local.map((i) => ({ sheet: i.sheet, id: i.id, to: i.to, x: i.lx, y: i.ly }));

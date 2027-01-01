@@ -5,6 +5,7 @@
 
 import { useState, type ReactNode } from "react";
 
+import type { SheetLayoutPolicy } from "./area.js";
 import type { CanvasBoxView, CanvasSheet } from "./SheetsCanvas.js";
 import { SheetsCanvas } from "./SheetsCanvas.js";
 import { KIND_LABEL, previewOf, type PortKind } from "./preview.js";
@@ -26,6 +27,8 @@ export interface SheetInput {
 
 export interface SheetsPreviewProps {
   sheets: readonly SheetInput[];
+  /** The project's usable sheet areas: drawn dashed, and a viewport past one is marked. */
+  layout?: SheetLayoutPolicy;
   /** When given, each 3D view's camera has a grip at each end: called with the sheet, the view's index (from 1) and the
    * heading the grips now make, a unit vector in the model's frame, when a grip is let go. Nothing is changed here. */
   onAim?: (sheet: number, index: number, heading: [number, number]) => void;
@@ -45,9 +48,9 @@ export interface SheetsPreviewProps {
   toolsExtra?: ReactNode;
 }
 
-export function SheetsPreview({ sheets, onAim, onMove, crossSheet, single, compact, toolsExtra }: SheetsPreviewProps) {
+export function SheetsPreview({ sheets, layout, onAim, onMove, crossSheet, single, compact, toolsExtra }: SheetsPreviewProps) {
   const [aim, setAim] = useState<{ sheet: number; index: number; end: "tail" | "tip"; x: number; y: number } | null>(null);
-  const drawings = sheets.map((s) => ({ ...s, preview: previewOf(s.record) }));
+  const drawings = sheets.map((s) => ({ ...s, preview: previewOf(s.record, layout) }));
   if (drawings.every((d) => !d.preview)) return <p className="hint">Nothing to draw: the export has no viewport outlines and the paper size was not measured.</p>;
   const used = KINDS.filter((k) => drawings.some((d) => d.preview?.boxes.some((b) => b.kind === k)));
   const all = drawings.flatMap((d) => d.preview?.boxes ?? []);
@@ -93,6 +96,7 @@ export function SheetsPreview({ sheets, onAim, onMove, crossSheet, single, compa
     return {
       width: p.width,
       height: p.height,
+      ...(p.inset && { inset: p.inset }),
       title: d.title ?? `Sheet ${sheet + 1}`,
       boxes,
       overlay: ({ local, zoom }) => (
@@ -182,7 +186,8 @@ export function SheetsPreview({ sheets, onAim, onMove, crossSheet, single, compa
         <>
           {measured ? sizes.join(", ") : "Paper size not measured: outline drawn round the viewports"}
           {all.some((b) => b.annotation) ? " · dashed: view crop (short) and annotation crop (long), centred in the box" : ""}
-          {all.some((b) => b.clipped) ? " · red outline: past the paper's edge" : ""}
+          {all.some((b) => b.clipped) ? " · red outline: past the usable area" : ""}
+          {drawings.some((d) => d.preview?.inset) ? " · dashed border: usable area" : ""}
           {" · "}
           {used.map((k) => (
             <span key={k} className={`key ${k}`}>
@@ -197,6 +202,7 @@ export function SheetsPreview({ sheets, onAim, onMove, crossSheet, single, compa
 
 export interface PreviewProps {
   record: SheetDrawing;
+  layout?: SheetLayoutPolicy;
   room?: Room;
   /** See `SheetsPreviewProps.onAim`, for the one sheet. */
   onAim?: (index: number, heading: [number, number]) => void;
@@ -207,10 +213,11 @@ export interface PreviewProps {
 }
 
 /** One sheet. */
-export function SheetPreview({ record, room, onAim, onMove, compact }: PreviewProps) {
+export function SheetPreview({ record, layout, room, onAim, onMove, compact }: PreviewProps) {
   return (
     <SheetsPreview
       single
+      {...(layout && { layout })}
       {...(compact && { compact })}
       sheets={[{ record, ...(room && { room }) }]}
       {...(onAim && { onAim: (_sheet: number, index: number, heading: [number, number]) => onAim(index, heading) })}

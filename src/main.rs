@@ -74,6 +74,7 @@ use roommate::tag_rules_api::{
 use roommate::tasks_api::{
     http_aim_task_cameras, http_claim_tasks, http_create_tasks, http_dismiss_task, http_get_task, http_list_tasks,
     http_move_task_viewports, http_preview_rls, http_preview_rls_set, http_report_tasks, http_resend_task,
+    http_sheet_layout,
 };
 use roommate::{DEFAULT_HTTP_HOST, DEFAULT_HTTP_PORT};
 
@@ -209,6 +210,7 @@ fn authored_routes() -> Router<roommate::state::Shared> {
         .route("/projects/{id}/tasks", get(http_list_tasks).post(http_create_tasks))
         .route("/projects/{id}/tasks/rls-preview", post(http_preview_rls))
         .route("/projects/{id}/tasks/rls-set-preview", post(http_preview_rls_set))
+        .route("/projects/{id}/sheet-layout", get(http_sheet_layout))
         .route("/projects/{id}/tasks/{task}", get(http_get_task))
         .route("/projects/{id}/tasks/{task}/dismiss", post(http_dismiss_task))
         .route("/projects/{id}/tasks/{task}/resend", post(http_resend_task))

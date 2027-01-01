@@ -1,6 +1,7 @@
 // One task, as a person checks what Revit was or will be told, and what the session said.
 
 import { KIND_TEXT, STATE_TEXT, UPDATE_MODE_TEXT, canDismiss, canResend, findingText, needsAttention, shortTime } from "./model.js";
+import type { SheetLayoutPolicy } from "../ui/sheet/area.js";
 import { TaskSheets } from "./TaskSheets.js";
 import type { CameraAimsBody, Task, ViewportMovesBody } from "./types.js";
 
@@ -16,11 +17,13 @@ export interface DetailProps {
   onDirty(dirty: boolean): void;
   /** The library sheet's number and name; absent until read, or when the library no longer holds it. */
   librarySheet?: string | undefined;
+  /** The project's sheet layout, for the sheet previews. */
+  layout?: SheetLayoutPolicy | undefined;
 }
 
 const yes = (b: boolean): string => (b ? "yes" : "no");
 
-export function TaskDetail({ task, busy, onDismiss, onResend, onMoveViewports, onAimCameras, onDirty, librarySheet }: DetailProps) {
+export function TaskDetail({ task, busy, onDismiss, onResend, onMoveViewports, onAimCameras, onDirty, librarySheet, layout }: DetailProps) {
   const t = task;
   const populate = t.kind === "populate_room";
   const update = t.kind === "update_room";
@@ -97,7 +100,7 @@ export function TaskDetail({ task, busy, onDismiss, onResend, onMoveViewports, o
         </dd>
       </dl>
 
-      <TaskSheets task={t} busy={busy} onMoveViewports={onMoveViewports} onAimCameras={onAimCameras} onDirty={onDirty} />
+      <TaskSheets task={t} layout={layout} busy={busy} onMoveViewports={onMoveViewports} onAimCameras={onAimCameras} onDirty={onDirty} />
 
       <h2>Findings</h2>
       {t.findings.length === 0 ? <p className="hint">None.</p> : null}

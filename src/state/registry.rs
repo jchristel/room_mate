@@ -121,6 +121,10 @@ pub struct ProjectSettings {
 
     /// The instance parameters ticked per family. Read by `service::blueprint_audit` and `service::task_build`.
     pub blueprint_parameters: Vec<roommate_shared::settings::FamilyParameters>,
+
+    /// The usable area of each paper size and the room round an elevation. Read by `service::rls_set` and served to the
+    /// pages that draw sheets.
+    pub sheet_layout: roommate_shared::settings::SheetLayoutPolicy,
 }
 
 /// One immutable snapshot of every project's settings. Swapped wholesale

@@ -11,6 +11,8 @@
 // longer fits is a finding, never moved for the person.
 
 /** The server's answer, as far as the composer reads it (`service::rls_set::SetPreview`). */
+import { NO_INSETS, usableInsets, type SheetLayoutPolicy } from "../ui/sheet/area.js";
+
 export interface SetPreview {
   valid: boolean;
   rooms: SetRoom[];
@@ -70,9 +72,6 @@ export const PAPER_MM: Record<PaperSize, [number, number]> = {
   a3: [420, 297],
 };
 
-/** The border kept clear on every side. The server does not know a title block's drawable area yet (the plan's
- *  "margins per size" question), so this is a stand-in, and said so on the page. */
-export const MARGIN_MM = 15;
 /** The space the first layout leaves between views. */
 export const GAP_MM = 10;
 
@@ -85,6 +84,13 @@ export function sizeOfPaper(mm: { width_mm: number; height_mm: number } | undefi
     if (Math.abs(long - w) <= 5 && Math.abs(short - h) <= 5) return k;
   }
   return null;
+}
+
+/** The usable rectangle of a sheet of `size`: its edges' places from the top left corner, paper mm, y down. */
+export function areaOf(size: PaperSize, areas?: SheetLayoutPolicy): { left: number; top: number; right: number; bottom: number } {
+  const [w, h] = PAPER_MM[size];
+  const i = usableInsets(areas, w, h) ?? NO_INSETS;
+  return { left: i.left, top: i.top, right: w - i.right, bottom: h - i.bottom };
 }
 
 const MARKER_SIDE: Record<number, string> = { 0: "W", 2: "N", 4: "E", 6: "S" };
@@ -123,35 +129,33 @@ export function portsOf(p: SetPreview): Port[] {
 
 /** A first layout: views in `portsOf`'s order, left to right in rows, a new sheet when a row would run off the
  *  bottom. A view larger than the drawable area gets a sheet of its own and is left for the findings to report. */
-export function autoLayout(ports: readonly Port[], size: PaperSize, leftOut: readonly string[] = []): Layout {
-  const [W, H] = PAPER_MM[size];
-  const right = W - MARGIN_MM;
-  const bottom = H - MARGIN_MM;
+export function autoLayout(ports: readonly Port[], size: PaperSize, leftOut: readonly string[] = [], areas?: SheetLayoutPolicy): Layout {
+  const { left, top, right, bottom } = areaOf(size, areas);
   const sheets: Place[][] = [];
   let sheet: Place[] = [];
-  let x = MARGIN_MM;
-  let y = MARGIN_MM;
+  let x = left;
+  let y = top;
   let row = 0;
   const newSheet = () => {
     if (sheet.length > 0) sheets.push(sheet);
     sheet = [];
-    x = MARGIN_MM;
-    y = MARGIN_MM;
+    x = left;
+    y = top;
     row = 0;
   };
   for (const p of ports) {
     if (leftOut.includes(p.id)) continue;
-    if (p.w > right - MARGIN_MM || p.h > bottom - MARGIN_MM) {
+    if (p.w > right - left || p.h > bottom - top) {
       newSheet();
-      sheets.push([{ port: p.id, x: MARGIN_MM, y: MARGIN_MM }]);
+      sheets.push([{ port: p.id, x: left, y: top }]);
       continue;
     }
-    if (x + p.w > right && x > MARGIN_MM) {
-      x = MARGIN_MM;
+    if (x + p.w > right && x > left) {
+      x = left;
       y += row + GAP_MM;
       row = 0;
     }
-    if (y + p.h > bottom && y > MARGIN_MM) newSheet();
+    if (y + p.h > bottom && y > top) newSheet();
     sheet.push({ port: p.id, x, y });
     x += p.w + GAP_MM;
     row = Math.max(row, p.h);
@@ -187,11 +191,10 @@ export function place(l: Layout, port: string, sheet: number, x: number, y: numb
  *  released wherever the pointer is, often just inside the sheet's edge with the view's own grab offset taken off, so
  *  the raw point would put most views past the edge (the `off_sheet` finding) for no reason a person chose. A view too
  *  big for the border is left where it was dropped: that is the `too_big` finding's to say. */
-export function insideBorder(size: PaperSize, x: number, y: number, w: number, h: number): { x: number; y: number } {
-  const [W, H] = PAPER_MM[size];
-  const fit = (at: number, extent: number, paper: number) =>
-    extent > paper - 2 * MARGIN_MM ? at : Math.min(Math.max(at, MARGIN_MM), paper - MARGIN_MM - extent);
-  return { x: fit(x, w, W), y: fit(y, h, H) };
+export function insideBorder(size: PaperSize, x: number, y: number, w: number, h: number, areas?: SheetLayoutPolicy): { x: number; y: number } {
+  const a = areaOf(size, areas);
+  const fit = (at: number, extent: number, from: number, to: number) => (extent > to - from ? at : Math.min(Math.max(at, from), to - extent));
+  return { x: fit(x, w, a.left, a.right), y: fit(y, h, a.top, a.bottom) };
 }
 
 /** Take a view off its sheet, or off `sheet` alone (one copy of a schedule); a view on no sheet waits in the list. */
@@ -240,40 +243,40 @@ export interface LayoutFinding {
 }
 
 /** Whether a view fits inside the border of a paper size at all, wherever it is put. */
-export const fitsOn = (p: Port, size: PaperSize): boolean => {
-  const [W, H] = PAPER_MM[size];
-  return p.w <= W - 2 * MARGIN_MM && p.h <= H - 2 * MARGIN_MM;
+export const fitsOn = (p: Port, size: PaperSize, areas?: SheetLayoutPolicy): boolean => {
+  const a = areaOf(size, areas);
+  return p.w <= a.right - a.left && p.h <= a.bottom - a.top;
 };
 
 /** The smallest A size a view fits on, or null when not even A0 holds it. */
-export function smallestFit(p: Port): PaperSize | null {
-  return (["a3", "a2", "a1", "a0"] as const).find((s) => fitsOn(p, s)) ?? null;
+export function smallestFit(p: Port, areas?: SheetLayoutPolicy): PaperSize | null {
+  return (["a3", "a2", "a1", "a0"] as const).find((s) => fitsOn(p, s, areas)) ?? null;
 }
 
 /** "Plan 1:50 is too big for the sheet: it is 900 x 700 mm, but an A1 sheet holds 811 x 564 mm ..." The way out depends
  *  on whether a larger paper would do: a plan of a large set at 1:50 can need a smaller scale, which is a library
  *  sheet's, or (not built) a plan split into dependent views. */
-function tooBigText(p: Port, size: PaperSize): string {
-  const [W, H] = PAPER_MM[size];
+function tooBigText(p: Port, size: PaperSize, areas?: SheetLayoutPolicy): string {
+  const a = areaOf(size, areas);
   const mm = (n: number) => Math.round(n);
-  const fit = smallestFit(p);
+  const fit = smallestFit(p, areas);
   const way = fit
     ? `It fits on ${fit.toUpperCase()}: choose that paper size, or a library sheet with a smaller scale.`
     : "No paper size up to A0 holds it: choose a library sheet with a smaller scale, fewer rooms, or leave it out.";
-  return `${p.label} is too big for the sheet: it is ${mm(p.w)} x ${mm(p.h)} mm, but an ${size.toUpperCase()} sheet holds ${mm(W - 2 * MARGIN_MM)} x ${mm(H - 2 * MARGIN_MM)} mm inside its border. ${way}`;
+  return `${p.label} is too big for the sheet: it is ${mm(p.w)} x ${mm(p.h)} mm, but an ${size.toUpperCase()} sheet holds ${mm(a.right - a.left)} x ${mm(a.bottom - a.top)} mm in its usable area. ${way}`;
 }
 
 /** What is wrong with a layout. Advice, never a gate: a person may save a layout with an overlap they mean. A view too
  *  big for the paper is said on its own, whether or not it is placed, and not again as running past an edge. */
-export function layoutFindings(l: Layout, ports: readonly Port[], size: PaperSize): LayoutFinding[] {
-  const [W, H] = PAPER_MM[size];
+export function layoutFindings(l: Layout, ports: readonly Port[], size: PaperSize, areas?: SheetLayoutPolicy): LayoutFinding[] {
+  const a = areaOf(size, areas);
   const byId = new Map(ports.map((p) => [p.id, p]));
   const out: LayoutFinding[] = [];
   const tooBig = new Set<string>();
   for (const p of ports) {
-    if (l.leftOut.includes(p.id) || fitsOn(p, size)) continue;
+    if (l.leftOut.includes(p.id) || fitsOn(p, size, areas)) continue;
     tooBig.add(p.id);
-    out.push({ code: "too_big", ports: [p.id], message: tooBigText(p, size), serious: true });
+    out.push({ code: "too_big", ports: [p.id], message: tooBigText(p, size, areas), serious: true });
   }
   const waiting = unplaced(l, ports);
   if (waiting.length > 0)
@@ -286,8 +289,8 @@ export function layoutFindings(l: Layout, ports: readonly Port[], size: PaperSiz
     });
     for (const b of boxes) {
       if (tooBig.has(b.id)) continue;
-      if (b.x < MARGIN_MM || b.y < MARGIN_MM || b.x + b.w > W - MARGIN_MM || b.y + b.h > H - MARGIN_MM)
-        out.push({ code: "off_sheet", sheet: i, ports: [b.id], message: `${b.label} runs past the edge of sheet ${i + 1}` });
+      if (b.x < a.left || b.y < a.top || b.x + b.w > a.right || b.y + b.h > a.bottom)
+        out.push({ code: "off_sheet", sheet: i, ports: [b.id], message: `${b.label} runs past the usable area of sheet ${i + 1}` });
     }
     for (let a = 0; a < boxes.length; a++) {
       for (let b = a + 1; b < boxes.length; b++) {
@@ -303,13 +306,13 @@ export function layoutFindings(l: Layout, ports: readonly Port[], size: PaperSiz
 
 /** Keep a layout across a new preview when it names the same views (a new scale changes sizes, not which views
  *  there are); otherwise lay out again. */
-export function carryLayout(old: Layout | null, ports: readonly Port[], size: PaperSize): Layout {
+export function carryLayout(old: Layout | null, ports: readonly Port[], size: PaperSize, areas?: SheetLayoutPolicy): Layout {
   if (old) {
     const ids = new Set(ports.map((p) => p.id));
     const had = new Set([...old.sheets.flat().map((p) => p.port), ...old.leftOut]);
     if (ids.size === had.size && [...ids].every((id) => had.has(id))) return old;
   }
-  return autoLayout(ports, size);
+  return autoLayout(ports, size, [], areas);
 }
 
 /** The text of a server finding, for the bar. */

@@ -450,6 +450,101 @@ impl BlueprintAuditPolicy {
     }
 }
 
+/// Distances from the four edges of a rectangle, paper mm.
+///
+/// `none` is a person saying there is no offset, which is not the same as nobody having set one: an entry that is
+/// absent is "not set", and one with `none` is "set to nothing", whatever its numbers say.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Deserialize, Serialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../src-js/settings/generated/")]
+pub struct EdgeOffsets {
+    #[serde(default)]
+    pub none: bool,
+    #[serde(default)]
+    pub left: f64,
+    #[serde(default)]
+    pub right: f64,
+    #[serde(default)]
+    pub top: f64,
+    #[serde(default)]
+    pub bottom: f64,
+}
+
+impl EdgeOffsets {
+    /// `[left, right, top, bottom]` as applied: zeroes when `none`.
+    pub fn sides(&self) -> [f64; 4] {
+        if self.none {
+            [0.0; 4]
+        } else {
+            [self.left, self.right, self.top, self.bottom]
+        }
+    }
+}
+
+/// How the sheets of a project are laid out: the part of each paper size that takes viewports, as offsets inwards from
+/// its edges (a title block takes the rest), and the room an elevation needs outwards from each edge of its crop (a 2D
+/// overlay placed on it). A size with no entry takes viewports over the whole sheet.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize, Serialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../src-js/settings/generated/")]
+pub struct SheetLayoutPolicy {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub a0: Option<EdgeOffsets>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub a1: Option<EdgeOffsets>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub a2: Option<EdgeOffsets>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub a3: Option<EdgeOffsets>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub elevation: Option<EdgeOffsets>,
+}
+
+impl SheetLayoutPolicy {
+    /// The most an elevation's offset may be: more is a typing mistake.
+    pub const MAX_ELEVATION_MM: f64 = 500.0;
+
+    /// The offsets of a sheet of `size` (`a0`..`a3`) with this paper, `[width, height]` mm, landscape: zeroes when none
+    /// are set.
+    pub fn sheet_sides(&self, paper_mm: [f64; 2]) -> [f64; 4] {
+        let entry = [(1189.0, self.a0), (841.0, self.a1), (594.0, self.a2), (420.0, self.a3)]
+            .into_iter()
+            .find(|(long, _)| (paper_mm[0].max(paper_mm[1]) - long).abs() < 1.0)
+            .and_then(|(_, o)| o);
+        entry.map_or([0.0; 4], |o| o.sides())
+    }
+
+    /// Startup-loud: an offset that is not a number, is negative, or leaves a sheet no room for a view.
+    pub fn validate(&self) -> anyhow::Result<()> {
+        for (name, entry, paper) in [
+            ("a0", self.a0, Some([1189.0, 841.0])),
+            ("a1", self.a1, Some([841.0, 594.0])),
+            ("a2", self.a2, Some([594.0, 420.0])),
+            ("a3", self.a3, Some([420.0, 297.0])),
+            ("elevation", self.elevation, None),
+        ] {
+            let Some(o) = entry else { continue };
+            if [o.left, o.right, o.top, o.bottom].iter().any(|v| !v.is_finite() || *v < 0.0) {
+                anyhow::bail!("[sheet_layout.{name}] offsets must be numbers of at least 0");
+            }
+            let [left, right, top, bottom] = o.sides();
+            match paper {
+                Some([w, h]) if left + right >= w || top + bottom >= h => {
+                    anyhow::bail!("[sheet_layout.{name}] the offsets leave no room on a {w} x {h} mm sheet")
+                }
+                None if [left, right, top, bottom].iter().any(|v| *v > Self::MAX_ELEVATION_MM) => {
+                    anyhow::bail!("[sheet_layout.{name}] offsets must be at most {} mm", Self::MAX_ELEVATION_MM)
+                }
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Deserialize, Serialize, ts_rs::TS)]
 #[ts(export, export_to = "../../../src-js/settings/generated/")]
 pub struct OpeningPolicy {

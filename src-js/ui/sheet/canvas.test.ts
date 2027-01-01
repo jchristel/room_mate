@@ -4,8 +4,8 @@ import { alignBoxes, canvasBoxes, canvasView, GAP_MM, keyOf, keysIn, moveBoxes, 
 
 const [W, H, INSET] = [841, 594, 15];
 const two: SheetGeom[] = [
-  { width: W, height: H, inset: INSET },
-  { width: W, height: H, inset: INSET },
+  { width: W, height: H, inset: { left: INSET, right: INSET, top: INSET, bottom: INSET } },
+  { width: W, height: H, inset: { left: INSET, right: INSET, top: INSET, bottom: INSET } },
 ];
 const boxes = (): LocalBox[] => [
   { sheet: 0, id: "a", x: 100, y: 100, w: 100, h: 50 },

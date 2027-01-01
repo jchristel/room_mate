@@ -13,6 +13,7 @@ import { boundText, filterSheets, sheetNeedsAttention, sheetReasons, shortTime, 
 import { Chip, Chips, ListPane, Row, RowList, SearchBox } from "../ui/ListPane.js";
 import { MultiPanel, MultiToggle, useSelection } from "../ui/Selection.js";
 import { matchesAll } from "../ui/match.js";
+import { useSheetLayout, type SheetLayoutPolicy } from "../ui/sheet/area.js";
 import { SheetPreview } from "../ui/sheet/SheetPreview.js";
 import type { RoomRow, SheetRecord, SheetSummary, Suggestions } from "./types.js";
 import { message } from "../ui/api.js";
@@ -30,6 +31,7 @@ export interface TabProps {
 }
 
 export function SheetsTab({ project, rooms, onError, onNotice }: TabProps) {
+  const areas = useSheetLayout(project);
   const [rows, setRows] = useState<SheetSummary[] | null>(null);
   const [record, setRecord] = useState<SheetRecord | null>(null);
   const [onlyAttention, setOnlyAttention] = useState(false);
@@ -221,6 +223,7 @@ export function SheetsTab({ project, rooms, onError, onNotice }: TabProps) {
         ) : record ? (
           <SheetDetail
             record={record}
+            layout={areas}
             names={names}
             busy={busy}
             onDecide={(pendingId, accept) => void act(accept ? "Push accepted." : "Push rejected.", (r) => api.decidePush(project, r.id, pendingId, r.taken_at, accept))}
@@ -242,13 +245,14 @@ export function SheetsTab({ project, rooms, onError, onNotice }: TabProps) {
 
 interface DetailProps {
   record: SheetRecord;
+  layout: SheetLayoutPolicy;
   names: ReadonlyMap<string, string>;
   busy: boolean;
   onDecide(pendingId: number, accept: boolean): void;
   onDelete(): void;
 }
 
-function SheetDetail({ record, names, busy, onDecide, onDelete }: DetailProps) {
+function SheetDetail({ record, layout, names, busy, onDecide, onDelete }: DetailProps) {
   const ports = record.sheet.view_ports ?? [];
   return (
     <div className="detail">
@@ -287,7 +291,7 @@ function SheetDetail({ record, names, busy, onDecide, onDelete }: DetailProps) {
       </dl>
 
       <h2>Preview</h2>
-      <SheetPreview record={record} />
+      <SheetPreview record={record} layout={layout} />
 
       <h2>Viewports ({ports.length})</h2>
       {ports.length === 0 ? <p className="hint">None. A sheet with no viewport has no layout to copy.</p> : null}

@@ -20,7 +20,7 @@
 .sheetsCanvas .sheetOutline { pointer-events: none; }
 .sheetsCanvas .sheetName { fill: var(--ink); font-family: var(--mono); }
 .sheetsCanvas .paper { fill: none; stroke: var(--ink); stroke-width: 0.8; }
-.sheetsCanvas .margin { fill: none; stroke: var(--rule); stroke-width: 0.5; stroke-dasharray: 4 3; }
+.sheetsCanvas .margin { fill: none; stroke: var(--accent); stroke-width: 1.2; stroke-dasharray: 8 5; pointer-events: none; }
 .sheetsCanvas .grid { fill: none; stroke: var(--rule); stroke-width: 0.3; opacity: 0.6; }
 .sheetsCanvas .sheetOverlay { pointer-events: none; }
 .sheetsCanvas .sheetOverlay .grip { pointer-events: all; }

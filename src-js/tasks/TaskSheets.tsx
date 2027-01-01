@@ -4,6 +4,7 @@
 
 import { useEffect, useState, useRef } from "react";
 
+import type { SheetLayoutPolicy } from "../ui/sheet/area.js";
 import { SheetsPreview } from "../ui/sheet/SheetPreview.js";
 import { aimsBody, movesBody, type Aims, type Centres, type Relocated } from "./saveBodies.js";
 import { sheetStatus, strandedViews, taskSheetPreviews } from "./sheetPreviews.js";
@@ -11,6 +12,8 @@ import type { CameraAimsBody, Task, ViewportMovesBody } from "./types.js";
 
 export interface SheetsProps {
   task: Task;
+  /** The project's sheet layout: the usable areas and the room round elevations. */
+  layout?: SheetLayoutPolicy | undefined;
   busy: boolean;
   /** Save where viewports were moved (`POST .../viewports`). */
   onMoveViewports(body: ViewportMovesBody): void;
@@ -20,7 +23,7 @@ export interface SheetsProps {
   onDirty(dirty: boolean): void;
 }
 
-export function TaskSheets({ task, busy, onMoveViewports, onAimCameras, onDirty }: SheetsProps) {
+export function TaskSheets({ task, layout, busy, onMoveViewports, onAimCameras, onDirty }: SheetsProps) {
   const t = task;
   // centres a person has dragged and not saved, by viewport key; gone when the task is read again
   const [draft, setDraft] = useState<Centres>(new Map());
@@ -56,8 +59,8 @@ export function TaskSheets({ task, busy, onMoveViewports, onAimCameras, onDirty 
     onDirty(unsaved);
     return () => onDirty(false);
   }, [unsaved, onDirty]);
-  const previews = taskSheetPreviews(t, draft, aims, onto);
-  const fit = sheetStatus(t, draft, aims, onto);
+  const previews = taskSheetPreviews(t, draft, aims, onto, layout);
+  const fit = sheetStatus(t, draft, aims, onto, layout);
   // only a task still waiting in the queue: a session holds the others and a finished one is history
   const editable = t.state === "queued" && (t.kind === "create_rls" || t.kind === "create_rls_set");
   // views saved past their sheet's edge are drawn on the sheet they are nearest to, so saving puts them there for Revit
@@ -92,11 +95,12 @@ export function TaskSheets({ task, busy, onMoveViewports, onAimCameras, onDirty 
       ) : null}
       {fit.state === "clipping" ? (
         <p className="banner error">
-          ⚠ {fit.clipped} viewport{fit.clipped === 1 ? "" : "s"} past the sheet's edge (outlined in red). Revit will place {fit.clipped === 1 ? "it" : "them"} there.
+          ⚠ {fit.clipped} viewport{fit.clipped === 1 ? "" : "s"} past the sheet's usable area (outlined in red). Revit will place {fit.clipped === 1 ? "it" : "them"} there.
         </p>
       ) : null}
       <div className="sheet-previews">
         <SheetsPreview
+          {...(layout && { layout })}
           sheets={previews.map((p, i) => ({
             record: p.record,
             title: removing.includes(i) ? `${p.title}: removed when saved` : p.title,

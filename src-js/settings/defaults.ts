@@ -73,6 +73,7 @@ export const defaultSettings = (): Required<Omit<Settings, NoDefault>> & Pick<Se
   routing: { ...ROUTING_DEFAULT, door_height_properties: [...DEFAULT_DOOR_HEIGHT_PROPERTIES] },
   blueprint_audit: { ...BLUEPRINT_AUDIT_DEFAULT },
   blueprint_parameters: [],
+  sheet_layout: {},
   hierarchy: [],
   builtin_properties: [],
   room_label: ["$name", "$id"],

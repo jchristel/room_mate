@@ -13,6 +13,7 @@ import type { HoverProperties } from "./HoverProperties";
 import type { Milestone } from "./Milestone";
 import type { OpeningPolicy } from "./OpeningPolicy";
 import type { RoutingPolicy } from "./RoutingPolicy";
+import type { SheetLayoutPolicy } from "./SheetLayoutPolicy";
 import type { Sources } from "./Sources";
 import type { SpacePolicy } from "./SpacePolicy";
 
@@ -189,6 +190,11 @@ routing: RoutingPolicy,
  * `BlueprintAuditPolicy`). Written with every default filled in, like `routing`.
  */
 blueprint_audit: BlueprintAuditPolicy, 
+/**
+ * The usable area of each paper size and the room an elevation needs round its crop (see `SheetLayoutPolicy`).
+ * Always written, empty when nothing is set, so a save can clear the last entry.
+ */
+sheet_layout: SheetLayoutPolicy, 
 /**
  * The instance parameters blueprint tasks write and the audit compares, per family (see `FamilyParameters`).
  * Empty by default: nothing is copied unless a person ticks it.

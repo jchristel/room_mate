@@ -9,6 +9,7 @@
 
 import { useEffect, useState } from "react";
 
+import { usableInsets, useSheetLayout } from "../../ui/sheet/area.js";
 import { keyOf } from "../../ui/sheet/canvas.js";
 import { SheetsCanvas } from "../../ui/sheet/SheetsCanvas.js";
 import { applyMoves, canvasSheets, takeOff } from "../rlsCanvas.js";
@@ -21,7 +22,7 @@ import {
   findingText,
   layoutFindings,
   leaveOut,
-  MARGIN_MM,
+  PAPER_MM,
   place,
   placeAgain,
   portsOf,
@@ -85,18 +86,19 @@ export function RlsSetPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project, roomKey, sheetId]);
 
+  const areas = useSheetLayout(project);
   const template = sheets?.find((s) => s.id === preview?.sheet_id);
   const size: PaperSize = chosenSize ?? sizeOfPaper(template?.size_mm) ?? "a1";
   const ports = preview ? portsOf(preview) : [];
   const portKey = ports.map((p) => `${p.id}:${p.w}x${p.h}`).join(",");
   useEffect(() => {
-    setLayout((old) => (ports.length === 0 ? null : carryLayout(old, ports, size)));
+    setLayout((old) => (ports.length === 0 ? null : carryLayout(old, ports, size, areas)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [portKey]);
 
   const mode = (m: RlsMode) => patchZoneRls(zoneId, { ...tool, mode: m });
   const byId = new Map(ports.map((p) => [p.id, p]));
-  const findings = layout ? layoutFindings(layout, ports, size) : [];
+  const findings = layout ? layoutFindings(layout, ports, size, areas) : [];
   const waiting = layout ? unplaced(layout, ports) : [];
   const again = layout ? placeAgain(layout, ports) : [];
   const bigIds = new Set(findings.filter((f) => f.code === "too_big").flatMap((f) => f.ports));
@@ -181,7 +183,7 @@ export function RlsSetPanel({
         >
           Sheets {folded ? "▸" : "▾"}
         </button>
-        <button className="chip" disabled={!layout} title="Throw this layout away and lay the views out again" onClick={() => setLayout(autoLayout(ports, size))}>
+        <button className="chip" disabled={!layout} title="Throw this layout away and lay the views out again" onClick={() => setLayout(autoLayout(ports, size, [], areas))}>
           Lay out again
         </button>
         <button className="chip" disabled={!layout} onClick={() => layout && setLayout(addSheet(layout))}>
@@ -268,12 +270,13 @@ export function RlsSetPanel({
               </div>
             ))}
             <span className="meta">
-              Sheets are {size.toUpperCase()} with a {MARGIN_MM} mm border, until the title block's drawable area is known. Sizes marked ~ are estimates: Revit decides them.
+              Sheets are {size.toUpperCase()}
+              {usableInsets(areas, ...PAPER_MM[size]) ? ", the dashed border is the usable area set for it." : "; no usable area is set for this size, so the whole sheet is used."} Sizes marked ~ are estimates: Revit decides them.
             </span>
           </div>
           <div className="rlsCanvasPane">
             <SheetsCanvas
-              sheets={canvasSheets(layout, byId, size, bigIds)}
+              sheets={canvasSheets(layout, byId, size, bigIds, areas)}
               editable
               alignTools={false}
               crossSheet
@@ -289,7 +292,7 @@ export function RlsSetPanel({
                 const port = data.getData("text/x-rls-port");
                 const v = byId.get(port);
                 if (!port || !v) return;
-                const top = insideBorder(size, x - v.w / 2, y - v.h / 2, v.w, v.h);
+                const top = insideBorder(size, x - v.w / 2, y - v.h / 2, v.w, v.h, areas);
                 setLayout(place(layout, port, sheet, top.x, top.y));
                 return keyOf(sheet, port);
               }}

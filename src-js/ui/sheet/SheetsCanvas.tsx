@@ -296,7 +296,7 @@ export function SheetsCanvas({ sheets, editable = false, crossSheet = false, fil
                     ].join("")}
                   />
                 ) : null}
-                {s.inset ? <rect className="margin" x={s.inset} y={s.inset} width={s.width - 2 * s.inset} height={s.height - 2 * s.inset} /> : null}
+                {s.inset ? <rect className="margin" x={s.inset.left} y={s.inset.top} width={s.width - s.inset.left - s.inset.right} height={s.height - s.inset.top - s.inset.bottom} /> : null}
               </g>
             ))}
             {boxes.map((b) => {

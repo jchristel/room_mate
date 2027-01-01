@@ -7,6 +7,7 @@
 
 import { useEffect, useState } from "react";
 
+import { useSheetLayout } from "../../ui/sheet/area.js";
 import { SheetPreview } from "../../ui/sheet/SheetPreview.js";
 import type { Room } from "../../renderer/types.js";
 import {
@@ -43,6 +44,7 @@ export function RlsPanel({ zone, rooms }: { zone: ZoneRow; rooms: readonly Room[
   const zoneId = zone.id;
   const active = tool !== null;
   const project = scope.projectId;
+  const areas = useSheetLayout(project);
   const sheetId = tool?.sheetId ?? null;
   const [sheets, setSheets] = useState<LibrarySheet[] | null>(null);
   const [record, setRecord] = useState<LibrarySheetRecord | null>(null);
@@ -265,7 +267,7 @@ export function RlsPanel({ zone, rooms }: { zone: ZoneRow; rooms: readonly Room[
       <RlsOffsets zoneId={zoneId} tool={tool} rooms={offsetRooms(payload?.rooms ?? [], tool.roomIds)} />
       {record ? (
         <div className="rlsPreview">
-          <SheetPreview record={record} compact />
+          <SheetPreview record={record} layout={areas} compact />
         </div>
       ) : null}
     </>

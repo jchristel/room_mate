@@ -226,20 +226,27 @@ pub(super) fn set_views(
         return Ok(None);
     };
     let plan = SetPlanView {
-        paper_mm: [
-            (crop.max[0] - crop.min[0]) / plan_scale,
-            (crop.max[1] - crop.min[1]) / plan_scale,
-        ],
+        paper_mm: viewport_mm(
+            [
+                (crop.max[0] - crop.min[0]) / plan_scale,
+                (crop.max[1] - crop.min[1]) / plan_scale,
+            ],
+            [0.0; 4],
+        ),
         crop,
         scale: plan_scale,
     };
     let elevation_scale = ports_of(body, "elevation").first().and_then(|p| scale_of(p)).unwrap_or(plan_scale);
-    let elevations = refs
+    let around = elevation_offsets(state, project);
+    let mut elevations: Vec<SetElevation> = refs
         .iter()
         .zip(rings)
         .zip(set_rooms)
         .flat_map(|((r, ring), room)| room_elevations(&r.room_id, ring, room.height_mm, elevation_scale))
         .collect();
+    for e in &mut elevations {
+        e.paper_mm = viewport_mm(e.paper_mm, around);
+    }
     let schedule_paper = ports_of(body, "schedule").first().and_then(|p| paper_of(p));
     let schedules = match schedule_paper {
         Some(paper_mm) => refs
@@ -248,11 +255,75 @@ pub(super) fn set_views(
             .collect(),
         None => Vec::new(),
     };
+    let footprint = [plan.crop.max[0] - plan.crop.min[0], plan.crop.max[1] - plan.crop.min[1]];
     let three_d = ports_of(body, "three d")
         .first()
-        .and_then(|p| paper_of(p))
+        .and_then(|p| three_d_paper(p, footprint, plan_scale).or_else(|| paper_of(p)))
         .map(|paper_mm| SetThreeD { paper_mm, estimate: true });
     Ok(Some(SetViews { plan, elevations, schedules, three_d }))
+}
+
+/// How wide and high a box of `size` is seen by a view looking along `forward` with `up`.
+fn box_extent(forward: [f64; 3], up: [f64; 3], size: [f64; 3]) -> Option<[f64; 2]> {
+    let unit = |v: [f64; 3]| {
+        let len = v.iter().map(|c| c * c).sum::<f64>().sqrt();
+        (len > 1e-9).then(|| v.map(|c| c / len))
+    };
+    let (f, u) = (unit(forward)?, unit(up)?);
+    let right = [
+        f[1] * u[2] - f[2] * u[1],
+        f[2] * u[0] - f[0] * u[2],
+        f[0] * u[1] - f[1] * u[0],
+    ];
+    let along = |axis: [f64; 3]| axis.iter().zip(size).map(|(a, s)| a.abs() * s).sum::<f64>();
+    Some([along(right), along(u)])
+}
+
+/// The set's 3D viewport on paper: its section box (the plan crop's `footprint`, the template's height) seen along
+/// the template's camera at its scale, plus what the template's viewport had beyond its own crop. A 3D view is
+/// exported with no scale, so the plan's stands in. `None` when the template lacks any of that: its own size is used.
+/// The same arithmetic as the tasks page's `threeDBox`.
+fn three_d_paper(port: &Value, footprint: [f64; 2], plan_scale: f64) -> Option<[f64; 2]> {
+    let view = port.get("view")?;
+    let num = |v: &Value, key: &str| v.get(key).and_then(Value::as_f64);
+    let xyz = |key: &str| {
+        let v = view.get(key)?;
+        Some([num(v, "x")?, num(v, "y")?, num(v, "z").unwrap_or(0.0)])
+    };
+    let scale = scale_of(port).filter(|s| *s > 0.0).unwrap_or(plan_scale);
+    let (lo, hi) = (xyz("section_box_min")?, xyz("section_box_max")?);
+    let seen = box_extent(
+        xyz("forward_direction")?,
+        xyz("up_direction")?,
+        [footprint[0], footprint[1], hi[2] - lo[2]],
+    )?;
+    let own = paper_of(port)?;
+    let crop = view.get("bounding_box")?;
+    let margin = [
+        own[0] - (num(crop, "max_x")? - num(crop, "min_x")?) / scale,
+        own[1] - (num(crop, "max_y")? - num(crop, "min_y")?) / scale,
+    ];
+    let size = [seen[0] / scale + margin[0], seen[1] / scale + margin[1]];
+    (size[0] > 0.0 && size[1] > 0.0).then_some(size)
+}
+
+/// Revit draws a viewport's box this far outside the crop at the least: its smallest annotation crop offset.
+const VIEWPORT_EDGE_MM: f64 = 3.175;
+
+/// The box a view takes on paper: its crop, `[width, height]`, plus on each side the project's offset or Revit's own
+/// edge, whichever is more. `around` is `[left, right, top, bottom]`.
+fn viewport_mm(crop: [f64; 2], around: [f64; 4]) -> [f64; 2] {
+    let [left, right, top, bottom] = around.map(|v| v.max(VIEWPORT_EDGE_MM));
+    [crop[0] + left + right, crop[1] + top + bottom]
+}
+
+/// The room the project keeps round an elevation for what is laid over it; zeroes when it sets none.
+fn elevation_offsets(state: &AppState, project: &str) -> [f64; 4] {
+    state
+        .settings()
+        .settings_for(project)
+        .and_then(|s| s.sheet_layout.elevation)
+        .map_or([0.0; 4], |o| o.sides())
 }
 
 /// The set's box in the turned frame plus [`FALLBACK_CROP_MARGIN_MM`], when the template's framing is unknown.
@@ -273,4 +344,37 @@ pub(super) fn fallback_crop(all: &[Pt], turn: Option<crate::service::rls_turn::V
         offsets_mm: crate::service::rls_plan::CropOffsets { left: m, right: m, bottom: m, top: m },
         turn,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_3d_view_is_its_section_box_seen_along_the_template_s_camera() {
+        // looking along +y, level: the box's width across and its height up
+        let port = serde_json::json!({
+            "bounding_box": {"min_x": 0.0, "min_y": 0.0, "max_x": 106.0, "max_y": 66.0},
+            "view": {
+                "view_scale": 0,
+                "forward_direction": {"x": 0.0, "y": 1.0, "z": 0.0},
+                "up_direction": {"x": 0.0, "y": 0.0, "z": 1.0},
+                "section_box_min": {"x": 0.0, "y": 0.0, "z": 0.0},
+                "section_box_max": {"x": 5000.0, "y": 4000.0, "z": 3000.0},
+                "bounding_box": {"min_x": 0.0, "min_y": 0.0, "max_x": 5000.0, "max_y": 3000.0},
+            },
+        });
+        let [w, h] = three_d_paper(&port, [8000.0, 2000.0], 50.0).unwrap();
+        assert!((w - 166.0).abs() < 1e-9 && (h - 66.0).abs() < 1e-9, "{w} {h}");
+        assert!(three_d_paper(&serde_json::json!({"view": {}}), [1.0, 1.0], 50.0).is_none());
+    }
+
+    #[test]
+    fn a_viewport_is_its_crop_plus_each_side_s_offset_or_revit_s_edge() {
+        let [w, h] = viewport_mm([100.0, 50.0], [0.0; 4]);
+        assert!((w - 106.35).abs() < 1e-9 && (h - 56.35).abs() < 1e-9, "{w} {h}");
+        // left 12, right 1 (under Revit's edge), top 35, bottom 5
+        let [w, h] = viewport_mm([100.0, 50.0], [12.0, 1.0, 35.0, 5.0]);
+        assert!((w - 115.175).abs() < 1e-9 && (h - 90.0).abs() < 1e-9, "{w} {h}");
+    }
 }
