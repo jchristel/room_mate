@@ -224,3 +224,15 @@ details.block { scroll-margin-top: 0.5rem; }
   .appearance-grid { display: block; overflow-x: auto; }
 }
 main > nav ul + button + h2 { margin-top: 1.5rem; }
+
+/* Sheet layout: four offsets a row, in columns that line up across both tables. */
+table.offsets { border-collapse: collapse; margin: 0.2rem 0 0.8rem; font-size: 0.75rem; table-layout: fixed; }
+table.offsets caption { text-align: left; padding-bottom: 0.25rem; max-width: 72ch; }
+table.offsets th, table.offsets td { padding: 0.15rem 0.6rem 0.15rem 0; text-align: left; font-weight: normal; }
+table.offsets thead th { color: var(--muted); white-space: nowrap; }
+table.offsets th:first-child { width: 10rem; }
+table.offsets input[type="text"] { width: 5rem; }
+table.offsets input:disabled { opacity: 0.45; }
+table.offsets .unset { color: var(--muted); margin-left: 0.5rem; }
+table.offsets .offsets-problem { display: block; color: var(--danger); white-space: nowrap; }
+table.offsets select { font-family: var(--mono); font-size: inherit; }

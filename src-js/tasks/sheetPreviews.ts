@@ -5,11 +5,13 @@
 // viewports on that paper, each sized for the task's room (`fitToRoom`) and centred where the template had it. A set task's sheets are its own layout (each view's centre and size), turned into
 // the viewport shape the library preview reads. Nothing here places a view: the positions are the task's or the template's.
 
+import { elevationInsets, type Insets, type SheetLayoutPolicy } from "../ui/sheet/area.js";
 import type { ViewportInfo } from "../ui/sheet/types.js";
 import type { SheetRecord } from "../library/types.js";
+import { MARKER_SIDE } from "../ui/sheet/area.js";
 import { kindOf, previewOf } from "../ui/sheet/preview.js";
 import { aimed, boxExtent, headingOf, arrowLength, type Aims, type Vec } from "./camera.js";
-import { nearestSheet, originsOf } from "../ui/sheet/canvas.js";
+import { nearestSheet, originsOf, overlapPairs } from "../ui/sheet/canvas.js";
 import { savedCentres, setKey, templateKey, type Centres, type Relocated } from "./saveBodies.js";
 import type { RlsPlan, RlsSetPlan, SetSheetView, Task } from "./types.js";
 
@@ -68,7 +70,7 @@ function setViewport(view: SetSheetView, plan: RlsSetPlan): ViewportInfo {
     vp_type: VP_TYPE[view.kind],
     bounding_box: { min_x: cx - w / 2, min_y: cy - h / 2, max_x: cx + w / 2, max_y: cy + h / 2 },
     centre_point: { x: cx, y: cy },
-    view: { view_scale: scale, marker_index: view.marker_index, ...((view.kind === "schedule" || view.kind === "elevation") && { room_number: plan.rooms.find((r) => r.room_id === view.room_id)?.number }) },
+    view: { view_scale: scale, marker_index: view.marker_index, ...(view.kind === "elevation" && { side: MARKER_SIDE[view.marker_index ?? -1] }), ...((view.kind === "schedule" || view.kind === "elevation") && { room_number: plan.rooms.find((r) => r.room_id === view.room_id)?.number }) },
   } as ViewportInfo;
 }
 
@@ -111,7 +113,7 @@ function threeDBox(p: ViewportInfo, rls: RlsPlan, scale: number | undefined, hea
  * The plan's crop, the elevation lines (and their crop's width) and each 3D camera are replaced with the task's so the lines and arrows the
  * preview draws on the plan agree with the boxes. A 3D view is sized by `threeDBox`.
  */
-export function fitToRoom(sheet: SheetRecord["sheet"], rls: RlsPlan | undefined, aims?: Aims): SheetRecord["sheet"] {
+export function fitToRoom(sheet: SheetRecord["sheet"], rls: RlsPlan | undefined, aims?: Aims, around?: Insets | null): SheetRecord["sheet"] {
   if (!rls || !sheet.view_ports) return sheet;
   const lines = new Map<number, [[number, number], [number, number]]>();
   for (const m of rls.markers ?? []) for (const v of m.views) lines.set(v.view_id, [v.line_start, v.line_end]);
@@ -166,7 +168,14 @@ export function fitToRoom(sheet: SheetRecord["sheet"], rls: RlsPlan | undefined,
       const [a, b] = [p.view.line_start, p.view.line_end];
       if (!box || !scale || !a || !b) return { ...p, view };
       const dw = (Math.hypot(x1 - x0, y1 - y0) - Math.hypot(b.x - a.x, b.y - a.y)) / scale;
-      return { ...p, view, bounding_box: resized(box, box.max_x - box.min_x + dw, box.max_y - box.min_y) };
+      const [w, h] = [box.max_x - box.min_x + dw, box.max_y - box.min_y];
+      // the project keeps room round an elevation: never drawn smaller than the new crop with that room
+      const grown = view.bounding_box as (typeof view.bounding_box & { min_z?: number; max_z?: number }) | undefined;
+      const tall = grown && typeof grown.min_z === "number" && typeof grown.max_z === "number" ? (grown.max_z - grown.min_z) / scale : null;
+      const least = around
+        ? [Math.hypot(x1 - x0, y1 - y0) / scale + around.left + around.right, tall === null ? 0 : tall + around.top + around.bottom]
+        : [0, 0];
+      return { ...p, view, bounding_box: resized(box, Math.max(w, least[0]!), Math.max(h, least[1]!)) };
     }
     return p;
   });
@@ -201,7 +210,7 @@ export function strandedViews(task: Task): { centres: Centres; to: Relocated } {
  * The drawings for `task`, one per sheet it makes or copies, in order; empty when it has none. `draft` holds centres a
  * person has set and not saved; they go over the ones the task holds. A set's saved centres are in its views already.
  */
-export function taskSheetPreviews(task: Task, draft?: Centres, aims?: Aims, to?: Relocated): TaskSheetPreview[] {
+export function taskSheetPreviews(task: Task, draft?: Centres, aims?: Aims, to?: Relocated, layout?: SheetLayoutPolicy): TaskSheetPreview[] {
   const set = task.rls_set;
   if (set) {
     const size_mm = set.paper_mm ? { width_mm: set.paper_mm[0], height_mm: set.paper_mm[1] } : paperOf(set.sheet_size);
@@ -237,7 +246,7 @@ export function taskSheetPreviews(task: Task, draft?: Centres, aims?: Aims, to?:
   const centres = new Map([...savedCentres(task), ...(draft ?? [])]);
   return task.sheets.map((s) => {
     const size_mm = asked ?? s.size_mm;
-    const fitted = (task.kind === "create_rls" ? fitToRoom(s.sheet as SheetRecord["sheet"], task.rls, aims) : s.sheet) as SheetRecord["sheet"];
+    const fitted = (task.kind === "create_rls" ? fitToRoom(s.sheet as SheetRecord["sheet"], task.rls, aims, elevationInsets(layout)) : s.sheet) as SheetRecord["sheet"];
     const outline = task.kind === "create_rls" ? (task.rls?.room_outline ?? []) : [];
     const keys = (fitted.view_ports ?? []).map((p) => templateKey((p as { view_id?: unknown }).view_id));
     // the viewport keeps the size the room gave it and goes where it was put
@@ -255,22 +264,28 @@ export function taskSheetPreviews(task: Task, draft?: Centres, aims?: Aims, to?:
   });
 }
 
-/** Whether the task's sheets fit their paper: `clipping` when any viewport reaches past the edge. `unknown` for a task
+/** Whether the task's sheets fit their paper: `clipping` when any viewport reaches past the usable area. `unknown` for a task
  * with no sheet drawing or no measured paper, which says nothing either way. */
 export interface SheetStatus {
   state: "ok" | "clipping" | "unknown";
   /** Viewports past the edge, over every sheet of the task. */
   clipped: number;
+  /** Pairs of views covering each other, on a set task: the composer warns of the same. */
+  overlaps: number;
 }
 
-export function sheetStatus(task: Task, draft?: Centres, aims?: Aims, to?: Relocated): SheetStatus {
+export function sheetStatus(task: Task, draft?: Centres, aims?: Aims, to?: Relocated, layout?: SheetLayoutPolicy): SheetStatus {
   let measured = 0;
   let clipped = 0;
-  for (const p of taskSheetPreviews(task, draft, aims, to)) {
-    const preview = previewOf(p.record);
+  let overlaps = 0;
+  for (const p of taskSheetPreviews(task, draft, aims, to, layout)) {
+    const preview = previewOf(p.record, layout);
     if (!preview?.measured) continue;
     measured += 1;
     clipped += preview.boxes.filter((b) => b.clipped).length;
+    // a template's viewports may be drawn over each other on purpose; a set's are laid out by hand here
+    if (task.kind === "create_rls_set")
+      overlaps += overlapPairs(preview.boxes).length;
   }
-  return { state: measured === 0 ? "unknown" : clipped > 0 ? "clipping" : "ok", clipped };
+  return { state: measured === 0 ? "unknown" : clipped + overlaps > 0 ? "clipping" : "ok", clipped, overlaps };
 }

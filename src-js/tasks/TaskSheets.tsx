@@ -4,6 +4,8 @@
 
 import { useEffect, useState, useRef } from "react";
 
+import type { SheetLayoutPolicy } from "../ui/sheet/area.js";
+import { previewOf } from "../ui/sheet/preview.js";
 import { SheetsPreview } from "../ui/sheet/SheetPreview.js";
 import { aimsBody, movesBody, type Aims, type Centres, type Relocated } from "./saveBodies.js";
 import { sheetStatus, strandedViews, taskSheetPreviews } from "./sheetPreviews.js";
@@ -11,6 +13,8 @@ import type { CameraAimsBody, Task, ViewportMovesBody } from "./types.js";
 
 export interface SheetsProps {
   task: Task;
+  /** The project's sheet layout: the usable areas and the room round elevations. */
+  layout?: SheetLayoutPolicy | undefined;
   busy: boolean;
   /** Save where viewports were moved (`POST .../viewports`). */
   onMoveViewports(body: ViewportMovesBody): void;
@@ -20,7 +24,7 @@ export interface SheetsProps {
   onDirty(dirty: boolean): void;
 }
 
-export function TaskSheets({ task, busy, onMoveViewports, onAimCameras, onDirty }: SheetsProps) {
+export function TaskSheets({ task, layout, busy, onMoveViewports, onAimCameras, onDirty }: SheetsProps) {
   const t = task;
   // centres a person has dragged and not saved, by viewport key; gone when the task is read again
   const [draft, setDraft] = useState<Centres>(new Map());
@@ -56,8 +60,8 @@ export function TaskSheets({ task, busy, onMoveViewports, onAimCameras, onDirty 
     onDirty(unsaved);
     return () => onDirty(false);
   }, [unsaved, onDirty]);
-  const previews = taskSheetPreviews(t, draft, aims, onto);
-  const fit = sheetStatus(t, draft, aims, onto);
+  const previews = taskSheetPreviews(t, draft, aims, onto, layout);
+  const fit = sheetStatus(t, draft, aims, onto, layout);
   // only a task still waiting in the queue: a session holds the others and a finished one is history
   const editable = t.state === "queued" && (t.kind === "create_rls" || t.kind === "create_rls_set");
   // views saved past their sheet's edge are drawn on the sheet they are nearest to, so saving puts them there for Revit
@@ -90,13 +94,27 @@ export function TaskSheets({ task, busy, onMoveViewports, onAimCameras, onDirty 
           ⚠ {stranded.to.size} viewport{stranded.to.size === 1 ? " was" : "s were"} saved past the edge of {stranded.to.size === 1 ? "its" : "their"} sheet and {stranded.to.size === 1 ? "is" : "are"} drawn on the sheet nearest. Revit places what is saved, so press Save positions to put {stranded.to.size === 1 ? "it" : "them"} there.
         </p>
       ) : null}
-      {fit.state === "clipping" ? (
+      {fit.clipped > 0 && t.state === "queued" ? (
         <p className="banner error">
-          ⚠ {fit.clipped} viewport{fit.clipped === 1 ? "" : "s"} past the sheet's edge (outlined in red). Revit will place {fit.clipped === 1 ? "it" : "them"} there.
+          ⚠ {fit.clipped} view{fit.clipped === 1 ? "" : "s"} past the sheet's usable area (outlined in red). Revit will place {fit.clipped === 1 ? "it" : "them"} there.
+          {editable ? ` ${previews.some((p) => previewOf(p.record, layout)?.inset) ? "Drag inside the dashed line" : "Drag it back onto the sheet"} and press Save positions.` : ""}
+        </p>
+      ) : fit.clipped > 0 ? (
+        // a task past the queue is history, and the areas may have changed since: a note, not a warning
+        <p className="hint">
+          Against the sheet layout as it is set now, {fit.clipped} view{fit.clipped === 1 ? " is" : "s are"} outside the usable area (outlined in red).
+        </p>
+      ) : null}
+      {fit.overlaps > 0 && t.state === "queued" ? (
+        <p className="banner error">
+          ⚠ {fit.overlaps} pair{fit.overlaps === 1 ? "" : "s"} of views {fit.overlaps === 1 ? "overlaps" : "overlap"} (outlined in red, long dashes). Move them apart and press Save positions, or Revit places them so.
         </p>
       ) : null}
       <div className="sheet-previews">
         <SheetsPreview
+          margins
+          {...(t.kind === "create_rls_set" && t.state === "queued" && { markOverlaps: true })}
+          {...(layout && { layout })}
           sheets={previews.map((p, i) => ({
             record: p.record,
             title: removing.includes(i) ? `${p.title}: removed when saved` : p.title,
@@ -129,8 +147,10 @@ export function TaskSheets({ task, busy, onMoveViewports, onAimCameras, onDirty 
         />
       </div>
       {editable ? (
-        <div className="toolbar">
-          <span className="hint">Click a viewport to select it (shift adds; draw a box round several) and drag to move it, onto another sheet too (it goes to the sheet its centre is nearest; the warning above says when it is not whole on one); its size stays. The tools at the right align the selection and snap to a grid.</span>
+        <>
+        <p className="hint">A view moved onto another sheet goes to the one its centre is nearest; its size stays. The tools at the right align the selection and snap to a grid.</p>
+        <div className="toolbar saveBar">
+          {draft.size + gone.size > 0 ? <strong>Unsaved moves</strong> : null}
           <span className="spacer" />
           <button type="button" disabled={busy || (draft.size === 0 && gone.size === 0)} onClick={() => (setDraft(new Map()), setOnto(new Map()), setGone(new Set()))}>
             Discard moves
@@ -140,10 +160,21 @@ export function TaskSheets({ task, busy, onMoveViewports, onAimCameras, onDirty 
               Back to the template's places
             </button>
           ) : null}
-          <button type="button" disabled={busy || !body} onClick={() => body && saveMoves(body)}>
+          <button
+            type="button"
+            disabled={busy || !body}
+            onClick={() => {
+              if (!body) return;
+              saveMoves(body);
+              // the button is disabled once saved: the focus goes to the sheets, not to nowhere
+              const view = document.querySelector<SVGGElement>(".sheet-previews g.port.selected") ?? document.querySelector<SVGGElement>(".sheet-previews g.port");
+              view?.focus();
+            }}
+          >
             Save positions
           </button>
         </div>
+        </>
       ) : null}
       {aimable ? (
         <div className="toolbar">

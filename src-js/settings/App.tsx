@@ -41,6 +41,7 @@ import { HierarchySection } from "./sections/hierarchy.js";
 import { entityListId, FindingsContext, RemovingContext } from "./fields.js";
 import { HoverSection } from "./sections/hover.js";
 import { TagsSection } from "./sections/tags.js";
+import { SheetLayoutSection } from "./sections/sheetLayout.js";
 import { IdentitySection } from "./sections/identity.js";
 import { MilestonesSection } from "./sections/milestones.js";
 import { PoliciesSection } from "./sections/policies.js";
@@ -294,7 +295,7 @@ export function App() {
       const block = bad.closest("details");
       if (block) block.open = true;
       bad.focus();
-      setMessage({ ok: false, text: "⚠ Not saved: the highlighted box does not hold a number." });
+      setMessage({ ok: false, text: "⚠ Not saved: fix the highlighted box." });
       return;
     }
     setSaving(true);
@@ -556,6 +557,7 @@ function Sections({
       <AppearanceSection settings={settings} edit={edit} />
       <HoverSection settings={settings} edit={edit} />
       <TagsSection settings={settings} edit={edit} />
+      <SheetLayoutSection settings={settings} edit={edit} />
     </>
   );
 }

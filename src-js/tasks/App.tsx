@@ -22,6 +22,7 @@ import { canDismiss, canResend, confirmText, roomsLabel, shownTasks } from "./mo
 import { Banners, useFading } from "../ui/Banner.js";
 import { pollWhileVisible } from "../ui/poll.js";
 import { discardOk, useUnsavedGuard } from "../ui/unsaved.js";
+import { useReadSheetLayout } from "../ui/sheet/area.js";
 import { sheetStatus, type SheetStatus } from "./sheetPreviews.js";
 import type { ProjectRow, Task, TaskState, TaskSummary, ViewportMovesBody, CameraAimsBody } from "./types.js";
 import { message } from "../ui/api.js";
@@ -96,10 +97,13 @@ export function App() {
   // once per version (a task is a record, and `updated_at` moves when it does) and judged by `sheetStatus`. A read
   // already under way is not started again by the next poll, and one that finishes after a project change is dropped.
   const looking = useRef(new Set<string>());
+  // null until read: a task judged before then would be judged against the whole sheet, and not looked at again
+  const read = useReadSheetLayout(projectId);
+  const areas = read ?? undefined;
   const current = useRef<string | null>(null);
   current.current = projectId;
   useEffect(() => {
-    if (!projectId || !rows) return;
+    if (!projectId || !rows || !areas) return;
     const queue = rows.filter(
       (r) => r.state === "queued" && (r.kind === "create_rls" || r.kind === "create_rls_set") && status.get(r.id)?.at !== r.updated_at && !looking.current.has(`${projectId}/${r.id}@${r.updated_at}`),
     );
@@ -108,7 +112,7 @@ export function App() {
       for (let r = queue.shift(); r; r = queue.shift()) {
         const key = `${projectId}/${r.id}@${r.updated_at}`;
         try {
-          const s = sheetStatus(await api.getTask(projectId, r.id));
+          const s = sheetStatus(await api.getTask(projectId, r.id), undefined, undefined, undefined, areas);
           if (current.current === projectId) setStatus((cur) => new Map(cur).set(r.id, { ...s, at: r.updated_at }));
         } catch {
           // a task that cannot be read now is looked at again on the next poll
@@ -118,7 +122,7 @@ export function App() {
       }
     };
     for (let i = 0, n = Math.min(LOOK_AT_ONCE, queue.length); i < n; i += 1) void worker();
-  }, [projectId, rows, status]);
+  }, [projectId, rows, status, areas]);
 
   const sheetId = selected?.library_sheet_id;
   useEffect(() => {
@@ -281,7 +285,7 @@ export function App() {
               </button>
             </MultiPanel>
           ) : selected ? (
-            <TaskDetail task={selected} busy={busy} onDismiss={() => void act("dismiss")} onResend={() => void act("resend")} onMoveViewports={(b) => void moveViewports(b)} onAimCameras={(b) => void aimCameras(b)} onDirty={setDirty} librarySheet={selected.library_sheet_id ? libraryNames.get(selected.library_sheet_id) : undefined} />
+            <TaskDetail task={selected} layout={areas} busy={busy} onDismiss={() => void act("dismiss")} onResend={() => void act("resend")} onMoveViewports={(b) => void moveViewports(b)} onAimCameras={(b) => void aimCameras(b)} onDirty={setDirty} librarySheet={selected.library_sheet_id ? libraryNames.get(selected.library_sheet_id) : undefined} />
           ) : (
             <p className="hint empty">Choose a task on the left. Tasks are made on the blueprints page.</p>
           )}

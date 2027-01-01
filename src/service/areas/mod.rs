@@ -1319,6 +1319,7 @@ mod tests {
                 routing: Default::default(),
                 blueprint_audit: Default::default(),
                 blueprint_parameters: Default::default(),
+                sheet_layout: Default::default(),
             }
         }
 

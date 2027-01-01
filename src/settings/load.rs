@@ -119,6 +119,10 @@ pub fn load_settings(path: &Path) -> anyhow::Result<Settings> {
         .blueprint_audit
         .validate()
         .with_context(|| format!("bad [blueprint_audit] policy in {}", path.display()))?;
+    settings
+        .sheet_layout
+        .validate()
+        .with_context(|| format!("bad [sheet_layout] in {}", path.display()))?;
     super::validate_family_parameters(&settings.blueprint_parameters)
         .with_context(|| format!("bad [[blueprint_parameters]] in {}", path.display()))?;
     Ok(settings)

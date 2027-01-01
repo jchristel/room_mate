@@ -158,6 +158,14 @@ fn paper_of(size: &str) -> Option<[f64; 2]> {
     }
 }
 
+/// `[left, right, top, bottom]` of a sheet the project keeps clear of views, mm; zeroes when it sets none.
+fn usable_inset(state: &AppState, project: &str, paper_mm: [f64; 2]) -> [f64; 4] {
+    state
+        .settings()
+        .settings_for(project)
+        .map_or([0.0; 4], |s| s.sheet_layout.sheet_sides(paper_mm))
+}
+
 /// A view the preview offers: what it is and its size on paper.
 #[derive(Debug, Clone, PartialEq)]
 struct Offered {
@@ -249,7 +257,8 @@ pub fn set_task(
         .filter(|f| f.get("kind").and_then(Value::as_str) != Some("sheets_not_ranked"))
         .cloned()
         .collect();
-    let layout = check_layout(&offered(views), request, paper_mm, &mut findings)?;
+    let inset = usable_inset(state, project, paper_mm);
+    let layout = check_layout(&offered(views), request, paper_mm, inset, &mut findings)?;
 
     let made: BTreeSet<&str> = layout.placed.iter().map(String::as_str).collect();
     let rooms_read = ctx.rooms();
@@ -383,6 +392,7 @@ fn check_layout(
     offered: &BTreeMap<String, Offered>,
     request: &SetTaskRequest,
     paper_mm: [f64; 2],
+    inset: [f64; 4],
     findings: &mut Vec<Value>,
 ) -> Result<Checked, ServiceError> {
     if request.sheets.is_empty() {
@@ -422,10 +432,11 @@ fn check_layout(
                 return refuse(format!("{:?} has no position", v.view));
             }
             let [vw, vh] = o.size_mm;
-            if v.x_mm < 0.0 || v.y_mm < 0.0 || v.x_mm + vw > w || v.y_mm + vh > h {
+            let [left, right, top, bottom] = inset;
+            if v.x_mm < left || v.y_mm < top || v.x_mm + vw > w - right || v.y_mm + vh > h - bottom {
                 findings.push(finding(
                     "view_off_paper",
-                    format!("{} runs past the edge of the paper on sheet {}", v.view, i + 1),
+                    format!("{} runs past the sheet's usable area on sheet {}", v.view, i + 1),
                 ));
             }
             if !placed.contains(&v.view) {
@@ -507,7 +518,7 @@ mod tests {
     fn a_layout_turns_top_left_corners_into_centres_from_the_bottom_left() {
         let mut findings = Vec::new();
         let r = request(vec![vec![("plan", 15.0, 15.0)], vec![("elevation:r:0", 100.0, 200.0)]], &[]);
-        let c = check_layout(&offer(), &r, [420.0, 297.0], &mut findings).unwrap();
+        let c = check_layout(&offer(), &r, [420.0, 297.0], [0.0; 4], &mut findings).unwrap();
         assert_eq!(c.sheets[0].views[0].centre_mm, [65.0, 297.0 - 40.0]);
         assert_eq!(c.sheets[1].views[0].centre_mm, [120.0, 297.0 - 210.0]);
         assert_eq!(c.sheets[1].views[0].kind, SetViewKind::Elevation);
@@ -520,7 +531,7 @@ mod tests {
         let mut f = Vec::new();
         let o = offer();
         let paper = [420.0, 297.0];
-        let refused = |r: SetTaskRequest, f: &mut Vec<Value>| match check_layout(&o, &r, paper, f) {
+        let refused = |r: SetTaskRequest, f: &mut Vec<Value>| match check_layout(&o, &r, paper, [0.0; 4], f) {
             Err(ServiceError::Invalid(m)) => m,
             other => panic!("expected a refusal, got {other:?}"),
         };
@@ -536,7 +547,13 @@ mod tests {
             .contains("sheet 2 is empty"));
         assert!(refused(request(vec![], &[]), &mut f).contains("at least one sheet"));
         // left out is enough: the elevation is not made
-        let ok = check_layout(&o, &request(vec![vec![("plan", 15.0, 15.0)]], &["elevation:r:0"]), paper, &mut f);
+        let ok = check_layout(
+            &o,
+            &request(vec![vec![("plan", 15.0, 15.0)]], &["elevation:r:0"]),
+            paper,
+            [0.0; 4],
+            &mut f,
+        );
         assert_eq!(ok.unwrap().placed, vec!["plan".to_string()]);
     }
 
@@ -561,7 +578,7 @@ mod tests {
             ],
             &[],
         );
-        let c = check_layout(&o, &r, paper, &mut f).unwrap();
+        let c = check_layout(&o, &r, paper, [0.0; 4], &mut f).unwrap();
         assert_eq!(3, c.placed.len(), "the schedule is made once");
         assert_eq!(
             2,
@@ -576,7 +593,7 @@ mod tests {
             &["elevation:r:0"],
         );
         assert!(
-            matches!(check_layout(&o, &twice, paper, &mut f), Err(ServiceError::Invalid(m)) if m.contains("twice"))
+            matches!(check_layout(&o, &twice, paper, [0.0; 4], &mut f), Err(ServiceError::Invalid(m)) if m.contains("twice"))
         );
         let plan_twice = request(
             vec![
@@ -586,7 +603,7 @@ mod tests {
             &["elevation:r:0"],
         );
         assert!(
-            matches!(check_layout(&o, &plan_twice, paper, &mut f), Err(ServiceError::Invalid(m)) if m.contains("more than one sheet"))
+            matches!(check_layout(&o, &plan_twice, paper, [0.0; 4], &mut f), Err(ServiceError::Invalid(m)) if m.contains("more than one sheet"))
         );
     }
 
@@ -594,7 +611,7 @@ mod tests {
     fn a_view_past_the_paper_is_a_finding_and_still_made() {
         let mut findings = Vec::new();
         let r = request(vec![vec![("plan", 400.0, 15.0), ("elevation:r:0", 15.0, 100.0)]], &[]);
-        let c = check_layout(&offer(), &r, [420.0, 297.0], &mut findings).unwrap();
+        let c = check_layout(&offer(), &r, [420.0, 297.0], [0.0; 4], &mut findings).unwrap();
         assert_eq!(c.placed.len(), 2);
         assert_eq!(findings.len(), 1);
         assert_eq!(findings[0]["kind"], "view_off_paper");
@@ -604,5 +621,18 @@ mod tests {
     fn the_paper_sizes_are_the_composers() {
         assert_eq!(paper_of(" A1 "), Some([841.0, 594.0]));
         assert_eq!(paper_of("a4"), None);
+    }
+
+    #[test]
+    fn a_view_past_the_usable_area_is_a_finding_though_it_is_on_the_paper() {
+        let r = request(vec![vec![("plan", 15.0, 15.0)]], &["elevation:r:0"]);
+        let said = |inset| {
+            let mut f = Vec::new();
+            check_layout(&offer(), &r, [420.0, 297.0], inset, &mut f).unwrap();
+            f.len()
+        };
+        assert_eq!(said([15.0, 0.0, 15.0, 0.0]), 0, "touching the area's edge is inside it");
+        assert_eq!(said([20.0, 0.0, 0.0, 0.0]), 1);
+        assert_eq!(said([0.0, 0.0, 20.0, 0.0]), 1);
     }
 }

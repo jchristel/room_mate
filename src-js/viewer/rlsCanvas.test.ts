@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { keyOf } from "../ui/sheet/canvas.js";
 import { applyMoves, canvasSheets, takeOff } from "./rlsCanvas.js";
-import { MARGIN_MM, PAPER_MM, type Layout, type Port } from "./rlsSet.js";
+import { PAPER_MM, type Layout, type Port } from "./rlsSet.js";
 
 const port = (id: string, w: number, h: number, kind: Port["kind"] = "elevation", estimate = false): Port => ({ id, kind, label: id, w, h, estimate });
 const byId = new Map([port("a", 100, 50), port("b", 40, 200), port("c", 60, 60, "plan", true)].map((p) => [p.id, p]));
@@ -20,9 +20,11 @@ const layout = (): Layout => ({
 
 describe("canvasSheets", () => {
   it("draws each sheet on its paper with the border, and each place as a box", () => {
-    const s = canvasSheets(layout(), byId, "a1", new Set(["b"]));
+    const edge = { none: false, left: 15, right: 180, top: 10, bottom: 12 };
+    const s = canvasSheets(layout(), byId, "a1", new Set(["b"]), { a1: edge });
     expect(s).toHaveLength(2);
-    expect([s[0]!.width, s[0]!.height, s[0]!.inset]).toEqual([...PAPER_MM.a1, MARGIN_MM]);
+    expect([s[0]!.width, s[0]!.height, s[0]!.inset]).toEqual([...PAPER_MM.a1, { left: 15, right: 180, top: 10, bottom: 12 }]);
+    expect(canvasSheets(layout(), byId, "a1", new Set())[0]!.inset).toBeUndefined();
     expect(s[0]!.boxes.map((b) => [b.id, b.x, b.y, b.w, b.h])).toEqual([
       ["a", 100, 100, 100, 50],
       ["b", 300, 50, 40, 200],

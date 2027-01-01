@@ -123,6 +123,10 @@ export function NumberInput({
   placeholder,
   title,
   required = false,
+  label,
+  problem,
+  disabled = false,
+  onBlur,
 }: {
   text: string;
   onChange: (text: string, parsed: number | null) => void;
@@ -131,17 +135,26 @@ export function NumberInput({
   title?: string;
   /** Blank is wrong too: there is no "not set" for this number. */
   required?: boolean;
+  /** The box's accessible name, where no visible label wraps it. */
+  label?: string;
+  /** Why a number that reads cannot be saved: the box is marked like one that does not read. */
+  problem?: string | undefined;
+  disabled?: boolean;
+  onBlur?: () => void;
 }) {
   const invalid = text.trim() === "" ? required : !Number.isFinite(Number(text));
   return (
     <input
       type="text"
       inputMode="decimal"
-      aria-invalid={invalid}
+      aria-invalid={invalid || problem !== undefined}
+      aria-label={label}
+      disabled={disabled}
+      onBlur={onBlur}
       size={size}
       value={text}
       placeholder={placeholder ?? ""}
-      title={title ?? undefined}
+      title={problem ?? title ?? undefined}
       onChange={(ev) => {
         const next = ev.target.value;
         const parsed = next.trim() === "" ? null : Number(next);
@@ -361,7 +374,18 @@ export function Block({
   children: ReactNode;
 }) {
   return (
-    <details className="block" open={open}>
+    <details
+      className="block"
+      id={section}
+      open={open || (section !== undefined && window.location.hash === `#${section}`)}
+      // a link to the section from another page lands on it
+      ref={(el) => {
+        if (el && section !== undefined && window.location.hash === `#${section}` && !el.dataset.landed) {
+          el.dataset.landed = "yes";
+          requestAnimationFrame(() => el.scrollIntoView());
+        }
+      }}
+    >
       <summary>
         <h2>{title}</h2>
         {section ? <Warn setting={section} within /> : null}

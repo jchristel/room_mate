@@ -13,12 +13,15 @@ import { ALIGN_MODES, GRID_STEPS, pixelsPerUnit, pointInViewBox } from "./align.
 import {
   alignBoxes,
   canvasBoxes,
+  boxLabel,
   canvasView,
+  heldOnPaper,
   keyOf,
   keysIn,
   LABEL_MM,
   moveBoxes,
   originsOf,
+  overlapPairs,
   sheetAt,
   type LocalBox,
   type Move,
@@ -48,6 +51,8 @@ export interface CanvasBoxView {
   className?: string;
   /** Drawn inside the box's group, under its label (crop outlines). */
   extra?: ReactNode;
+  /** Room kept inside the box round the view's crop, paper mm: drawn dotted. */
+  keepClear?: { left: number; right: number; top: number; bottom: number };
 }
 
 /** What an overlay needs to turn a pointer into its sheet's own paper mm, and how far the drawing is zoomed. */
@@ -73,6 +78,8 @@ export interface SheetsCanvasProps {
   /** The align buttons and the snap grid in the tools column. Off where the sheets are a preview and the layout is not worked at here
    * (the viewer's set composer): a box still moves by drag, and zoom stays. */
   alignTools?: boolean;
+  /** Outline the views covering another on the same sheet (a sheet laid out by hand). */
+  markOverlaps?: boolean;
   /** The drawing is fitted to the height of its box too (the box must have a height of its own), not only its width. */
   fill?: boolean;
   /** Where the boxes ended up after a move or an align. Nothing is moved here: the caller changes its data and draws again. */
@@ -93,7 +100,7 @@ type Gesture =
   | { kind: "move"; anchor: string; x: number; y: number; dx: number; dy: number; moved: boolean; alone: boolean; cx: number; cy: number }
   | { kind: "marquee"; x0: number; y0: number; x1: number; y1: number; add: boolean };
 
-export function SheetsCanvas({ sheets, editable = false, crossSheet = false, fill = false, alignTools = true, onMoves, onOutside, onExternalDrop, toolsExtra, caption, bare = false, className }: SheetsCanvasProps) {
+export function SheetsCanvas({ sheets, editable = false, crossSheet = false, fill = false, alignTools = true, onMoves, onOutside, onExternalDrop, toolsExtra, caption, bare = false, className, markOverlaps = false }: SheetsCanvasProps) {
   const svg = useRef<SVGSVGElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const geoms: SheetGeom[] = sheets.map(({ width, height, inset }) => ({ width, height, ...(inset !== undefined && { inset }) }));
@@ -182,7 +189,8 @@ export function SheetsCanvas({ sheets, editable = false, crossSheet = false, fil
       if (off && L.onOutside?.(keys, e.clientX, e.clientY)) return setSelected(new Set());
       const moves = moveBoxes(L.geoms, L.locals, keys, g.anchor, g.dx, g.dy, L.grid, L.crossSheet);
       if (!moves) return;
-      L.onMoves?.(moves);
+      // a drag stops at the paper's edge, as an arrow key does: a view past it cannot be seen to be brought back
+      L.onMoves?.(moves.map((m) => heldOnPaper(m, L.locals, L.geoms)));
       setSelected(new Set(moves.map((m) => keyOf(m.to, m.id))));
     };
     const noSelect = (e: Event) => e.preventDefault();
@@ -236,7 +244,6 @@ export function SheetsCanvas({ sheets, editable = false, crossSheet = false, fil
   };
 
   const maxDim = Math.max(...sheets.map((s) => Math.max(s.width, s.height)), 1);
-  const fontSize = (b: CanvasBoxView) => Math.min(maxDim / 50, b.h * 0.4, (b.w * 0.9) / (Math.max(b.label.length, 1) * 0.62));
   const moving = drawn?.kind === "move" && drawn.moved ? drawn : null;
   // the box being dragged, drawn over the page too when the pointer has left the drawing
   const rect = svg.current?.getBoundingClientRect();
@@ -248,6 +255,46 @@ export function SheetsCanvas({ sheets, editable = false, crossSheet = false, fil
   // pixels for the drawing: the room's width (and height when it fills) at zoom 1, 2px less so no scrollbar appears
   const fitScale = room ? Math.max(0, fill ? Math.min((room.w - 2) / view.w, (room.h - 2) / view.h) : (room.w - 2) / view.w) : 0;
   const size = fitScale > 0 ? { width: view.w * fitScale * zoom, height: view.h * fitScale * zoom } : { width: "100%" };
+
+  const scale = fitScale * zoom;
+  const covering = new Set(markOverlaps ? sheets.flatMap((s, sheet) => overlapPairs(s.boxes).flat().map((i) => keyOf(sheet, s.boxes[i]!.id))) : []);
+  // a sheet where one elevation has to be named briefly names them all so
+  const brief = sheets.map((s) => s.boxes.some((b) => b.kind === "elevation" && boxLabel(b.label, b.w, b.h, maxDim / 50, scale, b.sub)?.text !== b.label));
+  const nudge = (e: React.KeyboardEvent, key: string) => {
+    const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    const toggle = e.shiftKey || e.metaKey || e.ctrlKey;
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      return setSelected(new Set(chosen.has(key) ? [...chosen].filter((k) => k !== key) : toggle ? [...chosen, key] : [key]));
+    }
+    const turn = { PageUp: -1, PageDown: 1 }[e.key];
+    if (turn && crossSheet) {
+      e.preventDefault();
+      const keys = new Set(chosen.has(key) ? [...chosen] : [key]);
+      const moves = boxes.flatMap((b) => {
+        const to = b.sheet + turn;
+        const at = locals.find((l) => l.sheet === b.sheet && l.id === b.boxId);
+        return keys.has(b.key) && at && to >= 0 && to < sheets.length ? [{ sheet: b.sheet, to, id: b.boxId, x: at.x, y: at.y }] : [];
+      });
+      if (moves.length === 0) return;
+      onMoves?.(moves);
+      setSelected(new Set(moves.map((m) => keyOf(m.to, m.id))));
+      // the view is drawn again on its new sheet: the focus goes with it
+      const to = moves.find((m) => keyOf(m.sheet, m.id) === key);
+      if (to) requestAnimationFrame(() => svg.current?.querySelector<SVGGElement>(`g[data-sheet="${to.to}"][data-port="${CSS.escape(to.id)}"]`)?.focus());
+      return;
+    }
+    if (!step) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const keys = chosen.has(key) ? [...chosen] : [key];
+    const mm = e.shiftKey ? 10 : 1;
+    const dragged = moveBoxes(geoms, locals, keys, key, step[0]! * mm, step[1]! * mm, 0, crossSheet);
+    if (!dragged) return;
+    const moves = dragged.map((m) => heldOnPaper(m, locals, geoms));
+    onMoves?.(moves);
+    setSelected(new Set(moves.map((m) => keyOf(m.to, m.id))));
+  };
 
   const align = (mode: Parameters<typeof alignBoxes>[2]) => {
     const moves = alignBoxes(locals, [...chosen], mode);
@@ -263,8 +310,8 @@ export function SheetsCanvas({ sheets, editable = false, crossSheet = false, fil
             className={`sheetsCanvas${editable ? " editable" : ""}`}
             viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
             style={size}
-            role="img"
-            aria-label="The sheets"
+            role={editable ? "group" : "img"}
+            aria-label={editable ? "The sheets. Tab to a view, Enter selects it, arrows move it 1 mm, Shift arrows 10 mm, Page Up and Down to another sheet." : "The sheets"}
             {...(editable && {
               onPointerDown: pressBackground,
               onMouseDown: (e: React.MouseEvent) => e.preventDefault(),
@@ -296,31 +343,54 @@ export function SheetsCanvas({ sheets, editable = false, crossSheet = false, fil
                     ].join("")}
                   />
                 ) : null}
-                {s.inset ? <rect className="margin" x={s.inset} y={s.inset} width={s.width - 2 * s.inset} height={s.height - 2 * s.inset} /> : null}
+                {s.inset ? <rect className="margin" x={s.inset.left} y={s.inset.top} width={s.width - s.inset.left - s.inset.right} height={s.height - s.inset.top - s.inset.bottom} /> : null}
               </g>
             ))}
             {boxes.map((b) => {
               const v = sheets[b.sheet]?.boxes.find((x) => x.id === b.boxId);
               if (!v) return null;
               const drag = moving && chosen.has(b.key);
+              const label = boxLabel(v.label, v.w, v.h, maxDim / 50, scale, v.sub, v.kind === "elevation" && brief[b.sheet]);
+              const sub = label?.second ?? (v.sub && label?.text === v.label ? v.sub : null);
               const [x, y] = [b.x + (drag ? moving.dx : 0), b.y + (drag ? moving.dy : 0)];
+              // the words sit in the middle of the view itself, clear of the dotted line round it
+              const clear = v.keepClear ?? { left: 0, right: 0, top: 0, bottom: 0 };
+              const [cx, cy] = [x + (v.w + clear.left - clear.right) / 2, y + (v.h + clear.top - clear.bottom) / 2];
               return (
                 <g
                   key={b.key}
                   data-sheet={b.sheet}
                   data-port={b.boxId}
-                  className={`port ${v.kind}${v.className ? ` ${v.className}` : ""}${chosen.has(b.key) ? " selected" : ""}${drag ? " dragging" : ""}`}
-                  {...(editable && { onPointerDown: (e: React.PointerEvent) => pressBox(e, b.key) })}
+                  className={`port ${v.kind}${v.className ? ` ${v.className}` : ""}${chosen.has(b.key) ? " selected" : ""}${drag ? " dragging" : ""}${covering.has(b.key) ? " overlapping" : ""}`}
+                  {...(editable && {
+                    tabIndex: 0,
+                    role: "button",
+                    "aria-label": `${v.tip ?? v.label}, sheet ${b.sheet + 1}`,
+                    "aria-pressed": chosen.has(b.key),
+                    onPointerDown: (e: React.PointerEvent) => pressBox(e, b.key),
+                    onKeyDown: (e: React.KeyboardEvent) => nudge(e, b.key),
+                  })}
                 >
                   <title>{v.tip ?? v.label}</title>
                   <rect className="box" x={x} y={y} width={v.w} height={v.h} />
                   {v.extra ? <g transform={`translate(${(origins[b.sheet] ?? 0) + (drag ? moving.dx : 0)} ${drag ? moving.dy : 0})`}>{v.extra}</g> : null}
-                  <text x={x + v.w / 2} y={y + v.h / 2 - (v.sub ? fontSize(v) * 0.6 : 0)} fontSize={fontSize(v)} textAnchor="middle" dominantBaseline="central">
-                    {v.label}
-                  </text>
-                  {v.sub ? (
-                    <text x={x + v.w / 2} y={y + v.h / 2 + fontSize(v) * 0.6} fontSize={fontSize(v)} textAnchor="middle" dominantBaseline="central">
-                      {v.sub}
+                  {v.keepClear ? (
+                    <rect
+                      className="keep-clear"
+                      x={x + v.keepClear.left}
+                      y={y + v.keepClear.top}
+                      width={Math.max(0, v.w - v.keepClear.left - v.keepClear.right)}
+                      height={Math.max(0, v.h - v.keepClear.top - v.keepClear.bottom)}
+                    />
+                  ) : null}
+                  {label ? (
+                    <text x={cx} y={cy - (sub ? label.size * 0.6 : 0)} fontSize={label.size} textAnchor="middle" dominantBaseline="central">
+                      {label.text}
+                    </text>
+                  ) : null}
+                  {label && sub ? (
+                    <text x={cx} y={cy + label.size * 0.6} fontSize={label.size} textAnchor="middle" dominantBaseline="central">
+                      {sub}
                     </text>
                   ) : null}
                 </g>
@@ -354,7 +424,7 @@ export function SheetsCanvas({ sheets, editable = false, crossSheet = false, fil
         <aside className="sheetsTools" role="toolbar" aria-label="Sheet tools">
           {editable ? (
             <>
-              <span className="meta">{chosen.size === 0 ? "Click a box to select it (shift adds; draw a box round several), drag to move." : `${chosen.size} selected`}</span>
+              <span className="meta">{chosen.size === 0 ? "Click a view to select it (shift adds; draw a box round several), drag to move." : `${chosen.size} selected`}</span>
               {alignTools ? ALIGN_MODES.map((a) => (
                 <button
                   key={a.mode}

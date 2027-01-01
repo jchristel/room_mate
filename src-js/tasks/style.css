@@ -7,3 +7,7 @@
 /* Sheet previews: the shared drawing (SheetsPreview), every sheet side by side in one drawing with its tools at the right. */
 .sheet-previews { border: 1px solid var(--rule); padding: 0.5rem; }
 
+
+/* Save stays in sight however tall the sheets are */
+.toolbar.saveBar { position: sticky; bottom: -0.75rem; z-index: 2; background: var(--paper); border-top: 1px solid var(--rule); padding: 0.4rem 0; }
+.sheet-previews g.port { scroll-margin-bottom: 4rem; }

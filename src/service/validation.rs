@@ -2475,6 +2475,7 @@ mod tests {
             routing: Default::default(),
             blueprint_audit: Default::default(),
             blueprint_parameters: Default::default(),
+            sheet_layout: Default::default(),
         };
         let state = AppState::new(
             Box::new(crate::storage::MemStore::new()),
@@ -2648,6 +2649,7 @@ mod tests {
             routing: Default::default(),
             blueprint_audit: Default::default(),
             blueprint_parameters: Default::default(),
+            sheet_layout: Default::default(),
         };
         let state = AppState::new(
             Box::new(crate::storage::MemStore::new()),
@@ -3600,6 +3602,7 @@ mod tests {
             routing: Default::default(),
             blueprint_audit: Default::default(),
             blueprint_parameters: Default::default(),
+            sheet_layout: Default::default(),
         };
         let state = AppState::new(
             Box::new(crate::storage::MemStore::new()),

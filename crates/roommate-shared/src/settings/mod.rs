@@ -213,6 +213,11 @@ pub struct Settings {
     #[serde(default)]
     pub blueprint_audit: BlueprintAuditPolicy,
 
+    /// The usable area of each paper size and the room an elevation needs round its crop (see `SheetLayoutPolicy`).
+    /// Always written, empty when nothing is set, so a save can clear the last entry.
+    #[serde(default)]
+    pub sheet_layout: SheetLayoutPolicy,
+
     /// The instance parameters blueprint tasks write and the audit compares, per family (see `FamilyParameters`).
     /// Empty by default: nothing is copied unless a person ticks it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -842,5 +847,34 @@ entity = \"spaces\"
         }
         let ok = RoutingPolicy { door_frame_allowance_mm: Some(0.0), ..Default::default() };
         assert!(ok.validate().is_ok(), "no frame at all is a legitimate answer");
+    }
+
+    #[test]
+    fn test_a_sheet_offset_that_is_not_set_and_one_set_to_nothing_are_kept_apart() {
+        let settings: Settings = toml::from_str(
+            "project_id = \"p1\"\n[sheet_layout.a1]\nleft = 20.0\nright = 180.0\n[sheet_layout.a3]\nnone = true\nleft = 9.0\n",
+        )
+        .unwrap();
+        let layout = &settings.sheet_layout;
+        assert!(layout.a0.is_none(), "not set");
+        assert!(layout.a3.unwrap().none);
+        assert_eq!(layout.sheet_sides([841.0, 594.0]), [20.0, 180.0, 0.0, 0.0]);
+        assert_eq!(layout.sheet_sides([420.0, 297.0]), [0.0; 4], "none wins over a number left in the file");
+        assert_eq!(layout.sheet_sides([1189.0, 841.0]), [0.0; 4]);
+        layout.validate().unwrap();
+        let written = toml::to_string(&settings).unwrap();
+        assert!(written.contains("[sheet_layout.a3]") && !written.contains("sheet_layout.a0"), "{written}");
+    }
+
+    #[test]
+    fn test_a_sheet_offset_that_leaves_no_room_or_is_negative_is_refused() {
+        let bad = |toml_text: &str| {
+            let s: Settings = toml::from_str(&format!("project_id = \"p1\"\n{toml_text}")).unwrap();
+            s.sheet_layout.validate().is_err()
+        };
+        assert!(bad("[sheet_layout.a3]\nleft = 300.0\nright = 120.0\n"));
+        assert!(bad("[sheet_layout.a1]\ntop = -1.0\n"));
+        assert!(bad("[sheet_layout.elevation]\nleft = 900.0\n"));
+        assert!(!bad("[sheet_layout.elevation]\ntop = 35.0\n"));
     }
 }

@@ -213,6 +213,7 @@ mod tests {
             routing: Default::default(),
             blueprint_audit: Default::default(),
             blueprint_parameters: Default::default(),
+            sheet_layout: Default::default(),
         };
         let state = AppState::new(Box::new(MemStore::new()), [("p1".to_string(), settings)].into(), None);
         std::sync::Arc::new(match dir {

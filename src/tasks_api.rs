@@ -100,6 +100,20 @@ pub async fn http_preview_rls(
     }
 }
 
+/// The project's sheet layout (`SheetLayoutPolicy`), for the pages that draw sheets; empty when it sets none.
+pub async fn http_sheet_layout(
+    State(state): State<Shared>,
+    UrlPath(project_id): UrlPath<String>,
+) -> Json<crate::settings::SheetLayoutPolicy> {
+    Json(
+        state
+            .settings()
+            .settings_for(&project_id)
+            .map(|s| s.sheet_layout.clone())
+            .unwrap_or_default(),
+    )
+}
+
 /// What a room layout sheet SET of these adjacent rooms would be (`service::rls_set`): whether they make a set, the
 /// lead room, the library sheets ranked against the set as one room, and the views with their paper sizes on the chosen
 /// (or best) sheet. A read: nothing is stored. The library is read as `/sheets/solve` reads it, leaving out the sheets

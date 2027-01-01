@@ -20,7 +20,12 @@
 .sheetsCanvas .sheetOutline { pointer-events: none; }
 .sheetsCanvas .sheetName { fill: var(--ink); font-family: var(--mono); }
 .sheetsCanvas .paper { fill: none; stroke: var(--ink); stroke-width: 0.8; }
-.sheetsCanvas .margin { fill: none; stroke: var(--rule); stroke-width: 0.5; stroke-dasharray: 4 3; }
+/* screen pixels, so the line is as clear on a small drawing as on a large one */
+.sheetsCanvas .margin { fill: none; stroke: var(--accent); stroke-width: 1.5px; stroke-dasharray: 8 5; vector-effect: non-scaling-stroke; pointer-events: none; }
+/* over each kind's own fill and the red of a box too big */
+.sheetsCanvas .port rect.box ~ rect.keep-clear { fill: none; stroke: var(--ink); stroke-width: 1px; stroke-dasharray: 1 3; stroke-linecap: round; vector-effect: non-scaling-stroke; pointer-events: none; }
+.sheetsCanvas .port:focus-visible { outline: none; }
+.sheetsCanvas .port:focus-visible rect.box { stroke: var(--accent); stroke-width: 3px; vector-effect: non-scaling-stroke; }
 .sheetsCanvas .grid { fill: none; stroke: var(--rule); stroke-width: 0.3; opacity: 0.6; }
 .sheetsCanvas .sheetOverlay { pointer-events: none; }
 .sheetsCanvas .sheetOverlay .grip { pointer-events: all; }
@@ -51,3 +56,7 @@
 .sheetsGhost.three_d { background: var(--ok); }
 .sheetsGhost.schedule { background: var(--rule); }
 .sheetsGhost.other { background: var(--fill-hover); }
+
+.settingsLink { color: var(--accent); }
+
+.sheetsCanvas .port.overlapping rect.box { stroke: var(--danger); stroke-width: 2px; stroke-dasharray: 7 3; vector-effect: non-scaling-stroke; }

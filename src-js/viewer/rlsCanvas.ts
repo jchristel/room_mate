@@ -4,20 +4,26 @@
 
 import type { CanvasSheet } from "../ui/sheet/SheetsCanvas.js";
 import { parseKey, type Move } from "../ui/sheet/canvas.js";
-import { MARGIN_MM, PAPER_MM, place, unplace, type Layout, type PaperSize, type Port } from "./rlsSet.js";
+import { elevationInsets, keepClearOf, usableInsets, type SheetLayoutPolicy } from "../ui/sheet/area.js";
+import { areaOf, PAPER_MM, place, unplace, type Layout, type PaperSize, type Port } from "./rlsSet.js";
 
-/** The layout's sheets as the canvas draws them: paper with the border a view is pulled in to, a box for each place. */
-export function canvasSheets(layout: Layout, byId: ReadonlyMap<string, Port>, size: PaperSize, bigIds: ReadonlySet<string>): CanvasSheet[] {
+/** The layout's sheets as the canvas draws them: paper with the usable area a view is pulled into, a box for each place. */
+export function canvasSheets(layout: Layout, byId: ReadonlyMap<string, Port>, size: PaperSize, bigIds: ReadonlySet<string>, areas?: SheetLayoutPolicy): CanvasSheet[] {
   const [width, height] = PAPER_MM[size];
+  const inset = usableInsets(areas, width, height);
+  // an elevation's box is its crop plus the margin, or Revit's own edge where that is more (the server's `viewport_mm`)
+  const margin = elevationInsets(areas);
+  const keepClear = margin && Object.values(margin).some((v) => v > 0) ? keepClearOf(margin) : null;
+  const area = areaOf(size, areas);
   return layout.sheets.map((places, i) => ({
     width,
     height,
-    inset: MARGIN_MM,
+    ...(inset && { inset }),
     title: `Sheet ${i + 1}`,
     boxes: places.flatMap((pl) => {
       const v = byId.get(pl.port);
       if (!v) return [];
-      const className = [v.estimate ? "estimate" : "", bigIds.has(pl.port) ? "tooBig" : ""].filter(Boolean).join(" ");
+      const className = [v.estimate ? "estimate" : "", bigIds.has(pl.port) ? "tooBig" : "", pl.x < area.left || pl.y < area.top || pl.x + v.w > area.right || pl.y + v.h > area.bottom ? "clipped" : ""].filter(Boolean).join(" ");
       return [
         {
           id: pl.port,
@@ -29,6 +35,7 @@ export function canvasSheets(layout: Layout, byId: ReadonlyMap<string, Port>, si
           label: v.label,
           tip: `${v.label} · ${Math.round(v.w)} x ${Math.round(v.h)} mm${v.estimate ? " ~" : ""}`,
           ...(className && { className }),
+          ...(v.kind === "elevation" && keepClear && { keepClear }),
         },
       ];
     }),

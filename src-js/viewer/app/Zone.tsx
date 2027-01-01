@@ -54,6 +54,7 @@ import { elementColours, evaluateFilters, NO_FILTERS } from "../filters.js";
 import { entitiesUsed, makeFilterWorld } from "./filterWorld.js";
 import { onStoreysChanged } from "./poll.js";
 import { fittedBounds, GlPlanRenderer, type PlanRendererInstance } from "./planRenderer.js";
+import { mayLeaveRls } from "./rlsArranged.js";
 import { closePickList, getState, setZoneAreas, setZoneBlueprintMode, setZoneColourPlan, setZoneEditMode, setZoneLevel, setZoneReachMode, setZoneViewMode, setZoneRlsMode, setZoneRouteMode, type ZoneRow } from "./store.js";
 import { useViewer } from "./useViewer.js";
 import { wirePlanGestures } from "./gestures.js";
@@ -596,7 +597,7 @@ function ZoneTools({ zone, compact, tier }: { zone: ZoneRow; compact: boolean; t
   const areas = { name: "Areas", cls: "areas-toggle", on: zone.areasMode, title: "Show hierarchy footprints on this zone's plan", toggle: () => setZoneAreas(zone.id, { areasMode: !zone.areasMode }) };
   const rest = [
     { name: "Blueprint", cls: "route-toggle", on: zone.blueprint !== null, title: "Lay a blueprint into a room as a ghost, choose which rotation fits, and assign it", toggle: () => setZoneBlueprintMode(zone.id, zone.blueprint === null) },
-    { name: "RLS", cls: "route-toggle", on: zone.rls !== null, title: "Make room layout sheets: choose a library sheet, click the rooms to make it for, and queue the tasks for Revit", toggle: () => setZoneRlsMode(zone.id, zone.rls === null) },
+    { name: "RLS", cls: "route-toggle", on: zone.rls !== null, title: "Make room layout sheets: choose a library sheet, click the rooms to make it for, and queue the tasks for Revit", toggle: () => (zone.rls === null || mayLeaveRls(zone.id)) && setZoneRlsMode(zone.id, zone.rls === null) },
     { name: "Connections", cls: "route-toggle", on: zone.edit !== null, title: "Define open zones (rooms the model does not join with doors) and vertical links (floor-to-floor hops for lifts and stairs)", toggle: () => setZoneEditMode(zone.id, zone.edit === null) },
   ];
   const item = (t: { name: string; on: boolean; title: string; toggle(): void }) => (
