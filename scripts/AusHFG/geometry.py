@@ -180,6 +180,8 @@ def room_shape(component, extra=(), below=None, own_walls_only=True):
             box[index] += sign * WALL / 2
     if below is not None:
         box[1] = min(box[1], below)
+        if extra:
+            box[3] = max([box[3]] + [s[1] for s in extra] + [s[3] for s in extra])  # an ensuite behind the room
 
     walls = []
     reach = (box[0] - 70, box[1] - 70, box[2] + 70, box[3] + 70)
