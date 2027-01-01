@@ -20,8 +20,10 @@ stage stands.
 update tasks adding and moving; copying ticked instance parameters; mirroring on populate; reporting the elements a task wrote
 (the ledger, [room state plan](PLAN-blueprint-room-state.md) section 3; 2026-12-09).
 
-**Built and never run in Revit:** an update moving or adding a line; a line placed
-on a floor or ceiling face off a level, or into another room.
+**Also run (2027-01-02, House A):** an update moving a line and adding a deleted one back, for lines on a floor's top and
+a ceiling's underside. A line on a wall face is flagged `unsupported_host` and no update acts on it, by design.
+
+**Built and never run in Revit:** a line placed into another room than the one it was captured in.
 (`overwrite_layout` and a set of rooms, `create_rls_set`, have since been run: the blueprint tests and the room layout sheet tests of
 2027-01-01.)
 

@@ -18,13 +18,12 @@ cached for the life of one run, because a run is one sitting over one model and 
 import os
 
 from duHast.Revit.Common.phases import get_phase_by_name
-from duHast.Revit.Family.family_instance_facts import get_instances_by_room_id
 from duHast.Revit.Family.family_symbol_lookup import get_family_symbols_by_names
 from duHast.Revit.Rooms.rooms import get_all_placed_rooms
 
 from room_m.apply_geometry import MM_PER_FT
 from room_m.utils.generic import element_id_str, phase_by_name
-from room_m.utils.items import items_in_phase
+from room_m.utils.items import instances_by_room, items_in_phase
 
 FAMILY_LIBRARY_DIR = os.environ.get("ROOMMATE_FAMILY_LIBRARY") or None
 
@@ -89,8 +88,7 @@ class RevitFacts(object):
 
         phase = phase_by_name(self.doc, phase_name)
         allowed = set(int(i) for i in items_in_phase(self.doc, phase_name, DEFAULT_ITEM_CATEGORIES))
-        by_room = get_instances_by_room_id(self.doc, phase, DEFAULT_ITEM_CATEGORIES, allowed)
-        return dict((str(room_id), instances) for room_id, instances in by_room.items())
+        return instances_by_room(self.doc, phase, DEFAULT_ITEM_CATEGORIES, allowed)
 
     def live_items(self, room, phase_name):
         """What an update needs to know of each FF&E instance in the room: `{element id (text): {"unique_id",

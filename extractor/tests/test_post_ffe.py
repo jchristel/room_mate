@@ -86,21 +86,28 @@ class MeasuredHeight(unittest.TestCase):
         self.assertIsNone(post_ffe.translate_item(item, contribution({"room": "9"}))["height_mm"])
 
 
+def stand_in_for_duhast():
+    """Put what `utils.items` imports at its top into `sys.modules`, for a run without Revit."""
+    for name, attrs in (("duHast", {}), ("duHast.Revit", {}), ("duHast.Revit.Family", {}),
+                        ("duHast.Revit.Family.family_instance_facts", {"get_item_facts": None, "get_placement_type": None}),
+                        ("room_m.utils.generic", {"element_id_str": str, "elements_in_phase": None,
+                                                  "phase_by_name": None})):
+        module = types.ModuleType(name)
+        for key, value in attrs.items():
+            setattr(module, key, value)
+        sys.modules.setdefault(name, module)
+
+
 class ItemFactsReading(unittest.TestCase):
     """`item_facts` over a stand-in for duHast's `get_item_facts`, which Revit-less CPython cannot import."""
 
-    def run_with(self, found):
-        for name, attrs in (("duHast", {}), ("duHast.Revit", {}), ("duHast.Revit.Family", {}),
-                            ("duHast.Revit.Family.family_instance_facts", {"get_item_facts": None}),
-                            ("room_m.utils.generic", {"elements_in_phase": None, "phase_by_name": None})):
-            module = types.ModuleType(name)
-            for key, value in attrs.items():
-                setattr(module, key, value)
-            sys.modules.setdefault(name, module)
+    def run_with(self, found, off_face=None):
+        stand_in_for_duhast()
         from room_m.utils import items
 
         with mock.patch.object(items, "phase_by_name", lambda doc, name: object()), \
-                mock.patch.object(items, "room_level_elevations_mm", lambda doc: {"9": 3395.0}), \
+                mock.patch.object(items, "room_level_elevations_mm", lambda doc: {"9": 3395.0, "12": 6000.0}), \
+                mock.patch.object(items, "rooms_off_face", lambda doc, phase, placed: off_face or {}), \
                 mock.patch.object(items, "get_item_facts", lambda doc, phase, categories, identify_by: found):
             return items.item_facts(None, "New Construction", [])
 
@@ -116,6 +123,94 @@ class ItemFactsReading(unittest.TestCase):
         facts = self.run_with({101: {"reference": 9, "category": "Furniture", "family_name": "Bed", "host": None}})
         self.assertIsNone(facts["101"]["placement_type"])
         self.assertIsNone(facts["101"]["unique_id"])
+
+    def test_the_room_off_the_face_replaces_the_one_get_room_gave_and_the_height_follows_it(self):
+        facts = self.run_with({101: {"reference": 9, "category": "Furniture", "family_name": "Flashing", "host": None,
+                                     "placement_type": "CurveBased"}}, off_face={"101": "12"})
+        self.assertEqual("12", facts["101"]["room"])
+        self.assertEqual(6000.0, facts["101"]["room_level_z_mm"])
+
+
+class Vector(object):
+    def __init__(self, x):
+        self.x = x
+
+    def __add__(self, other):
+        return Vector(self.x + other.x)
+
+    def __mul__(self, factor):
+        return Vector(self.x * factor)
+
+
+class RoomsOffAFace(unittest.TestCase):
+    """`rooms_off_face` over a model of one axis: the face is at 0 and faces +x, and rooms are spans of it (mm)."""
+
+    def read(self, rooms, placed, calculation_point=False):
+        stand_in_for_duhast()
+        from room_m.utils import items
+
+        instance = types.SimpleNamespace(
+            Id=101, HasSpatialElementCalculationPoint=calculation_point,
+            Location=types.SimpleNamespace(Point=Vector(0.0)),
+            GetTotalTransform=lambda: types.SimpleNamespace(BasisZ=Vector(1.0)))
+
+        def room_at(point, phase):
+            for room_id, low, high in rooms:
+                if low <= point.x * 304.8 <= high:
+                    return types.SimpleNamespace(Id=room_id)
+            return None
+
+        collector = mock.Mock()
+        collector.return_value.OfClass.return_value = [instance]
+        revit = types.ModuleType("Autodesk.Revit.DB")
+        revit.FamilyInstance, revit.FilteredElementCollector = object, collector
+        modules = {"Autodesk": types.ModuleType("Autodesk"), "Autodesk.Revit": types.ModuleType("Autodesk.Revit"),
+                   "Autodesk.Revit.DB": revit}
+        with mock.patch.dict(sys.modules, modules), mock.patch.object(items, "element_id_str", str):
+            return items.rooms_off_face(types.SimpleNamespace(GetRoomAtPoint=room_at), None, placed)
+
+    def test_the_room_off_the_face_wins_over_the_one_behind_it(self):
+        self.assertEqual({"101": "11"}, self.read([("11", 0, 2000)], {"101": "12"}))
+        self.assertEqual({}, self.read([("11", 0, 2000)], {"101": "11"}))
+
+    def test_no_room_off_the_face_keeps_revits_answer(self):
+        self.assertEqual({}, self.read([("12", -2000, -1)], {"101": "12"}))
+
+    def test_only_an_item_with_no_room_is_looked_for_further_out(self):
+        ceiling = [("11", 250, 2000)]
+        self.assertEqual({"101": "11"}, self.read(ceiling, {"101": None}))
+        self.assertEqual({}, self.read(ceiling, {"101": "12"}))
+
+    def test_a_family_with_a_room_calculation_point_is_left_alone(self):
+        self.assertEqual({}, self.read([("11", 0, 2000)], {"101": "12"}, calculation_point=True))
+
+    def test_what_acts_on_a_room_reads_it_the_same_way(self):
+        """`instances_by_room`: a line behind whose face is room 12 is in room 11, a level based item stays put, and one
+        with no room anywhere is in none."""
+        stand_in_for_duhast()
+        from room_m.utils import items
+
+        def instance(item_id, placement, answered):
+            return types.SimpleNamespace(
+                Id=item_id, placement=placement, HasSpatialElementCalculationPoint=False,
+                Location=types.SimpleNamespace(Point=Vector(0.0)),
+                GetTotalTransform=lambda: types.SimpleNamespace(BasisZ=Vector(1.0)),
+                get_Room=lambda phase: types.SimpleNamespace(Id=answered) if answered else None)
+
+        placed = [instance(101, "CurveBased", "12"), instance(102, "OneLevelBased", "12"),
+                  instance(103, "OneLevelBased", None), instance(104, "CurveBased", "12")]
+        collector = mock.Mock()
+        collector.return_value.OfClass.return_value.WherePasses.return_value = placed
+        revit = types.ModuleType("Autodesk.Revit.DB")
+        revit.FamilyInstance, revit.FilteredElementCollector = object, collector
+        revit.ElementCategoryFilter = lambda category: category
+        modules = {"Autodesk": types.ModuleType("Autodesk"), "Autodesk.Revit": types.ModuleType("Autodesk.Revit"),
+                   "Autodesk.Revit.DB": revit}
+        doc = types.SimpleNamespace(GetRoomAtPoint=lambda point, phase: types.SimpleNamespace(Id="11"))
+        with mock.patch.dict(sys.modules, modules), mock.patch.object(items, "element_id_str", str), \
+                mock.patch.object(items, "get_placement_type", lambda i: i.placement):
+            by_room = items.instances_by_room(doc, None, ["furniture"], set([101, 102, 103]))
+        self.assertEqual({"11": [101], "12": [102]}, dict((room, [i.Id for i in found]) for room, found in by_room.items()))
 
 
 if __name__ == "__main__":
