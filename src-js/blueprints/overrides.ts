@@ -1,5 +1,5 @@
 // A room's changes to single blueprint items, kept with its assignment (plan decision 6's
-// "per-item overrides"; the rules are on `ItemOverride` in src/assignments.rs).
+// "per-item overrides"; the rules are on `ItemOverride` in src/assignments/model.rs).
 //
 // **The server applies them.** This file only edits the list: the drawing is the resolver's answer
 // to a request that carries the list, so a preview and a saved result cannot disagree. One override
