@@ -1,0 +1,71 @@
+project_id = "AusHFG Units"
+name = "AusHFG Units"
+is_default = false
+comparison_properties = []
+hierarchy = []
+builtin_properties = []
+room_label = [
+    "$name",
+    "Area",
+]
+milestones = []
+colour_plans = []
+hierarchy_exclusions = []
+
+[sources]
+
+[areas]
+max_wall_thickness = 1.5
+
+[doors]
+room_attribution = "to_room_then_from_room"
+room_resolution = "off"
+comparison_properties = []
+
+[windows]
+room_attribution = "to_room_then_from_room"
+room_resolution = "off"
+comparison_properties = []
+
+[ffe]
+nested_components = "exclude"
+room_resolution = "off"
+comparison_properties = []
+
+[spaces]
+room_models = []
+compared_properties = []
+
+[routing]
+room_height_property = "Ceiling Height"
+room_height_from_ceilings = true
+door_height_from_type_name = true
+door_frame_allowance_mm = 150.0
+door_height_properties = [
+    "Height",
+    "Door Height",
+]
+
+[blueprint_audit]
+place_tolerance_mm = 5.0
+near_tolerance_mm = 600.0
+turn_tolerance_deg = 5.0
+
+[appearance]
+
+[hover]
+
+[tags.ffe]
+fields = ["$type_name"]
+
+[tags.spaces]
+fields = ["$name"]
+
+[tags.ceilings]
+fields = ["$type_name"]
+
+[tags.floors]
+fields = ["$type_name"]
+
+[tags.walls]
+fields = ["$type_name"]
