@@ -55,6 +55,7 @@ class RlsSetWriter(RlsWriter):
         notes = []
         self._elevation_views = {}
         self._ports_by_sheet = {}
+        self._centres = []
         first = plan["sheets"][0]["number"] if plan["sheets"] else "?"
         task_log.step("set {} ({} sheet(s)): transaction group".format(first, len(plan["sheets"])))
         group = TransactionGroup(self.doc, "RoomMate RLS set {}".format(first))
@@ -129,6 +130,8 @@ class RlsSetWriter(RlsWriter):
                 self._room_tags(plan, plan_view, notes)
             task_log.step("2D grids")
             self._elevation_grids(plan, notes)
+            task_log.step("viewport positions")
+            self._centre_viewports(notes)
             notes.append(info("sheet(s) {} made".format(", ".join(s["number"] for s in plan["sheets"]))))
         except Exception as e:
             task_log.exception("set {} failed".format(plan["sheets"][0]["number"] if plan.get("sheets") else "?"))

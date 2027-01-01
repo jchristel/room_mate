@@ -209,6 +209,7 @@ class RlsWriter(object):
         self._viewport_type_id = None
         self._level_z = 0.0
         self._elevation_views = {}
+        self._centres = []
 
     def __call__(self, verdict):
         """Make the sheet of `verdict`; return its notes. Raises, with the model rolled back, when
@@ -217,6 +218,7 @@ class RlsWriter(object):
         notes = []
         self._ports = dict((kind, []) for kind in detail_numbers.KINDS)
         self._elevation_views = {}
+        self._centres = []
         task_log.step("sheet {} {}: transaction group".format(plan["number"], plan["name"]))
         group = TransactionGroup(self.doc, "RoomMate RLS {}".format(plan["number"]))
         outcome = in_transaction_group(group, lambda: self._write(verdict["task"], plan, notes))
@@ -256,6 +258,8 @@ class RlsWriter(object):
             self._tags(task, plan, room, plan_view, level, notes)
             task_log.step("2D grids")
             self._elevation_grids(plan, notes)
+            task_log.step("viewport positions")
+            self._centre_viewports(notes)
             notes.append(info("sheet {} made".format(plan["number"])))
         except Exception as e:
             task_log.exception("sheet {} failed".format(plan.get("number")))
@@ -403,7 +407,26 @@ class RlsWriter(object):
         port = outcome.result[0] if outcome.result else None
         if port is not None:
             self._ports[kind].append(port)
+            self._centres.append((port, at, label))
         return port
+
+    def _centre_viewports(self, notes):
+        """Put every viewport's centre back where it was asked for. **Last**: a viewport's box changes with what is
+        drawn in its view (tags, the 2D grid), and Revit does not keep the centre when it does (measured: up to
+        17 mm on an elevation)."""
+        if not self._centres:
+            return
+        self._regenerate()
+
+        def work():
+            for port, at, _label in self._centres:
+                port.SetBoxCenter(XYZ(at[0], at[1], 0.0))
+            return Result()
+
+        try:
+            self._step("RoomMate: viewport positions", work)
+        except Exception as e:
+            notes.append("the viewports were not put back at their places ({})".format(e))
 
     def _number_details(self, plan):
         """Give the viewports their detail numbers (`room_m.detail_numbers`). Revit numbers a new viewport
@@ -742,6 +765,9 @@ class RlsWriter(object):
             lambda: set_first_filter_value_without_transaction_wrapper(copy, str(room.Number)),
         )
         self._title_on_sheet(copy, plan.get("schedule_title"), plan["schedule_name"], notes)
+        if plan.get("schedule_count", 1) > 1:
+            notes.append("the template sheet has {} schedule pieces (a split or several schedules): only one, unsplit, "
+                         "was placed".format(plan["schedule_count"]))
         vp = plan["schedule_viewport"]
         box = (vp or {}).get("bounding_box") or {}
         moved = plan.get("schedule_centre_mm")

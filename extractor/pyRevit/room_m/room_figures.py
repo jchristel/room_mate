@@ -14,6 +14,9 @@ room's outline, the area and the item count are sums. **One room** also sends it
 
 import math
 
+from room_m.ring_tidy import without_collinear
+
+MM_PER_FT = 304.8
 SQ_MM_PER_SQ_M = 1000000.0
 
 
@@ -119,11 +122,17 @@ def read_room(doc, entry):
     Revit; the room's own phase decides which items are in it."""
     from duHast.Revit.Family.Export.to_data_item import DEFAULT_ITEM_CATEGORIES
     from duHast.Revit.Family.family_instance_facts import count_instances_in_room
-    from duHast.Revit.Rooms.rooms import get_room_outline_mm, get_room_phase
+    from duHast.Revit.Rooms.Geometry.geometry import get_2d_points_from_revit_room
+    from duHast.Revit.Rooms.rooms import get_room_phase
 
     room = entry["element"]
     phase = get_room_phase(doc, room)
     items = 0
     if phase is not None:
         items = count_instances_in_room(doc, int(entry["id"]), phase, DEFAULT_ITEM_CATEGORIES)
-    return {"outline": get_room_outline_mm(room), "items": items}
+    # Read exactly as the rooms push reads it (along the wall centres, straight runs joined): the server compares
+    # this outline with the room's, and one read at the finished faces can differ from it in its number of edges
+    polygons = get_2d_points_from_revit_room(room)
+    loop = polygons[0].outer_loop if polygons else []
+    outline = without_collinear([(p.X * MM_PER_FT, p.Y * MM_PER_FT) for p in loop], tol=0.5)
+    return {"outline": outline, "items": items}

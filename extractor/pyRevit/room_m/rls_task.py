@@ -390,6 +390,8 @@ def build(task, settings, values):
         "schedule_name": names("schedule", 1),
         "schedule_title": titles("schedule", 1),
         "schedule_viewport": schedule_vp,
+        "schedule_count": len([vp for vp in geo.viewports_of(template)
+                               if (vp.get("vp_type") or "").lower() == "schedule"]),
         "plan_view_type": settings.get("plan_view_type"),
         "elevation_view_type": settings.get("elevation_view_type"),
         "three_d_view_type": settings.get("three_d_view_type"),
