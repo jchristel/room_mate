@@ -76,7 +76,7 @@ describe("task sheet previews", () => {
     const plan = previewOf(drawn[0]!.record)!.boxes[0];
     // SVG y runs down: a box 460..540 mm up the paper starts 594 - 540 = 54 mm from the top
     expect(plan).toMatchObject({ x: 50, y: 54, w: 100, h: 80, kind: "plan", label: "Plan 1:50" });
-    expect(previewOf(drawn[1]!.record)!.boxes[0]!.label).toBe("Elevation 1:25 · #2");
+    expect(previewOf(drawn[1]!.record)!.boxes[0]!.label).toBe("Elevation 1:25 · N");
   });
 
   it("knows the A sizes and nothing else", () => {
@@ -263,14 +263,14 @@ describe("sheet status", () => {
   });
 
   it("counts the viewports past the paper the task asks for", () => {
-    expect(sheetStatus(base({ sheets: [sheetOf(400)] }))).toEqual({ state: "ok", clipped: 0 });
-    expect(sheetStatus(base({ sheets: [sheetOf(430)] }))).toEqual({ state: "clipping", clipped: 1 });
+    expect(sheetStatus(base({ sheets: [sheetOf(400)] }))).toEqual({ state: "ok", clipped: 0, overlaps: 0 });
+    expect(sheetStatus(base({ sheets: [sheetOf(430)] }))).toEqual({ state: "clipping", clipped: 1, overlaps: 0 });
     // a smaller paper asked for clips what fitted the template's
     expect(sheetStatus(base({ rls: { sheet_size: "a3" }, sheets: [{ ...sheetOf(430), size_mm: { width_mm: 841, height_mm: 594 } }] })).state).toBe("clipping");
   });
 
   it("is unknown for a task with no sheets", () => {
-    expect(sheetStatus(base({}))).toEqual({ state: "unknown", clipped: 0 });
+    expect(sheetStatus(base({}))).toEqual({ state: "unknown", clipped: 0, overlaps: 0 });
   });
 });
 
@@ -304,7 +304,7 @@ describe("moving viewports", () => {
     const off = new Map<string, [number, number]>([["vp:3", [415, 200]]]);
     expect(taskSheetPreviews(task, off)[0]!.record.sheet.view_ports![1]!.centre_point).toEqual({ x: 415, y: 200 });
     // 415 + 50 is past a 420 mm paper
-    expect(sheetStatus(task, off)).toEqual({ state: "clipping", clipped: 1 });
+    expect(sheetStatus(task, off)).toEqual({ state: "clipping", clipped: 1, overlaps: 0 });
   });
 
   it("sends a create-RLS task's whole list, and a set's changed views, and nothing for no change", () => {

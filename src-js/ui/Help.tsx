@@ -11,6 +11,9 @@ const KEYS: readonly [string, string][] = [
   ["Arrows, + -, 0", "A plan in focus: pan, zoom, fit"],
   ["Arrows, Shift+arrows", "Blueprint box node in focus: move 10 or 100 mm; Delete removes it"],
   ["Ctrl or Cmd + S", "Save, on Blueprints, Reports and Settings"],
+  ["Tab, Enter, arrows", "Sheet views: select, and move 1 mm (10 with Shift)"],
+  ["Page Up, Page Down", "Sheet views: to the sheet before or after"],
+  ["Ctrl or Cmd + Z", "RLS set composer: undo the last layout change"],
   ["Esc", "Close a menu, a tool or the Areas overlay; clear the search"],
 ];
 
@@ -22,6 +25,10 @@ const TERMS: readonly [string, string][] = [
   ["Assignment, pinned", "A room asked to hold a blueprint, at one revision of it"],
   ["Task", "Work queued for Revit. Nothing changes in the model until Revit runs it"],
   ["Dry run", "A task that reports what it would change and writes nothing"],
+  ["RLS, RLS set", "A room layout sheet; a set is one group of sheets for adjacent rooms"],
+  ["Lead room", "The room of a set whose number and plan lead its sheets"],
+  ["Usable area", "The part of a sheet left for views (Settings, Sheet layout)"],
+  ["Overlay margin", "Room kept round an elevation for 2D drawn over it"],
 ];
 
 export function Help() {

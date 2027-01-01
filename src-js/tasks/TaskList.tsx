@@ -85,7 +85,7 @@ export function TaskList({ rows, selectedId, model, states, status, onlyWarnings
           <Row key={t.id} on={on(t.id)} onClick={() => (selection.multi ? selection.toggle(t.id) : onSelect(t.id))}>
             <b>
               {warns(t.id) ? (
-                <span className="warn-icon" role="img" aria-label="A viewport is past the sheet's edge" title={`${status.get(t.id)?.clipped} viewport(s) past the sheet's edge`}>
+                <span className="warn-icon" role="img" aria-label="Views past the usable area or overlapping" title={`${status.get(t.id)?.clipped} view(s) past the usable area, ${status.get(t.id)?.overlaps} pair(s) overlapping`}>
                   ⚠{" "}
                 </span>
               ) : null}

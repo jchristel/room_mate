@@ -1,7 +1,7 @@
 // The sheet preview's geometry: the sheet's outline and a box per viewport, in paper millimetres with y
 // pointing down (SVG), so the component only draws. Pure, tested in preview.test.ts.
 
-import { NO_INSETS, usableInsets, type Insets, type SheetLayoutPolicy } from "./area.js";
+import { NO_INSETS, usableInsets, type Insets, type SheetLayoutPolicy, elevationInsets, keepClearOf } from "./area.js";
 import type { PaperBox, SheetDrawing, ViewportInfo } from "./types.js";
 
 export type PortKind = "plan" | "elevation" | "three_d" | "schedule" | "other";
@@ -42,6 +42,8 @@ export interface PreviewBox {
   sub?: string;
   /** The box reaches past the paper's edge (only judged when the paper size is measured). */
   clipped?: boolean;
+  /** The project's elevation margin, drawn inside an elevation's box. */
+  keepClear?: Insets;
   /** The view crop and the annotation crop round it, drawn dashed, when the view has one on (see `cropRectangles`). */
   crop?: { x: number; y: number; w: number; h: number };
   annotation?: { x: number; y: number; w: number; h: number };
@@ -99,7 +101,7 @@ function labelOf(p: ViewportInfo, kind: PortKind): string {
   const name = KIND_LABEL[kind];
   let label = scale ? `${name} 1:${scale}` : name;
   if (kind === "schedule" && typeof p.view?.total_number_of_rows === "number") label += ` · ${p.view.total_number_of_rows} items`;
-  if (kind === "elevation" && typeof p.view?.marker_index === "number") label += ` · #${p.view.marker_index}`;
+  if (kind === "elevation" && typeof p.view?.marker_index === "number") label += ` · ${p.view.side ?? `#${p.view.marker_index}`}`;
   return label;
 }
 
@@ -227,6 +229,9 @@ export function previewOf(record: SheetDrawing, layout?: SheetLayoutPolicy): Pre
   }
   const usable = measured ? usableInsets(layout, width, height) : null;
   const inset = usable ?? NO_INSETS;
+  const margin = elevationInsets(layout);
+  // a set view's box has Revit's own edge where that is more than the margin (the server's `viewport_mm`)
+  const around = margin && Object.values(margin).some((v) => v > 0) ? keepClearOf(margin) : null;
   const rect = (r: PaperBox) => ({ x: r.min_x, y: height - r.max_y, w: r.max_x - r.min_x, h: r.max_y - r.min_y });
   const map = planMapping(record.sheet.view_ports ?? []);
   return {
@@ -263,6 +268,7 @@ export function previewOf(record: SheetDrawing, layout?: SheetLayoutPolicy): Pre
       label: b.label,
       ...(b.sub && { sub: b.sub }),
       ...(measured && clips(b, width, height, inset) && { clipped: true }),
+      ...(b.kind === "elevation" && around && { keepClear: around }),
       ...(b.crops && { crop: rect(b.crops.view), annotation: rect(b.crops.annotation) }),
     })),
   };

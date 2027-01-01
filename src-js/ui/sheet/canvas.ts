@@ -178,3 +178,52 @@ export function alignBoxes(all: readonly LocalBox[], keys: readonly string[], mo
     return { sheet, id, to: sheet, x: r.x, y: r.y };
   });
 }
+
+/** The least a box's label is drawn on screen, CSS pixels. */
+const MIN_LABEL_PX = 9;
+
+/** A view's label cut to what still tells it apart: its room's number and side without the scale, and for a schedule
+ *  that it is one. `sub` is the label's second line, a room's number where the label has none. */
+export const shortLabel = (label: string, sub?: string): string => {
+  const items = /^Schedule · (\d+) items?$/.exec(label)?.[1];
+  if (items) return sub ? `${sub} Sched` : `Sched · ${items}`;
+  const marker = /^Elevation(?: 1:\d+)? · (#\d+|[NESW])$/.exec(label)?.[1];
+  if (marker) return `${sub ?? "Elev"} ${marker}`;
+  return label.replace(/ 1:\d+$/, "").replace(/ schedule$/, " sched").split(" ").slice(-2).join(" ");
+};
+
+/** What is written in a box `w` x `h` mm and how big, when the drawing is `scale` pixels to the mm: the label at the size
+ *  that fits; the short one at a readable size where that would be too small to read, or where `brief` asks for it so a
+ *  sheet's elevations read alike; on two lines, or its last word alone, where it is too wide, so the side survives. */
+export function boxLabel(label: string, w: number, h: number, largest: number, scale: number, sub?: string, brief = false): { text: string; size: number; second?: string } | null {
+  const fit = (text: string) => Math.min(largest, h * 0.4, (w * 0.9) / (Math.max(text.length, 1) * 0.62));
+  const least = scale > 0 ? MIN_LABEL_PX / scale : 0;
+  if (!brief && fit(label) >= least) return { text: label, size: fit(label) };
+  const short = shortLabel(label, sub);
+  const size = Math.max(least, fit(short));
+  const chars = Math.floor((w * 0.95) / (size * 0.62));
+  if (chars < 2 || h < size) return null;
+  if (short.length <= chars) return { text: short, size };
+  const [first, second] = short.split(" ");
+  // two lines where both fit well inside the box
+  if (first && second && h >= size * 2.8 && Math.max(first.length, second.length) <= chars) return { text: first, second, size };
+  // else the side (or what ends the name) alone: the tooltip has the whole of it
+  const end = second ?? short;
+  return { text: end.length <= chars ? end : `${end.slice(0, chars - 1)}…`, size };
+}
+
+/** The places in `boxes` (one sheet's) of those covering another by more than half a millimetre, as pairs. */
+export function overlapPairs(boxes: readonly { x: number; y: number; w: number; h: number }[]): [number, number][] {
+  const covers = (a: (typeof boxes)[number], b: (typeof boxes)[number]) => a.x < b.x + b.w - 0.5 && b.x < a.x + a.w - 0.5 && a.y < b.y + b.h - 0.5 && b.y < a.y + a.h - 0.5;
+  return boxes.flatMap((a, i) => boxes.flatMap((b, j): [number, number][] => (j > i && covers(a, b) ? [[i, j]] : [])));
+}
+
+/** A move stopped at the edge of its paper: a view that was on the sheet stays whole on it; one already past an edge may
+ *  come back but goes no further. */
+export function heldOnPaper(move: Move, boxes: readonly LocalBox[], sheets: readonly SheetGeom[]): Move {
+  const box = boxes.find((b) => b.sheet === move.sheet && b.id === move.id);
+  const sheet = sheets[move.to];
+  if (!box || !sheet) return move;
+  const held = (to: number, was: number, room: number) => Math.min(Math.max(to, Math.min(0, was)), Math.max(room, was));
+  return { ...move, x: held(move.x, box.x, sheet.width - box.w), y: held(move.y, box.y, sheet.height - box.h) };
+}

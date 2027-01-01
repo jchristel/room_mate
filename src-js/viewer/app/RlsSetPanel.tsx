@@ -7,9 +7,11 @@
 // take it off. The sheets are a preview here: the align and grid tools are not offered (the Tasks page lays a task out). The list says what is waiting
 // and what is left out.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import { usableInsets, useSheetLayout } from "../../ui/sheet/area.js";
+import { useUnsavedGuard } from "../../ui/unsaved.js";
+
+import { elevationInsets, usableInsets, useSheetLayout } from "../../ui/sheet/area.js";
 import { keyOf } from "../../ui/sheet/canvas.js";
 import { SheetsCanvas } from "../../ui/sheet/SheetsCanvas.js";
 import { applyMoves, canvasSheets, takeOff } from "../rlsCanvas.js";
@@ -20,6 +22,9 @@ import {
   autoLayout,
   carryLayout,
   findingText,
+  freeSpot,
+  keepViews,
+  groupedFindings,
   layoutFindings,
   leaveOut,
   PAPER_MM,
@@ -38,6 +43,7 @@ import {
   type SetPreview,
 } from "../rlsSet.js";
 import { ignoredOf, planHidden, type RlsMode, type RlsToolState } from "../rlsTool.js";
+import { markArranged, mayLeaveRls } from "./rlsArranged.js";
 import { makeRlsSetTask, previewSet, type LibrarySheet } from "./rlsData.js";
 import { patchZoneRls, setZoneRlsMode } from "./store.js";
 
@@ -63,6 +69,8 @@ export function RlsSetPanel({
   /** The paper size a person chose; null: the template's. */
   const [chosenSize, setChosenSize] = useState<PaperSize | null>(null);
   const [layout, setLayout] = useState<Layout | null>(null);
+  /** The layouts a person's edits replaced, newest last: what Undo goes back through. */
+  const [past, setPast] = useState<Layout[]>([]);
   /** The composer folded away, so the plan has the room to pick rooms on. */
   const [folded, setFolded] = useState(false);
 
@@ -91,15 +99,61 @@ export function RlsSetPanel({
   const size: PaperSize = chosenSize ?? sizeOfPaper(template?.size_mm) ?? "a1";
   const ports = preview ? portsOf(preview) : [];
   const portKey = ports.map((p) => `${p.id}:${p.w}x${p.h}`).join(",");
+  // new views, another paper size or the project's areas arriving: a layout nobody touched is laid out again; one that
+  // was arranged is kept while it names the same views
+  const laidFor = useRef("");
+  const areaKey = JSON.stringify(areas);
   useEffect(() => {
-    setLayout((old) => (ports.length === 0 ? null : carryLayout(old, ports, size, areas)));
+    const names = ports.map((p) => p.id).join(",");
+    const sameViews = laidFor.current === names;
+    laidFor.current = names;
+    setLayout((old) => {
+      if (ports.length === 0) return null;
+      // rooms added or taken off under a layout somebody arranged: what is still there stays put, new views wait
+      if (old && !sameViews && past.length > 0) return keepViews(old, ports);
+      return carryLayout(sameViews && past.length === 0 ? null : old, ports, size, areas);
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [portKey]);
+  }, [portKey, size, areaKey]);
+
+  useUnsavedGuard(past.length > 0);
+  useEffect(() => {
+    markArranged(zoneId, past.length > 0);
+    return () => markArranged(zoneId, false);
+  }, [zoneId, past.length]);
+
+  /** A person's change to the layout: kept for Undo. */
+  const change = (next: Layout) => {
+    if (layout) setPast((p) => [...p.slice(-49), layout]);
+    setLayout(next);
+  };
+  const undo = () => {
+    const last = past[past.length - 1];
+    if (!last) return;
+    setPast(past.slice(0, -1));
+    setLayout(last);
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== "z") return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      e.preventDefault();
+      undo();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   const mode = (m: RlsMode) => patchZoneRls(zoneId, { ...tool, mode: m });
   const byId = new Map(ports.map((p) => [p.id, p]));
   const findings = layout ? layoutFindings(layout, ports, size, areas) : [];
   const waiting = layout ? unplaced(layout, ports) : [];
+  const grouped = groupedFindings(findings);
+  const line = (f: (typeof grouped)[number], i: number) => (
+    <li key={`${f.code}:${f.sheet ?? ""}:${i}`} className={f.serious ? "refused" : ""} title={f.names?.join("\n")}>
+      {f.message}
+    </li>
+  );
   const again = layout ? placeAgain(layout, ports) : [];
   const bigIds = new Set(findings.filter((f) => f.code === "too_big").flatMap((f) => f.ports));
   const leftOut = layout ? layout.leftOut.flatMap((id) => byId.get(id) ?? []) : [];
@@ -116,6 +170,7 @@ export function RlsSetPanel({
     if (!row || row.refused) return setNotice(`Not queued: ${row?.refused ?? "the server said nothing"}`);
     setNotice(`Queued one task for the set of ${tool.roomIds.length} rooms (${layout.sheets.length} sheet${layout.sheets.length === 1 ? "" : "s"}).`);
     // the set is done with: pick the next one
+    setPast([]);
     patchZoneRls(zoneId, { ...tool, roomIds: [] });
   };
   const others = (sheets ?? []).filter((s) => !preview?.suggestions.some((x) => x.sheet_id === s.id));
@@ -124,7 +179,7 @@ export function RlsSetPanel({
     <>
       <div className="routeBar rlsBar">
         <strong>RLS</strong>
-        <select className="picker" value={tool.mode} onChange={(e) => mode(e.target.value as RlsMode)} aria-label="RLS mode">
+        <select className="picker" value={tool.mode} onChange={(e) => mayLeaveRls(zoneId) && mode(e.target.value as RlsMode)} aria-label="RLS mode">
           <option value="manual">RLS manual</option>
           <option value="auto">RLS auto</option>
           <option value="set">RLS set</option>
@@ -143,7 +198,9 @@ export function RlsSetPanel({
           ))}
         </select>
         <select className="picker" value={chosenSize ?? ""} onChange={(e) => setChosenSize((e.target.value || null) as PaperSize | null)} aria-label="Paper size of every sheet of the set">
-          <option value="">{`${size.toUpperCase()} (the template's)`}</option>
+          <option value="">
+            {sizeOfPaper(template?.size_mm) ? `${sizeOfPaper(template?.size_mm)!.toUpperCase()} (the template's)` : template ? "A1 (template is no A size)" : "Template's size"}
+          </option>
           {SIZES.map((s) => (
             <option key={s} value={s}>
               {s.toUpperCase()}
@@ -155,7 +212,7 @@ export function RlsSetPanel({
         </span>
         <span className="rlsRooms">
           {tool.roomIds.map((id) => (
-            <button key={id} className="chip" title="Take this room off" onClick={() => patchZoneRls(zoneId, { ...tool, roomIds: tool.roomIds.filter((r) => r !== id) })}>
+            <button key={id} className="chip" title="Take this room off" onClick={() => (tool.roomIds.length > 1 || mayLeaveRls(zoneId)) && patchZoneRls(zoneId, { ...tool, roomIds: tool.roomIds.filter((r) => r !== id) })}>
               {name(id)} ×
             </button>
           ))}
@@ -183,11 +240,14 @@ export function RlsSetPanel({
         >
           Sheets {folded ? "▸" : "▾"}
         </button>
-        <button className="chip" disabled={!layout} title="Throw this layout away and lay the views out again" onClick={() => setLayout(autoLayout(ports, size, [], areas))}>
+        <button className="chip" disabled={!layout} title="Throw this layout away and lay the views out again" onClick={() => change(autoLayout(ports, size, [], areas))}>
           Lay out again
         </button>
-        <button className="chip" disabled={!layout} onClick={() => layout && setLayout(addSheet(layout))}>
+        <button className="chip" disabled={!layout} onClick={() => layout && change(addSheet(layout))}>
           Add sheet
+        </button>
+        <button className="chip" disabled={past.length === 0} title="Undo the last change to the layout (Ctrl/Cmd + Z)" onClick={undo}>
+          Undo
         </button>
         <label title="Replace sheets that already exist (off, they are skipped with a warning)">
           <input type="checkbox" checked={tool.overwrite} onChange={(e) => patchZoneRls(zoneId, { ...tool, overwrite: e.target.checked })} /> overwrite
@@ -201,32 +261,30 @@ export function RlsSetPanel({
           {busy ? "Working…" : "Save task"}
         </button>
         {notice ? <span className="meta">{notice}</span> : null}
-        <a className="chip" href={`/tasks/?project=${encodeURIComponent(project ?? "")}`} title="See the tasks and what Revit did with them">
+        <a className="chip" {...(past.length > 0 && { target: "_blank" })} href={`/tasks/?project=${encodeURIComponent(project ?? "")}`} title="See the tasks and what Revit did with them">
           Tasks page
         </a>
-        <button className="chip" title="Leave the RLS tool (Esc)" onClick={() => setZoneRlsMode(zoneId, false)}>
+        <button className="chip" title="Leave the RLS tool (Esc)" onClick={() => mayLeaveRls(zoneId) && setZoneRlsMode(zoneId, false)}>
           Close
         </button>
       </div>
       {preview && (!preview.valid || preview.findings.length > 0 || findings.length > 0) ? (
         <ul className="rlsFindings">
-          {findings
-            .filter((f) => f.serious)
-            .map((f, i) => (
-              <li key={`b${i}`} className="refused">
-                {f.message}
-              </li>
-            ))}
+          {layout && grouped.some((f) => f.relay) ? (
+            <li className="fix">
+              <button type="button" className="chip" onClick={() => change(autoLayout(ports, size, layout.leftOut, areas))}>
+                Lay out again
+              </button>{" "}
+              to clear the overlaps and views past the area (Undo brings this arrangement back)
+            </li>
+          ) : null}
+          {grouped.filter((f) => f.serious).map(line)}
           {preview.findings.map((f, i) => (
             <li key={`s${i}`} className={preview.valid ? "" : "refused"}>
               {findingText(f)}
             </li>
           ))}
-          {findings
-            .filter((f) => !f.serious)
-            .map((f, i) => (
-              <li key={`l${i}`}>{f.message}</li>
-            ))}
+          {grouped.filter((f) => !f.serious).sort((a, b) => Number(b.code === "empty_sheet" || b.code === "not_placed") - Number(a.code === "empty_sheet" || a.code === "not_placed")).map(line)}
         </ul>
       ) : null}
       {layout && !folded ? (
@@ -240,10 +298,22 @@ export function RlsSetPanel({
                 className={`rlsPort ${p.kind}${bigIds.has(p.id) ? " tooBig" : ""}`}
                 draggable
                 onDragStart={(e) => e.dataTransfer.setData("text/x-rls-port", p.id)}
-                title="Drag onto a sheet"
+                title="Drag onto a sheet, or press Place"
               >
                 <span>{portText(p)}</span>
-                <button className="chip" title="Leave this view out of the set: it is not made" onClick={() => setLayout(leaveOut(layout, p.id))}>
+                <button
+                  className="chip"
+                  aria-label={`Place ${p.label} on a sheet`}
+                  title="Put it where it covers nothing"
+                  onClick={() => {
+                    const at = freeSpot(layout, ports, p.id, size, areas);
+                    change(place(layout, p.id, at.sheet, at.x, at.y));
+                    requestAnimationFrame(() => document.querySelector<SVGGElement>(`.rlsCanvasPane g[data-sheet="${at.sheet}"][data-port="${CSS.escape(p.id)}"]`)?.focus());
+                  }}
+                >
+                  Place
+                </button>
+                <button className="chip" title="Leave this view out of the set: it is not made" onClick={() => change(leaveOut(layout, p.id))}>
                   Leave out
                 </button>
               </div>
@@ -264,28 +334,40 @@ export function RlsSetPanel({
             {leftOut.map((p) => (
               <div key={p.id} className={`rlsPort ${p.kind} out`}>
                 <span>{portText(p)}</span>
-                <button className="chip" onClick={() => setLayout(putBack(layout, p.id))}>
+                <button className="chip" onClick={() => change(putBack(layout, p.id))}>
                   Put back
                 </button>
               </div>
             ))}
             <span className="meta">
-              Sheets are {size.toUpperCase()}
-              {usableInsets(areas, ...PAPER_MM[size]) ? ", the dashed border is the usable area set for it." : "; no usable area is set for this size, so the whole sheet is used."} Sizes marked ~ are estimates: Revit decides them.
+              {size.toUpperCase()}.{" "}
+              {usableInsets(areas, ...PAPER_MM[size]) ? (
+                "Dashed: usable area."
+              ) : (
+                <>
+                  No usable area set (
+                  <a className="settingsLink" {...(past.length > 0 && { target: "_blank" })} href={`/settings/?project=${encodeURIComponent(project ?? "")}#sheet_layout`}>
+                    Settings
+                  </a>
+                  ).
+                </>
+              )}
+              {elevationInsets(areas) && Object.values(elevationInsets(areas)!).some((v) => v > 0) ? " Dotted: overlay margin." : ""} ~ estimate.
             </span>
           </div>
           <div className="rlsCanvasPane">
             <SheetsCanvas
               sheets={canvasSheets(layout, byId, size, bigIds, areas)}
               editable
+              markOverlaps
               alignTools={false}
               crossSheet
               fill
-              onMoves={(moves) => setLayout(applyMoves(layout, moves))}
+              onMoves={(moves) => change(applyMoves(layout, moves))}
               onOutside={(keys, x, y) => {
                 // let go over the list of waiting views: they come off their sheets
                 if (!document.elementFromPoint(x, y)?.closest(".rlsPorts")) return false;
-                setLayout(takeOff(layout, keys));
+                change(takeOff(layout, keys));
                 return true;
               }}
               onExternalDrop={(data, sheet, x, y) => {
@@ -293,7 +375,7 @@ export function RlsSetPanel({
                 const v = byId.get(port);
                 if (!port || !v) return;
                 const top = insideBorder(size, x - v.w / 2, y - v.h / 2, v.w, v.h, areas);
-                setLayout(place(layout, port, sheet, top.x, top.y));
+                change(place(layout, port, sheet, top.x, top.y));
                 return keyOf(sheet, port);
               }}
               toolsExtra={
@@ -301,7 +383,7 @@ export function RlsSetPanel({
                   ? layout.sheets.flatMap((sheet, i) =>
                       sheet.length === 0
                         ? [
-                            <button key={`rm${i}`} type="button" className="chip" title="Remove this empty sheet" onClick={() => setLayout(removeSheet(layout, i))}>
+                            <button key={`rm${i}`} type="button" className="chip" title="Remove this empty sheet" onClick={() => change(removeSheet(layout, i))}>
                               Remove sheet {i + 1}
                             </button>,
                           ]

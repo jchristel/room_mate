@@ -25,6 +25,8 @@ export interface ViewInfo {
   room_number?: string;
   /** Elevation: which index of its marker the view is. */
   marker_index?: number | null;
+  /** A set elevation's side (N, E, S, W): what it is called in place of its marker's number. */
+  side?: string | undefined;
   /** Elevation: the line in the model, mm; start to end runs to the viewer's right. */
   line_start?: Point3 | null;
   line_end?: Point3 | null;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { alignBoxes, canvasBoxes, canvasView, GAP_MM, keyOf, keysIn, moveBoxes, nearestSheet, originsOf, parseKey, sheetAt, type LocalBox, type SheetGeom } from "./canvas.js";
+import { alignBoxes, canvasBoxes, canvasView, GAP_MM, keyOf, keysIn, moveBoxes, nearestSheet, originsOf, parseKey, sheetAt, type LocalBox, type SheetGeom, boxLabel, shortLabel, heldOnPaper } from "./canvas.js";
 
 const [W, H, INSET] = [841, 594, 15];
 const two: SheetGeom[] = [
@@ -112,5 +112,34 @@ describe("alignBoxes", () => {
     const m = alignBoxes(boxes(), [keyOf(0, "a"), keyOf(1, "c")], "left");
     expect(m.find((x) => x.id === "a")).toMatchObject({ sheet: 0, to: 0, x: 100 });
     expect(m.find((x) => x.id === "c")).toMatchObject({ sheet: 1, to: 1, x: 100 });
+  });
+});
+
+describe("box labels", () => {
+  it("are whole where they fit, short and readable where they would not, and left off a box too small", () => {
+    expect(shortLabel("RAMPUS 00.01 W 1:50")).toBe("00.01 W");
+    expect(shortLabel("Elevation 1:50 · #0")).toBe("Elev #0");
+    expect(shortLabel("Elevation 1:50 · #4", "00.02")).toBe("00.02 #4");
+    expect(shortLabel("Schedule · 7 items")).toBe("Sched · 7");
+    expect(shortLabel("Schedule · 12 items", "00.02")).toBe("00.02 Sched");
+    expect(boxLabel("Plan 1:50", 200, 100, 16, 2)).toEqual({ text: "Plan 1:50", size: 16 });
+    // 0.4 px to the mm: 9 px is 22.5 mm of paper
+    expect(boxLabel("RAMPUS 00.01 W 1:50", 120, 80, 16, 0.4)).toEqual({ text: "00.01 W", size: 22.5 });
+    expect(boxLabel("RAMPUS 00.01 W 1:50", 75, 80, 16, 0.4)).toEqual({ text: "00.01", second: "W", size: 22.5 });
+    expect(boxLabel("RAMPUS 00.01 W 1:50", 60, 40, 16, 0.4)).toEqual({ text: "W", size: 22.5 });
+    expect(boxLabel("Elevation 1:50 · #0", 200, 100, 16, 2, "00.02", true)).toEqual({ text: "00.02 #0", size: 16 });
+    expect(boxLabel("Plan", 20, 80, 16, 0.4)).toBeNull();
+  });
+});
+
+describe("a nudge at the paper's edge", () => {
+  it("stops there, and lets a view already past it only come back", () => {
+    const sheets = [{ width: 400, height: 300 }];
+    const move = (x: number, y: number) => ({ sheet: 0, to: 0, id: "a", x, y });
+    const inside = [{ sheet: 0, id: "a", x: 10, y: 200, w: 100, h: 95 }];
+    expect(heldOnPaper(move(-5, 215), inside, sheets)).toEqual(move(0, 205));
+    const past = [{ sheet: 0, id: "a", x: 350, y: 10, w: 100, h: 50 }];
+    expect(heldOnPaper(move(360, 10), past, sheets)).toEqual(move(350, 10));
+    expect(heldOnPaper(move(340, 10), past, sheets)).toEqual(move(340, 10));
   });
 });

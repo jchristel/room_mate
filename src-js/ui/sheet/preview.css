@@ -19,3 +19,14 @@
 .preview .camera-arrow .grip.dragging { fill: var(--ok); cursor: grabbing; }
 .preview .key { margin-right: 0.8rem; }
 .preview .key::before { content: ""; display: inline-block; width: 0.7em; height: 0.7em; margin-right: 0.3em; opacity: 0.6; }
+
+/* the legend's lines, drawn as they are on the sheet */
+.preview .key.line::before { content: ""; display: inline-block; width: 1.4rem; height: 0; margin: 0 0.3rem 0 0; vertical-align: middle; background: none; border: 0; border-top: 1.5px solid var(--ink); }
+.preview .key.line.crop::before { border-top-style: dotted; border-top-width: 1px; }
+.preview .key.line.annot::before { border-top-style: dashed; border-top-width: 1px; }
+.preview .key.line.area::before { border-top: 1.5px dashed var(--accent); }
+.preview .key.line.keep::before { border-top: 2px dotted var(--ink); }
+.preview .key.line.past::before { border-top: 2px solid var(--danger); }
+
+.preview .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 0.1rem 0.9rem; }
+.preview .legend > span { white-space: nowrap; margin: 0; }

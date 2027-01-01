@@ -295,7 +295,7 @@ export function App() {
       const block = bad.closest("details");
       if (block) block.open = true;
       bad.focus();
-      setMessage({ ok: false, text: "⚠ Not saved: the highlighted box does not hold a number." });
+      setMessage({ ok: false, text: "⚠ Not saved: fix the highlighted box." });
       return;
     }
     setSaving(true);

@@ -8,6 +8,7 @@
 import { useEffect, useState } from "react";
 
 import { useSheetLayout } from "../../ui/sheet/area.js";
+import { previewOf } from "../../ui/sheet/preview.js";
 import { SheetPreview } from "../../ui/sheet/SheetPreview.js";
 import type { Room } from "../../renderer/types.js";
 import {
@@ -32,6 +33,7 @@ import {
 import { RlsOffsets } from "./RlsOffsets.js";
 import { RlsSetPanel } from "./RlsSetPanel.js";
 import { getLibrarySheet, listLibrarySheets, makeRlsTasks, solveRooms, type LibrarySheet, type LibrarySheetRecord } from "./rlsData.js";
+import { mayLeaveRls } from "./rlsArranged.js";
 import { getState, patchZoneRls, setZoneRlsMode, type ZoneRow } from "./store.js";
 import { watchRoomTasks } from "./taskData.js";
 import { useViewer } from "./useViewer.js";
@@ -94,11 +96,13 @@ export function RlsPanel({ zone, rooms }: { zone: ZoneRow; rooms: readonly Room[
   useEffect(() => {
     if (!active) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && toolFocus === zoneId) setZoneRlsMode(zoneId, false);
+      if (e.key === "Escape" && toolFocus === zoneId && mayLeaveRls(zoneId)) setZoneRlsMode(zoneId, false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [active, toolFocus, zoneId]);
+
+  const pastArea = record ? (previewOf(record, areas)?.boxes.filter((b) => b.clipped).length ?? 0) : 0;
 
   if (!tool) return null;
   const mode = (m: RlsMode) => patchZoneRls(zoneId, { ...tool, mode: m });
@@ -211,7 +215,7 @@ export function RlsPanel({ zone, rooms }: { zone: ZoneRow; rooms: readonly Room[
         <a className="chip" href={`/tasks/?project=${encodeURIComponent(project ?? "")}`}>
           Tasks page
         </a>
-        <button className="chip" title="Leave the RLS tool (Esc)" onClick={() => setZoneRlsMode(zoneId, false)}>
+        <button className="chip" title="Leave the RLS tool (Esc)" onClick={() => mayLeaveRls(zoneId) && setZoneRlsMode(zoneId, false)}>
           Close
         </button>
       </div>
@@ -260,7 +264,7 @@ export function RlsPanel({ zone, rooms }: { zone: ZoneRow; rooms: readonly Room[
         <a className="chip" href={`/tasks/?project=${encodeURIComponent(project ?? "")}`} title="See the tasks and what Revit did with them">
           Tasks page
         </a>
-        <button className="chip" title="Leave the RLS tool (Esc)" onClick={() => setZoneRlsMode(zoneId, false)}>
+        <button className="chip" title="Leave the RLS tool (Esc)" onClick={() => mayLeaveRls(zoneId) && setZoneRlsMode(zoneId, false)}>
           Close
         </button>
       </div>
@@ -268,6 +272,11 @@ export function RlsPanel({ zone, rooms }: { zone: ZoneRow; rooms: readonly Room[
       {record ? (
         <div className="rlsPreview">
           <SheetPreview record={record} layout={areas} compact />
+          {pastArea > 0 ? (
+            <p className="refused">
+              {pastArea} view{pastArea === 1 ? "" : "s"} past the sheet's usable area (outlined in red)
+            </p>
+          ) : null}
         </div>
       ) : null}
     </>

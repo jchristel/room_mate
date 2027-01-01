@@ -22,7 +22,7 @@ import { canDismiss, canResend, confirmText, roomsLabel, shownTasks } from "./mo
 import { Banners, useFading } from "../ui/Banner.js";
 import { pollWhileVisible } from "../ui/poll.js";
 import { discardOk, useUnsavedGuard } from "../ui/unsaved.js";
-import { useSheetLayout } from "../ui/sheet/area.js";
+import { useReadSheetLayout } from "../ui/sheet/area.js";
 import { sheetStatus, type SheetStatus } from "./sheetPreviews.js";
 import type { ProjectRow, Task, TaskState, TaskSummary, ViewportMovesBody, CameraAimsBody } from "./types.js";
 import { message } from "../ui/api.js";
@@ -97,13 +97,13 @@ export function App() {
   // once per version (a task is a record, and `updated_at` moves when it does) and judged by `sheetStatus`. A read
   // already under way is not started again by the next poll, and one that finishes after a project change is dropped.
   const looking = useRef(new Set<string>());
-  const areas = useSheetLayout(projectId);
-  // judged against the usable areas, so looked at again once they are read
-  useEffect(() => setStatus(new Map()), [areas]);
+  // null until read: a task judged before then would be judged against the whole sheet, and not looked at again
+  const read = useReadSheetLayout(projectId);
+  const areas = read ?? undefined;
   const current = useRef<string | null>(null);
   current.current = projectId;
   useEffect(() => {
-    if (!projectId || !rows) return;
+    if (!projectId || !rows || !areas) return;
     const queue = rows.filter(
       (r) => r.state === "queued" && (r.kind === "create_rls" || r.kind === "create_rls_set") && status.get(r.id)?.at !== r.updated_at && !looking.current.has(`${projectId}/${r.id}@${r.updated_at}`),
     );

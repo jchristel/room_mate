@@ -507,13 +507,24 @@ impl SheetLayoutPolicy {
     /// The most an elevation's offset may be: more is a typing mistake.
     pub const MAX_ELEVATION_MM: f64 = 500.0;
 
+    /// A title block is often drawn a little off its A size (426 x 297 for an A3), so a sheet this near takes the size's
+    /// offsets. The same number as `PAPER_TOLERANCE_MM` in `src-js/ui/sheet/area.ts`.
+    pub const PAPER_TOLERANCE_MM: f64 = 10.0;
+
     /// The offsets of a sheet of `size` (`a0`..`a3`) with this paper, `[width, height]` mm, landscape: zeroes when none
     /// are set.
     pub fn sheet_sides(&self, paper_mm: [f64; 2]) -> [f64; 4] {
-        let entry = [(1189.0, self.a0), (841.0, self.a1), (594.0, self.a2), (420.0, self.a3)]
-            .into_iter()
-            .find(|(long, _)| (paper_mm[0].max(paper_mm[1]) - long).abs() < 1.0)
-            .and_then(|(_, o)| o);
+        let [long, short] = [paper_mm[0].max(paper_mm[1]), paper_mm[0].min(paper_mm[1])];
+        let near = |a: f64, b: f64| (a - b).abs() <= Self::PAPER_TOLERANCE_MM;
+        let entry = [
+            ([1189.0, 841.0], self.a0),
+            ([841.0, 594.0], self.a1),
+            ([594.0, 420.0], self.a2),
+            ([420.0, 297.0], self.a3),
+        ]
+        .into_iter()
+        .find(|([l, s], _)| near(long, *l) && near(short, *s))
+        .and_then(|(_, o)| o);
         entry.map_or([0.0; 4], |o| o.sides())
     }
 
@@ -839,5 +850,19 @@ impl AreaPolicy {
             crate::contract::RoomBoundary::Centreline => 0.0,
             crate::contract::RoomBoundary::FinishFace => self.max_wall_thickness,
         }
+    }
+}
+
+#[cfg(test)]
+mod sheet_layout_tests {
+    use super::*;
+
+    #[test]
+    fn a_title_block_a_little_off_its_a_size_takes_that_size_s_offsets() {
+        let a3 = EdgeOffsets { none: false, left: 5.0, right: 60.0, top: 5.0, bottom: 5.0 };
+        let layout = SheetLayoutPolicy { a3: Some(a3), ..SheetLayoutPolicy::default() };
+        assert!((layout.sheet_sides([426.0, 297.0])[1] - 60.0).abs() < 1e-9);
+        assert!(layout.sheet_sides([450.0, 297.0])[1].abs() < 1e-9);
+        assert!(layout.sheet_sides([420.0, 250.0])[1].abs() < 1e-9);
     }
 }

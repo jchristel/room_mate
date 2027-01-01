@@ -454,6 +454,10 @@ checked before anything is made, then one transaction group per task (`duHast...
   template, so a 2D grid can take it to 12, 3, 35 and 5 mm (left, right, top, bottom) on one template and nothing on another; the server cannot
   know, which is what the setting is for. A 3D view is its section box seen along the template's camera (`three_d_paper`), within 1 mm of Revit on
   seven sets. A schedule is still the template's size.
+- **Sheet drawings, after a UX review** (2027-01-02): a sheet within 10 mm of an A size is that size, on both sides of the app (A3 title
+  blocks are drawn 426 x 297); a set composer keeps an arranged layout when rooms change, undoes, and asks before it is left; nothing judges a
+  task against the usable areas before they are read (`useReadSheetLayout`); the arrow keys move views, and neither they nor a drag take one
+  off its paper; set elevations are named by side (N, E, S, W) on both pages.
 
 ## RLS settings: kept in the model, edited in a window
 

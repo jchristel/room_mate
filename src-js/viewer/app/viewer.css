@@ -1120,3 +1120,26 @@
 /* The dividers are drawn thin and taken hold of wider. */
 #regionDrag, #bandDivide, .band-split { position: relative; }
 #regionDrag::before, #bandDivide::before, .band-split::before { content: ""; position: absolute; left: 0; right: 0; top: -4px; bottom: -4px; z-index: 4; }
+
+/* a finding's own fix, and the composer's sheets given height enough to read */
+.rlsFindings .chip { font: inherit; border: 1px solid var(--ink); background: var(--paper); color: var(--ink); padding: 0.1rem 0.4rem; cursor: pointer; }
+.rlsFindings .chip:hover { background: var(--fill); }
+.rlsFindings .fix { list-style: none; margin-top: 0.15rem; }
+.rlsPreview .refused { margin: 0.2rem 0 0; font-size: 0.75rem; color: var(--danger); }
+@media (min-height: 900px) { .rlsComposer { height: 42vh; } }
+
+/* the sheet drawing is sized in pixels: without this the zone grows to hold it, and the bar runs off the window */
+.zone > * { min-width: 0; }
+.zone { grid-template-columns: minmax(0, 1fr); }
+
+/* a zone is a column: its bars take what they need and the plan the rest (as two grid rows, whichever bar came second
+   was stretched to the plan's height) */
+.zone { display: flex; flex-direction: column; }
+.zone > * { flex: none; }
+.zone > .zone-canvas { flex: 1 1 0; }
+@media (max-height: 899px) {
+  .rlsFindings { max-height: 6.8rem; overflow-y: auto; }
+  /* the plan is where rooms are picked: a long list of warnings takes from the sheets before it takes that away */
+  .zone > .rlsComposer { flex: 0 1 28vh; min-height: 7rem; }
+  .zone > .zone-canvas { min-height: 7rem; }
+}

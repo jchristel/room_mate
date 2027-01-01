@@ -20,8 +20,7 @@ import {
   unplace,
   unplaced,
   type Port,
-  type SetPreview,
-} from "./rlsSet.js";
+  type SetPreview, freeSpot, groupedFindings, keepViews } from "./rlsSet.js";
 
 const elev = (room: string, i: number) => ({ room_id: room, marker_index: i, scale: 25, paper_mm: [120, 108] as [number, number], height_mm: 2700 });
 const preview: SetPreview = {
@@ -223,5 +222,28 @@ describe("insideBorder", () => {
 
   it("leaves a view too big for the border alone: too_big says that, not a clamp", () => {
     expect(insideBorder("a1", -40, 100, W, 100, AREAS).x).toBe(-40);
+  });
+});
+
+describe("the composer's lines and keys", () => {
+  it("says the same fault on a sheet once, naming the views", () => {
+    const off = (port: string) => ({ code: "off_sheet" as const, sheet: 0, ports: [port], message: `${port} runs past the usable area of sheet 1` });
+    const [one, ...rest] = groupedFindings([off("a"), off("b"), off("c")]);
+    expect(rest).toEqual([]);
+    expect([one!.message, one!.ports, one!.names?.length, one!.relay]).toEqual(["3 views run past the usable area of sheet 1", ["a", "b", "c"], 3, true]);
+    expect(groupedFindings([off("a")])).toEqual([{ ...off("a"), relay: true }]);
+  });
+
+  it("places a waiting view where it covers nothing", () => {
+    const ports = [box("a", 100, 100), box("b", 100, 100)];
+    const l = { sheets: [[{ port: "a", x: 15, y: 15 }]], leftOut: [] };
+    expect(freeSpot(l, ports, "b", "a1", AREAS)).toEqual({ sheet: 0, x: 115, y: 15 });
+    expect(freeSpot({ sheets: [[]], leftOut: [] }, ports, "b", "a1", AREAS)).toEqual({ sheet: 0, x: 15, y: 15 });
+  });
+
+  it("keeps what is still there where it was put when the rooms change", () => {
+    const l = { sheets: [[{ port: "a", x: 1, y: 2 }, { port: "gone", x: 3, y: 4 }]], leftOut: ["out", "gone2"] };
+    const kept = keepViews(l, [box("a", 1, 1), box("out", 1, 1), box("new", 1, 1)]);
+    expect(kept).toEqual({ sheets: [[{ port: "a", x: 1, y: 2 }]], leftOut: ["out"] });
   });
 });

@@ -8,9 +8,10 @@
 import { elevationInsets, type Insets, type SheetLayoutPolicy } from "../ui/sheet/area.js";
 import type { ViewportInfo } from "../ui/sheet/types.js";
 import type { SheetRecord } from "../library/types.js";
+import { MARKER_SIDE } from "../ui/sheet/area.js";
 import { kindOf, previewOf } from "../ui/sheet/preview.js";
 import { aimed, boxExtent, headingOf, arrowLength, type Aims, type Vec } from "./camera.js";
-import { nearestSheet, originsOf } from "../ui/sheet/canvas.js";
+import { nearestSheet, originsOf, overlapPairs } from "../ui/sheet/canvas.js";
 import { savedCentres, setKey, templateKey, type Centres, type Relocated } from "./saveBodies.js";
 import type { RlsPlan, RlsSetPlan, SetSheetView, Task } from "./types.js";
 
@@ -69,7 +70,7 @@ function setViewport(view: SetSheetView, plan: RlsSetPlan): ViewportInfo {
     vp_type: VP_TYPE[view.kind],
     bounding_box: { min_x: cx - w / 2, min_y: cy - h / 2, max_x: cx + w / 2, max_y: cy + h / 2 },
     centre_point: { x: cx, y: cy },
-    view: { view_scale: scale, marker_index: view.marker_index, ...((view.kind === "schedule" || view.kind === "elevation") && { room_number: plan.rooms.find((r) => r.room_id === view.room_id)?.number }) },
+    view: { view_scale: scale, marker_index: view.marker_index, ...(view.kind === "elevation" && { side: MARKER_SIDE[view.marker_index ?? -1] }), ...((view.kind === "schedule" || view.kind === "elevation") && { room_number: plan.rooms.find((r) => r.room_id === view.room_id)?.number }) },
   } as ViewportInfo;
 }
 
@@ -269,16 +270,22 @@ export interface SheetStatus {
   state: "ok" | "clipping" | "unknown";
   /** Viewports past the edge, over every sheet of the task. */
   clipped: number;
+  /** Pairs of views covering each other, on a set task: the composer warns of the same. */
+  overlaps: number;
 }
 
 export function sheetStatus(task: Task, draft?: Centres, aims?: Aims, to?: Relocated, layout?: SheetLayoutPolicy): SheetStatus {
   let measured = 0;
   let clipped = 0;
+  let overlaps = 0;
   for (const p of taskSheetPreviews(task, draft, aims, to, layout)) {
     const preview = previewOf(p.record, layout);
     if (!preview?.measured) continue;
     measured += 1;
     clipped += preview.boxes.filter((b) => b.clipped).length;
+    // a template's viewports may be drawn over each other on purpose; a set's are laid out by hand here
+    if (task.kind === "create_rls_set")
+      overlaps += overlapPairs(preview.boxes).length;
   }
-  return { state: measured === 0 ? "unknown" : clipped > 0 ? "clipping" : "ok", clipped };
+  return { state: measured === 0 ? "unknown" : clipped + overlaps > 0 ? "clipping" : "ok", clipped, overlaps };
 }

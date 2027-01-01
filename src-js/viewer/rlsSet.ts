@@ -11,7 +11,7 @@
 // longer fits is a finding, never moved for the person.
 
 /** The server's answer, as far as the composer reads it (`service::rls_set::SetPreview`). */
-import { NO_INSETS, usableInsets, type SheetLayoutPolicy } from "../ui/sheet/area.js";
+import { NO_INSETS, usableInsets, type SheetLayoutPolicy, MARKER_SIDE, PAPER_MM, sheetSizeOf, type PaperSize } from "../ui/sheet/area.js";
 
 export interface SetPreview {
   valid: boolean;
@@ -62,28 +62,16 @@ export interface Layout {
   leftOut: string[];
 }
 
-export type PaperSize = "a0" | "a1" | "a2" | "a3";
+export type { PaperSize };
 
-/** ISO A sizes, landscape, mm. */
-export const PAPER_MM: Record<PaperSize, [number, number]> = {
-  a0: [1189, 841],
-  a1: [841, 594],
-  a2: [594, 420],
-  a3: [420, 297],
-};
+export { PAPER_MM };
 
 /** The space the first layout leaves between views. */
 export const GAP_MM = 10;
 
 /** The sheet size a template's measured paper is, or null when it is none of A0..A3 (within 5 mm, either way up). */
 export function sizeOfPaper(mm: { width_mm: number; height_mm: number } | undefined): PaperSize | null {
-  if (!mm) return null;
-  const long = Math.max(mm.width_mm, mm.height_mm);
-  const short = Math.min(mm.width_mm, mm.height_mm);
-  for (const [k, [w, h]] of Object.entries(PAPER_MM) as [PaperSize, [number, number]][]) {
-    if (Math.abs(long - w) <= 5 && Math.abs(short - h) <= 5) return k;
-  }
-  return null;
+  return mm ? sheetSizeOf(mm.width_mm, mm.height_mm) : null;
 }
 
 /** The usable rectangle of a sheet of `size`: its edges' places from the top left corner, paper mm, y down. */
@@ -93,7 +81,6 @@ export function areaOf(size: PaperSize, areas?: SheetLayoutPolicy): { left: numb
   return { left: i.left, top: i.top, right: w - i.right, bottom: h - i.bottom };
 }
 
-const MARKER_SIDE: Record<number, string> = { 0: "W", 2: "N", 4: "E", 6: "S" };
 
 /** The views of a preview, in the order a first layout takes them: the plan, the 3D view, then room by room (the
  *  lead first) its four elevations and its schedule, so a room's views stay together. */
@@ -356,4 +343,57 @@ export function saveBlocked(findings: readonly LayoutFinding[]): string | null {
   const empty = findings.find((f) => f.code === "empty_sheet");
   if (empty) return `${empty.message}: remove it or put a view on it`;
   return null;
+}
+
+/** The findings as the composer lists them: the same fault on one sheet is one line, so a smaller paper does not make a
+ *  wall of them. The views are still named, in `names`. */
+export function groupedFindings(findings: readonly LayoutFinding[]): (LayoutFinding & { names?: string[]; relay?: boolean })[] {
+  const out: (LayoutFinding & { names?: string[]; relay?: boolean })[] = [];
+  const done = new Set<string>();
+  for (const f of findings) {
+    const key = `${f.code}:${f.sheet ?? ""}`;
+    if (done.has(key)) continue;
+    const same = findings.filter((g) => `${g.code}:${g.sheet ?? ""}` === key);
+    if (same.length === 1 || (f.code !== "off_sheet" && f.code !== "overlap" && f.code !== "too_big")) {
+      out.push(...(f.code === "off_sheet" || f.code === "overlap" ? [{ ...f, relay: true }] : same));
+      done.add(key);
+      continue;
+    }
+    const ports = same.flatMap((g) => g.ports);
+    const names = same.map((g) => g.message);
+    const sheet = (f.sheet ?? 0) + 1;
+    const message =
+      f.code === "off_sheet"
+        ? `${same.length} views run past the usable area of sheet ${sheet}`
+        : f.code === "overlap"
+          ? `${same.length} pairs of views overlap on sheet ${sheet}`
+          : `${same.length} views are too big for the paper: choose a larger size, or a library sheet with a smaller scale`;
+    out.push({ ...f, ports, message, names, ...(f.code !== "too_big" && { relay: true }) });
+    done.add(key);
+  }
+  return out;
+}
+
+/** The first place a waiting view fits without covering another, sheet by sheet; the top of the last sheet when none. */
+export function freeSpot(l: Layout, ports: readonly Port[], id: string, size: PaperSize, areas?: SheetLayoutPolicy): { sheet: number; x: number; y: number } {
+  const a = areaOf(size, areas);
+  const byId = new Map(ports.map((p) => [p.id, p]));
+  const v = byId.get(id);
+  const STEP = 5;
+  for (let sheet = 0; v && sheet < l.sheets.length; sheet++) {
+    const taken = (l.sheets[sheet] ?? []).flatMap((p) => {
+      const q = byId.get(p.port);
+      return q ? [{ x: p.x, y: p.y, w: q.w, h: q.h }] : [];
+    });
+    for (let y = a.top; y + v.h <= a.bottom; y += STEP)
+      for (let x = a.left; x + v.w <= a.right; x += STEP)
+        if (!taken.some((q) => x < q.x + q.w && q.x < x + v.w && y < q.y + q.h && q.y < y + v.h)) return { sheet, x, y };
+  }
+  return { sheet: Math.max(0, l.sheets.length - 1), x: a.left, y: a.top };
+}
+
+/** A layout under a changed set of views: those still there stay where they were put, new ones wait to be placed. */
+export function keepViews(l: Layout, ports: readonly Port[]): Layout {
+  const ids = new Set(ports.map((p) => p.id));
+  return { sheets: l.sheets.map((s) => s.filter((p) => ids.has(p.port))), leftOut: l.leftOut.filter((id) => ids.has(id)) };
 }
