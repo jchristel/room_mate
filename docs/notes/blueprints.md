@@ -269,7 +269,7 @@ get wrong:
   - **Results are in the project's plan frame**, so they draw straight onto the plan.
 - **`family_name` and `host` on an FF&E item are read from Revit by `item_facts`**, not from
   duHast: the export carries neither (probed on a large real export). Same footing as the
-  category; absent means unread, never guessed. **Not yet run in Revit.**
+  category; absent means unread, never guessed. **Run in Revit 2027-01-02**: both arrive in a pushed item.
 - **Capture reads the whole project's FF&E** (`assemble_items`, unscoped by storey) and keeps
   the room's items, so on a large real project it costs a few seconds. Narrowing it with a storey scope is the
   obvious fix and has not been needed yet.

@@ -7,7 +7,8 @@ Part of the Roommate strategy docs: [Index](STRATEGY.md) ·
 
 **Open work only.** The stdio MCP server is built and its rationale lives in
 `src/bin/mcp/`'s module header — the tool set, the stderr-only logging rule,
-the `ServiceError` → `McpError` mapping, and why settings tools are read-only.
+the `ServiceError` → `McpError` mapping, and why anything that changes data is off unless the server was started
+with `--allow-upload` or `--allow-writes`.
 Host wiring is in [mcp-host-setup.md](mcp-host-setup.md).
 
 ## Deferred

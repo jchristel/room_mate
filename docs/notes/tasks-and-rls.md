@@ -83,7 +83,7 @@ leaves an empty list out of a task, so the page reads a task back with its lists
   Instance parameters ticked per family are copied onto each new instance (`apply_write._set_parameters`, through duHast
   `set_parameter_without_transaction_wrapper_by_name`, which reads a length in the project's display units as the export wrote it;
   a Yes/No is set as 1 or 0): run in Revit 2026-12-06 (a width parameter); **a Yes/No run in Revit 2026-12-14** (House A WC 01.11, the FIJO-129.13 cupboard: the blueprint stores the values as the text `0`/`1`, not `Yes`/`No`, so the write goes through duHast's integer setter, `int("1")`; a task asking Right Hinge 1 and Handle 0 gave a new instance with Right checked and Handle unchecked, both opposite to the family's defaults; a formula-driven parameter, Left Hinge, is read only and warns, so do not tick one; the first add-back left Right Hinge at its default with no warning, unexplained and not reproduced in two further runs), see `blueprints.md`.
-  A run with warned tasks now ends "completed WITH WARNINGS" (`report.warned`), not "no problems"; that line is not run in Revit.
+  A run with warned tasks now ends "completed WITH WARNINGS" (`report.warned`), not "no problems"; that line was seen in Revit 2027-01-02.
 - **An item task reports the elements it wrote** (2026-12-07; **run in Revit 2026-12-09**, a populate of House A WC 01.11 reported 15 adds): `apply_write._record` collects `{item_id,
   element_id, unique_id, op}` and `TaskWriter` puts them on the verdict only after the transaction group is assimilated, so a rolled
   back or dry run task reports none. The server keeps them on the attempt and reads its ledger from there (`tasks::ledger`).
@@ -228,8 +228,8 @@ target model's frame, mm. The Tasks button's sheet handler reads it (`room_m/rls
   task. Queued only (409 otherwise). A move changes where a viewport goes and never its size. The plug-in asks each item for `centre_mm` (`rls_task._moves`,
   `RlsWriter._place_on`; the schedule's is turned back into the upper left corner from the template box's size). The page's preview is the same
   arithmetic (`sheetPreviews.ts`), and a viewport past the paper marks the task with a warning (`sheetStatus`, judged in the page from each queued sheet
-  task, never stored). The preview sizes the plan, elevations and 3D views for the room (`fitToRoom`); a schedule keeps the template's size. **The plug-in
-  side is not run in Revit, and the drag is not driven in a browser.**
+  task, never stored). The preview sizes the plan, elevations and 3D views for the room (`fitToRoom`); a schedule keeps the template's size. **A moved viewport
+  was run in Revit 2027-01-02; the drag is not driven in a browser.**
 - **A person can aim a queued task's 3D views on the plan** (`POST .../tasks/{id}/cameras`, `task_build::aim_three_ds`, `tasks::replace_three_ds`): the body
   is EVERY heading the task keeps, `{cameras: [{index, direction: [x, y]}]}` (index from 1, a plan heading in the target model's frame; `[]` puts every view back
   to the template's). The server stores `direction` on the `rls.three_ds` entry and works the camera, the walls to hide and the items to see through out AGAIN
@@ -238,7 +238,7 @@ target model's frame, mm. The Tasks button's sheet handler reads it (`room_m/rls
   view turned about the vertical; the plug-in does the same (`apply_geometry.aim_xy`, in `rls_task` after the plan's turn: forward and up). The page draws the
   room, its doors and each camera as an arrow with a grip at each end (`SheetPreview`'s `room` and `onAim`; either grip sets the heading, the arrow is then
   drawn from what the camera looks at, a fixed length back), sizes the 3D viewport for the new heading, and zooms (buttons, or Ctrl/Cmd with the wheel; drag
-  the paper to pan). A server's 3D index is 1-BASED: the preview once matched cameras from 0 and drew none. **The plug-in side is not run in Revit and the grips
+  the paper to pan). A server's 3D index is 1-BASED: the preview once matched cameras from 0 and drew none. **A turned camera was run in Revit 2027-01-02; the grips
   are not driven in a browser.**
 - **Different coarse edge counts are placed by SIDE of the room** (`rls_plan::by_side`), with a finding asking a person to check them. Both rooms
   are taken as the rectangle round them (the target's turned as its plan is), each template view goes to the side it looks at, its marker keeps its
@@ -261,7 +261,7 @@ plan rules keep theirs. The server (`rls_tags`) finds the rule for the way each 
 the plug-in adds it to the item's own point along the NEW view's `RightDirection`/`UpDirection` (`apply_geometry.elevation_head_ft`, `rls_write._elevation_tags`), because the item's height is
 Revit's to read. **Measured from the item's bounding-box CENTRE, not its insertion point** (2026-11-07): the extractor sends each tagged item's `centre` (`sheet_tags.attach_centres`, `tag_codes.centre_reader`), an elevation sample from it is `from_centre`, and so is a rule and the task's tag, which the plug-in adds to the middle of the item's box (`apply_geometry.elevation_reference_ft`). A family that lifts itself by a parameter keeps one insertion point at the level for every height: House A's WC has three towel rails at 900, 1200 and 1500 mm on one point, and the pooled rule stacked all three tags. Old samples are from the point and cannot be converted, so `reduce` uses only the centred samples when there are any; a rule stays from the point until its sheets are pushed again. A plan sample keeps the point (its offsets turn with the facing). The rule's leader (elbow and end, the same offsets) and its orientation (`Horizontal`/`Vertical`, which is how an elevation tag turns; an arbitrary angle is not settable) are applied too. An item an elevation shows and no rule covers stays a candidate, and `items_without_tags` says which: no elevation tag for the
 type code, or one for an item seen the other way. A chosen tag there is still placed along the line only. The tag export carries z (read in duHast `to_data_tag`: `TagHeadPosition` and the element's `Location.Point`, both 3D in mm), for **floor plan and elevation views only**
-(`view_ports_to_data` calls `get_tags_in_view` for those two; a section or 3D view's tags are not exported). **Not run in Revit.** **A nested component is tagged only when the library has a rule for its type code** (2026-11-07, `rls_tags::plan_tags`, `RoomItem::nested`): the task reads the room's items with `ItemScope::with_components`, whatever `[ffe] nested_components` says, because a person may tag a part (House A's WC: the shower rail `HYTP-100` nested in the shower), and that tag is the evidence the part is worth tagging; a part nobody tagged (a handle) is left out entirely, never a candidate nor listed untagged. Tagging a nested element from the plug-in **works in Revit** (2026-11-08). Computing it reads the project's FF&E (seconds on a large real project), so a request
+(`view_ports_to_data` calls `get_tags_in_view` for those two; a section or 3D view's tags are not exported). **Run in Revit 2027-01-02**: every elevation tag checked sat at its rule's offset from the item's box centre. **A nested component is tagged only when the library has a rule for its type code** (2026-11-07, `rls_tags::plan_tags`, `RoomItem::nested`): the task reads the room's items with `ItemScope::with_components`, whatever `[ffe] nested_components` says, because a person may tag a part (House A's WC: the shower rail `HYTP-100` nested in the shower), and that tag is the evidence the part is worth tagging; a part nobody tagged (a handle) is left out entirely, never a candidate nor listed untagged. Tagging a nested element from the plug-in **works in Revit** (2026-11-08). Computing it reads the project's FF&E (seconds on a large real project), so a request
   without `with_tags` skips it. **A create request reads the rooms and FF&E ONCE for all its rooms** (`service::rls_reads`, 2026-11-13): each
   room used to read the rooms about six times and the FF&E twice; measured on a large real project, 200 rooms went from 215 s to 2.4 s with every
   task identical. A new per-room read in `rls_from_sheet_with` goes through `RlsReads`, or that comes back. The tasks page does not show it yet; the plug-in places the plan and elevation tags from it (`rls_task._plan_tags`,
@@ -278,7 +278,7 @@ claimed task `in_progress` for a run that ended. That claim-dispatch-free sequen
 **`room_mate.tasks_unattended(doc, project_id, proceed_with_warnings, say, model_id)`**, the same run for a batch flow (Revit Batch Processor): every queued
 task of `model_id` (default `room_m.model_name.model_id(doc)`; a batch run's detached or renamed copy has another name) is claimed, nobody is asked (`task_session.Unattended`: warned tasks abort unless told to proceed, RLS settings that need
 attention abort the create-RLS tasks and are never edited), the server address is read from `doc` for the run, and saving is the caller's.
-The handlers take a prompts object (`_Asking` for the button), never `forms`. **Not run in Revit.** **A run with a failed or aborted task is not clean** (`task_session.not_done`): each is said as a [FAILED] line and the Result goes red,
+The handlers take a prompts object (`_Asking` for the button), never `forms`. **Run in Revit 2027-01-02.** **A run with a failed or aborted task is not clean** (`task_session.not_done`): each is said as a [FAILED] line and the Result goes red,
 unattended too. **A push the plug-in never sent is not an unreachable server**: both have no status, so a refusal and `ServerNotSet` carry
 `report.NotSent` text and `server_failure` says the reason. **Every step is logged** (`room_m/task_log.py`: `RoomMate\RoomMate.log` in the application data,
 written line by line so the last one says where a run that died silently stopped; one open-append-close per line with no `logging` module or duHast logger (both left a run's log empty on a machine; it says why when it cannot start); it never raises, and does nothing until `tasks_entry` starts it). The sheet handler (`room_m/rls_task.py`
@@ -302,7 +302,7 @@ checked before anything is made, then one transaction group per task (`duHast...
   the model's own frame, the extent of its corners with the box transform applied). When the extractor reads a sheet it turns the box's z range into heights ABOVE THE LEVEL of the
   room the sheet was made for (`section_z_above_floor_mm`, on the 3D view: the first ticked room on the Sheets button, the blueprint's room on the Blueprint button), the level's z being
   the room's own (`utils.rooms.level_z_ft`), never `Level.Elevation`. A new 3D view's box then runs those heights above THIS room's level; its x and y stay the room's bounding box plus
-  `SECTION_MARGIN_MM` (x and y are the plan crop's when the task carries `plan_crop`). A sheet with no room, or exported before, gets the room's box plus the margin all round, as before. **Not run in Revit.**
+  `SECTION_MARGIN_MM` (x and y are the plan crop's when the task carries `plan_crop`). A sheet with no room, or exported before, gets the room's box plus the margin all round, as before. **Run in Revit 2027-01-02**: the new boxes' heights matched their templates on three rooms.
 - **A new 3D view hides the room's own walls that stand between its camera and the middle of the room** (`room_m/view_walls.py`, `rls_write._hide_walls_in_the_way`).
   The camera is where duHast's `view_3d_create` puts it (back along the view direction from the section box's centre); a wall is in the way when the line from it to the
   room's bounding-box centre, **in plan**, crosses one of the room's boundary pieces whose element is a wall (`Room.GetBoundarySegments`). Heights are ignored on purpose (a wall the
@@ -320,7 +320,7 @@ checked before anything is made, then one transaction group per task (`duHast...
   view crop, **mm on paper**, because Revit keeps them in view units so they hold at any scale) ride each view of the sheet export (duHast `view_ports_to_data._get_annotation_crop`, via
   the parameter `VIEWER_ANNOTATION_CROP_ACTIVE` and `ViewCropRegionShapeManager`). A new plan or elevation view gets the same after its own crop is final
   (`rls_write._annotation_crop`, duHast `annotation_crop.set_annotation_crop_without_transaction_wrapper`). A template exported before carries neither and the view keeps Revit's
-  default. The annotation crop cannot be smaller than the view crop (least offset 1/8 inch on paper). The preview does not draw it. **Not run in Revit.**
+  default. The annotation crop cannot be smaller than the view crop (least offset 1/8 inch on paper). The preview does not draw it. **Run in Revit 2027-01-02**: new views had their templates' offsets.
 - **The viewport type is a setting** (`viewport_type`, "Viewport type": the model's viewport element types, e.g. "Title w Line"), optional, applied to the plan, elevation and 3D
   viewports (the schedule is a different kind of sheet item); not set means Revit's default type. **A viewport type has no category** (a collector by category finds none, measured in Revit): they are listed by asking existing viewports for their valid types (`rls_settings.viewport_types`: the union over the first viewport of each kind of view, since what is offered can depend on the view), so a model with no viewport at all lists none. A chosen one the model lacks aborts a task and is flagged by `validate`.
 - **`Level.Elevation` is a SHARED coordinate, not the model's own** (confirmed in Revit on the Rumpus model: `Elevation` 110250 mm, `ProjectElevation` 450 mm, the shared elevation
@@ -378,7 +378,7 @@ checked before anything is made, then one transaction group per task (`duHast...
   centre as before and then turns the view (a failure is a note, the crop stays right but unturned); each 3D view gets the turned direction
   and up (`apply_geometry.turn_xy`, in the planner) and `rotation` for its section box, and its wall search covers the turned box
   (`turned_extent`); a room tag placed by the plan-axes fallback offset turns that offset with the view. A task with no turn passes
-  duHast nothing new. **The turn has not been run in Revit from a task**, only the duHast functions.
+  duHast nothing new. **The turn has been run in Revit from a task** (House A, 2027-01-01: a single room and a set, -31 degrees).
 - **A turn's EXACT angle is read off the walls, never an average or the simplified outline** (2026-12-02, `rls_turn::judge`; it supersedes
   "the pairs' mean difference" above): each room's main direction is the wall direction (modulo a quarter turn, fine segments grouped within
   0.5 degrees) with the most length, counting from a quarter of the boundary. The paired coarse walls still say which quarter and roughly how
@@ -416,7 +416,7 @@ checked before anything is made, then one transaction group per task (`duHast...
   slot numbers count the marker they came from, so the plug-in maps them onto the new marker's `MaximumViewCount`
   (`apply_geometry.marker_slots`): a set's are the server's, of eight; a single room's are the template marker's, whose size no export
   carries, so it is read from how far apart the views look (both directions, four to eight and eight to four). A view facing the wrong way
-  is a note. **Not run in Revit.**
+  is a note. **Run in Revit** for a single room (2027-01-02) and a set (2027-01-01).
   **Save queues ONE `create_rls_set` task** (`service::rls_set_task`, 2026-11-14): the request sends only WHERE (view ids at their top
   left corner); the server re-runs the preview from the same rooms and sheet, so every crop, line and size in the task is its own. A view
   unknown, placed twice (a schedule: twice on one sheet), or neither placed nor left out, and an empty sheet, refuse the task (the layout IS the task); past the paper is
@@ -431,7 +431,7 @@ checked before anything is made, then one transaction group per task (`duHast...
   set has more than one sheet, else an abort); elevations and schedules keep the single-room templates from their own room,
   `{Seq_Counter}` 1-4 within it. The rooms are tagged in the plan where Revit puts a tag; no item tags, and the 3D view hides no
   walls (the single-room rule would hide the walls between the set's rooms). The set's plan left out means no elevations (a
-  marker needs a plan view): a planner warning. **Not run in Revit.**
+  marker needs a plan view): a planner warning. **A set task ran in Revit 2027-01-01**, not with its plan left out.
 - **Each new elevation can get a 2D grid along its bottom** (`elevation_grid`, "Place 2D grid" in the window's Elevation group: a line based detail family, `FamilyPlacementType.CurveBasedDetail`, listed as "Family : Type" by `rls_settings.line_detail_family_names`). It runs from the crop's bottom left corner to its bottom right, so it is as long as the elevation is wide (`rls_write._bottom_edge`), and is placed by duHast's `place_a_line_based_detail_family_instance_in_view`. **It is the sheet's LAST step**, after every tag, and **never stops the sheet**: the whole step and each elevation are their own try, and a failure, a family the model lacks or a duHast too old to have the function is a note (`rls_write._elevation_grids`). A family the model lacks is also a planner warning (`NO_ELEVATION_GRID`) and a settings warning. Not set: no grid. **Run in Revit** (2026-11-08).
 - **An elevation is cropped to the template view's height** (`height_mm`, from the view's crop box, measured up from where the new crop's bottom already is), so a tall neighbouring room does not make it tall; a new 3D view has Crop View on.
 - **What Revit does with an elevation marker, measured (2026-11-01, all of it matters to `rls_write` and duHast).** The marker has NO point (`Location` is the

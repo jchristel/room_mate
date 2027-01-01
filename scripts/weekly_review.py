@@ -359,6 +359,7 @@ def check_mcp_parity(findings: Findings) -> None:
         "/projects/{id}/blueprints/{blueprint}/diff": "diff_blueprint",
         "/projects/{id}/blueprints/{blueprint}/impact": "impact_blueprint",
         "/projects/{id}/room-documents": "list_room_documents",
+        "/projects/{id}/sheet-layout": "get_sheet_layout",
         "/projects/{id}/tasks": "list_tasks",
         "/projects/{id}/tasks/{task}": "get_task",
         "/projects/{id}/tagrules": "list_tag_rules",

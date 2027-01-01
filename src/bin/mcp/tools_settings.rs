@@ -77,4 +77,17 @@ impl RoommateMcp {
     fn list_property_names(&self, Parameters(p): Parameters<ProjectIdParams>) -> Result<CallToolResult, McpError> {
         json_result(&roommate::settings_check::property_names(&self.state, &p.project_id))
     }
+
+    /// The one settings section a route serves on its own (`tasks_api::http_sheet_layout`), read fresh from the
+    /// file that applies to the project, like the other settings tools.
+    #[tool(
+        description = "Get the sheet layout that applies to one project: the usable area of each paper size (a0 to a3) and the room to keep round an elevation, \
+                          as offsets in paper mm. An absent entry is not set (the whole sheet, no room added); \"none\": true says there is no offset. \
+                          Reads the settings file fresh, falling back to the default file when no file declares the id."
+    )]
+    fn get_sheet_layout(&self, Parameters(p): Parameters<ProjectIdParams>) -> Result<CallToolResult, McpError> {
+        let dir = self.projects_dir()?;
+        let (_, settings) = settings_api::resolve_project_file(&dir, &p.project_id).map_err(settings_to_mcp_error)?;
+        json_result(&settings.sheet_layout)
+    }
 }

@@ -157,6 +157,7 @@ pub const TOOL_KINDS: &[(&str, Kind)] = &[
     ("impact_blueprint", Kind::Document),
     ("resolve_project_settings", Kind::Document),
     ("list_property_names", Kind::Document),
+    ("get_sheet_layout", Kind::Document),
     ("suggest_sheets", Kind::Document),
     ("solve_sheets", Kind::Document),
     ("preview_rls", Kind::Document),

@@ -17,7 +17,7 @@ A set's elevations each sit in their own room (marker at its box's centre, floor
 crop as tall as its clear height); the plan and the 3D view are on the lead room's level and in its phase. The rooms
 are tagged in the plan where Revit puts a room tag by default (no tag rules for a set yet). Item tags are not placed.
 
-**Not yet run in Revit.**
+**Run in Revit** (2026-12-20 and 2027-01-01).
 """
 
 from Autodesk.Revit.DB import TransactionGroup, ViewFamily, XYZ

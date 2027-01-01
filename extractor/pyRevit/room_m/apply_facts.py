@@ -12,7 +12,7 @@ cached for the life of one run, because a run is one sitting over one model and 
   `<family name>.rfa` files. A family that is not in the model is looked for there and loaded
   when a task needs it. Unset means the model is the only source.
 
-**Not yet run in Revit.**
+**Run in Revit** (2026-12-06 onwards, by the populate and update tasks).
 """
 
 import os

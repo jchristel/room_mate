@@ -24,7 +24,7 @@ against the same filtered set. An UNSCOPED push passes duHast no new argument (`
 every push that does not choose levels; a scoped one needs the duHast with the filter, which the lock has carried since it was bumped to `b5767658`, duHast release `v1.0.5+net8` (2026-11-08).
 FF&E is filtered on the level the modeller assigned before conversion and on the geometric fallback level after it, so the level an item reports is
 unchanged. Levels are the per-document ids, which each element's own `LevelId` reports (a room's level, a door's host level, a ceiling's host level).
-**Not run in Revit.**
+**Run in Revit** (a level-scoped push, 2027-01-01 and 02).
 
 **Every line of a run's log is marked `[Model #4f2a]`** (`task_log.name_run`, set by `_finishing` and the unattended run): several Revit
 sessions write the one file at once. **The Sheets button reads and sends ten sheets at a time** (`room_m.sheet_run`): reading is minutes, so a
@@ -134,7 +134,7 @@ a blueprint push, a task claim) is `room_m.model_name.model_id(doc)`: the centra
 carries no user name (checked in Revit), and a detached copy must not replace the central model's data. **Never send `doc.Title` as an id again.** Data pushed under a local file's name
 stays under it until `scripts/rename_models.py` is run on the store (server stopped; `docs/REVIT-BUTTONS.md`, "Renaming models already
 pushed"). **A new place that stores a model's name must be one that script rewrites** (a `model_id` or `document_title` key in an authored
-JSON file is; anything else is not). **Not run in Revit.**
+JSON file is; anything else is not). **Run in Revit for a detached model** (2027-01-02); not for a workshared local file.
 
 ## Serving a closed network: how Revit on another computer reaches the server
 
@@ -164,5 +164,4 @@ JSON file is; anything else is not). **Not run in Revit.**
   (the project fetch and `_post_content`, which report `ServerNotSet` as a failed push, never raise): a module constant
   would freeze the address for a pyRevit session that stays open for hours, and `scripts/check_extension.py` fails on a
   literal loopback address anywhere but `server_config.py`. Every run prints which server it used and why
-  (`provenance`); an unreachable one names the URL and the usual causes. Not run in Revit (the extensible-storage
-  read and write are the untested part)
+  (`provenance`); an unreachable one names the URL and the usual causes. An address kept in the model was run in Revit 2027-01-02; the Server button was not

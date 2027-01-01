@@ -10,9 +10,9 @@
 //! `capture_blueprint`, `resolve_blueprint`, `audit_assignment`, `audit_assignment_view`, `blueprint_compliance`, `diff_blueprint`, `impact_blueprint`, `solve_blueprint`, `get_blueprint_bundle`, `list_blueprint_parameters`, `list_sheets`, `get_sheet`,
 //! `get_sheet_elevations`, `suggest_sheets`, `solve_sheets`, `list_assignments`, `list_tasks`, `get_task`,
 //! `preview_rls`, `preview_rls_set`, `list_tag_rules`, `get_tag_rule`, `list_room_documents` --
-//! plus four settings *reads* off `settings_api`'s transport-agnostic core
-//! (`list_project_settings`, `get_project_settings`, `resolve_project_settings`, `list_property_names`)
-//! and the one forwarded mutation (`upload_reference`, below). Eighty-one in
+//! plus five settings *reads* off `settings_api`'s transport-agnostic core
+//! (`list_project_settings`, `get_project_settings`, `resolve_project_settings`, `list_property_names`, `get_sheet_layout`)
+//! and the one forwarded mutation (`upload_reference`, below). Eighty-four in
 //! total (`mcp_bounds::TOOL_KINDS` is the list a test holds the router to; this count had drifted to "forty-two"). "One per existing HTTP read route" was untrue twice: while `/api/settings/resolve/{id}` had no tool,
 //! and until 2026-11-14, when five reads that answer a POST and store nothing (the two RLS previews, the two
 //! solves, a blueprint's bundle) had none, which is the kind of quiet overclaim `scripts/weekly_review.py` exists

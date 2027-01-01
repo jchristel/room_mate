@@ -10,7 +10,8 @@ are made inside the functions that need them, so the pure half (`missing`, `vali
 Revit knows (title blocks, view types, tags ...) for that window. A list that cannot be read is left out,
 not sent empty: the window then says Revit offered no list, which is different from a model that has none.
 
-**Not yet run in Revit.**
+**Run in Revit**: the settings are written, checked against the model's lists and read by tasks (2027-01-02). The window
+over them has not been clicked in a scripted run.
 """
 
 from room_m.textutil import non_blank_text

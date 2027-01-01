@@ -20,12 +20,14 @@ stage stands.
 update tasks adding and moving; copying ticked instance parameters; mirroring on populate; reporting the elements a task wrote
 (the ledger, [room state plan](PLAN-blueprint-room-state.md) section 3; 2026-12-09).
 
-**Built and never run in Revit:** `overwrite_layout`; an update moving or adding a line; a line placed
-on a floor or ceiling face off a level, or into another room; a set of
-rooms (`create_rls_set`).
+**Built and never run in Revit:** an update moving or adding a line; a line placed
+on a floor or ceiling face off a level, or into another room.
+(`overwrite_layout` and a set of rooms, `create_rls_set`, have since been run: the blueprint tests and the room layout sheet tests of
+2027-01-01.)
 
 **Not built:** items on another family's face, a roof or stairs (a task reports them as not placed); a wall's face is built and not run in Revit; retyping an item (dropped 2026-12-23; replacing is a removal plus an add, shown as one step in the impact plan); **removing a ledger-placed item is built (2026-12-10; run in Revit 2026-12-13, House A WC 01.11)**; a mirrored copy (left out on purpose, decision 7);
-view template in the sheet export; for a set of rooms, item tags, hidden walls and the title block's real drawable area.
+view template in the sheet export; for a set of rooms, item tags and hidden walls. (The title block's drawable area is a project setting,
+`[sheet_layout]`, since 2027-01-01; it is typed, not read from the title block.)
 
 **Decided 2026-12-23:** populate and update tasks are made on the blueprints page, not the tasks page (which lists them).
 

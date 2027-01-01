@@ -7,7 +7,7 @@ Working notes: what is expensive to get wrong and impossible to infer from the c
 Built: the observations endpoint, the rules store (`tag_rules`, `tag_rules_api`), MCP reads (`list_tag_rules`,
 `get_tag_rule`), tag rules carried in a task, and the pyRevit side (the sheet read takes tags out of the sheet,
 `room_m/sheet_tags.py`, and `post_tags.py` sends them). The tag classes and their reading from Revit are in duHast
-(`Data/Objects/Collectors/data_tag*.py`, `Revit/Annotation/Export/to_data_tag.py`). **Not run in Revit, and
+(`Data/Objects/Collectors/data_tag*.py`, `Revit/Annotation/Export/to_data_tag.py`). **Tags were read in Revit from a sheet push (2027-01-02), and
 the Tasks button's sheet handler places tags** from the server's tag plan (`rls.tags`), not from these rules directly. Plan decision 24.
 
 - **An item's rule is keyed by the item's TYPE CODE** (plan decision 27): the value of the one type parameter the project
@@ -76,7 +76,7 @@ scale are read: see Tag rules).** Rules that are expensive to get wrong:
   extractor works out one figure from them (`room_figures`: smallest rectangle round all their outlines, summed area and items)
   and sends it as `room_summary`, with the labels in `rooms` and the paper size measured from the title block's bounding box in
   `size_mm` (mm as measured, never snapped to A0..A3). A sheet from a blueprint may still carry a `room` link; the library page no
-  longer sets one. **Not run in Revit.**
+  longer sets one. **Run in Revit 2027-01-02** (20 sheets, without the window).
 - **A sheet stores the outline of the ONE room it was made for** (`room_outline`, 2026-11-19: mm, the sheet's model frame), and every
   transfer reads that, not the room: the elevations, the plan crop and its turn, a bound room tag (`elevation_facing::template_ring`,
   stored outline first, else the `room` link read live). Without it a Sheets-button sheet (no link) and any sheet in another project
@@ -107,7 +107,7 @@ scale are read: see Tag rules).** Rules that are expensive to get wrong:
   finding). An edge is faced when its inward normal points back at the viewer (`square_on` >= 0.1) and part of it lies
   between the line's ends and within the depth; the sheet's model-frame numbers are compared with the room put back
   through the inverse placement. **Occlusion is not judged.** Front-on versus side-on is the same `square_on`
-  (1 front, near 0 side); tag rules do not yet key on it. **Not run in Revit**: the depth is read as minus the crop
+  (1 front, near 0 side); tag rules do not yet key on it. **The depth and far clip are exported by Revit (2027-01-02); which walls an elevation faces has not been checked there**: the depth is read as minus the crop
   box's `Min.Z`. (The marker's own point is read from its view pointers: see Create-RLS.)
 - **The Blueprint button pushes a room and its sheets to `.../blueprints/from-revit`; the Sheets button
   pushes sheets alone to the library.** The Blueprint button sends NO room contents: a rooms or FF&E push
@@ -145,8 +145,8 @@ scale are read: see Tag rules).** Rules that are expensive to get wrong:
   replacing the rule), and a sample already held by another rule moves, so it lives in one. The answer says how many rules read a
   type-code parameter other than the project's (`unused`: `rules_for` carries only the current parameter's).
 - **Neither sheet entry point is in `ENTITY_EXPORTERS`.** They are selection-driven, and the
-  generic run driver has no per-entity choosing step. **Not yet run in Revit**: the pyRevit
-  side was checked for syntax, ASCII and duHast-import closure only.
+  generic run driver has no per-entity choosing step. **Run in Revit without their windows** (2027-01-02): the pyRevit
+  side of the windows themselves was checked for syntax, ASCII and duHast-import closure only.
 
 ## Which rooms have a sheet or a blueprint
 
