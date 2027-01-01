@@ -222,10 +222,13 @@ pub fn audit_content(
         .collect();
     let (mut elements, elsewhere) = room_elements(ffe, &room, parameter, &ledger);
     for e in &mut elements {
-        e.placed_item = ledger
-            .iter()
-            .find(|row| row.is_element(&e.id, e.unique_id.as_deref()))
-            .map(|row| row.item_id.clone());
+        let row = ledger.iter().find(|row| row.is_element(&e.id, e.unique_id.as_deref()));
+        e.placed_item = row.map(|row| row.item_id.clone());
+        e.placed_code = row.and_then(|row| {
+            let items = &blueprint.revision(row.revision)?.content.items;
+            let item = items.iter().find(|i| i.id == row.item_id)?;
+            type_code_of(parameter, &item.type_properties, &item.properties)
+        });
     }
     mark_source_ids(blueprint, &room, &layout, &mut elements);
     mark_gone(state, project, &room, &ledger, &elsewhere, &elements, &mut layout);
@@ -323,6 +326,7 @@ fn room_elements(
             type_properties: (!type_tier.is_empty()).then_some(type_tier),
             properties: (!instance.is_empty()).then_some(instance),
             placed_item: None,
+            placed_code: None,
             source_item: None,
         });
     }

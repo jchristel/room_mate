@@ -53,6 +53,7 @@ from duHast.Data.Utils.data_to_file import build_json_for_file
 from room_m.export_form import level_kwargs
 from room_m import report
 from room_m.utils.generic import (
+    element_id_str,
     elements_in_phase,
 )
 
@@ -168,7 +169,8 @@ def export_model(spec, selected_doc, phase_name, return_value, level_ids=None):
     # filtered push that kept almost nothing from a small model.
     return_value.append_message(
         "{}: {} of {} {} exist in phase '{}'".format(
-            selected_doc.Title, len(allowed_ids), len(collected), spec.plural, phase_name
+            selected_doc.Title, sum(1 for e in collected if element_id_str(e.Id) in allowed_ids), len(collected),
+            spec.plural, phase_name
         )
     )
 

@@ -50,6 +50,7 @@ fn element(id: &str, code: Option<&str>, at: Pt) -> Element {
         mirrored: None,
         properties: None,
         placed_item: None,
+        placed_code: None,
         source_item: None,
         ring: None,
         type_properties: None,
@@ -301,6 +302,21 @@ fn an_element_a_task_placed_for_an_item_the_layout_no_longer_has_is_retired_and_
         of("2").family_name.as_deref(),
         "a removal is called by its family, not '?'"
     );
+}
+
+#[test]
+fn an_element_still_of_the_type_it_was_placed_with_is_the_item_the_blueprint_retyped() {
+    let layout = [item("a", Some("DISPENSER-B"), (0.0, 0.0))];
+    let mut placed = placed_for(element("1", Some("DISPENSER-A"), (900.0, 0.0)), "a");
+    placed.placed_code = Some("DISPENSER-A".to_string());
+    let a = audit(&layout, std::slice::from_ref(&placed), true, &policy());
+    assert_eq!(vec![(VerdictKind::Substituted, Some("a"), Some("1"))], kinds(&a));
+    assert_eq!(Some(PairedBy::Ledger), a.verdicts[0].paired_by);
+
+    // A person changed the type in the room: the element is no longer what was placed, so it is not replaced.
+    placed.placed_code = Some("DISPENSER-C".to_string());
+    let a = audit(&layout, &[placed], true, &policy());
+    assert!(a.verdicts.iter().all(|v| v.paired_by != Some(PairedBy::Ledger)), "{:?}", kinds(&a));
 }
 
 #[test]

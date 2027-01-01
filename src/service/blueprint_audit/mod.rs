@@ -131,6 +131,7 @@ pub fn audit(layout: &[Layout], elements: &[Element], judge_location: bool, poli
     };
 
     if judge_location {
+        retyped(&mut items, &mut found, &mut verdicts);
         match_by_place(&items, &found, policy, &mut verdicts);
         kit_unknown = verdicts.iter().filter(|v| v.kit == Some(KitState::Unknown)).count();
     } else {
@@ -161,6 +162,27 @@ pub fn audit(layout: &[Layout], elements: &[Element], judge_location: bool, poli
         counts,
         verdicts,
     }
+}
+
+/// What a task placed for an item whose type the blueprint has since changed: the element still has the type it was placed
+/// with, so it is that item's, wherever it stands, and an update may replace it. A type a person changed is not this (the
+/// element no longer has the code it was placed with) and is left to the by-place match.
+fn retyped(items: &mut Vec<&Layout>, found: &mut Vec<&Element>, out: &mut Vec<Verdict>) {
+    items.retain(|l| {
+        let Some(j) = found
+            .iter()
+            .position(|e| e.placed_item.as_deref() == Some(&l.id) && e.code == e.placed_code && e.code != l.code)
+        else {
+            return true;
+        };
+        let e = found.remove(j);
+        let mut v = verdict_for_element(VerdictKind::Substituted, e);
+        v.item_id = Some(l.id.clone());
+        v.paired_by = Some(PairedBy::Ledger);
+        v.seen_mm = e.insertion;
+        out.push(v);
+        false
+    });
 }
 
 #[cfg(test)]
