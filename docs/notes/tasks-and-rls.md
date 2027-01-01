@@ -240,7 +240,12 @@ target model's frame, mm. The Tasks button's sheet handler reads it (`room_m/rls
   drawn from what the camera looks at, a fixed length back), sizes the 3D viewport for the new heading, and zooms (buttons, or Ctrl/Cmd with the wheel; drag
   the paper to pan). A server's 3D index is 1-BASED: the preview once matched cameras from 0 and drew none. **The plug-in side is not run in Revit and the grips
   are not driven in a browser.**
-- **Different coarse edge counts place nothing** (the blueprint rule) and say so as a finding; the sheet is still made.
+- **Different coarse edge counts are placed by SIDE of the room** (`rls_plan::by_side`), with a finding asking a person to check them. Both rooms
+  are taken as the rectangle round them (the target's turned as its plan is), each template view goes to the side it looks at, its marker keeps its
+  share of the two sides (moved inside the room when the rectangle's corner is not the room), it spans the side plus the template's overhang and
+  looks 100 mm past it. The room gets the template's number of views, so a recessed wall has none of its own, and in an irregular room a line can
+  cross a notch. Measured on House A: 18 room and template pairs that had no elevations got them; some lines were only 33 to 56% inside the room.
+  Whether wide elevations overlap on the sheet was not checked.
 - `POST /projects/{id}/tasks/rls-preview` is the same read for one room and stores nothing, so a preview is the task. A request
   may override a view's depth (`depths`: `depth_mm`, or `to_wall`).
 - **Tags are a PROTOTYPE** (`service::rls_tags`, `rls.tags` in the task and in the preview). Every item attributed to the room
