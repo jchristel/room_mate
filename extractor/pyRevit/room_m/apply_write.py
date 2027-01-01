@@ -77,10 +77,21 @@ from room_m.utils.rooms import level_z_ft
 MAX_NOTES_PER_KIND = 5
 
 
+def _is_angle(parameter):
+    """Whether a number parameter is an angle, which Revit holds in radians."""
+    from Autodesk.Revit.DB import SpecTypeId
+
+    try:
+        return parameter.Definition.GetDataType().TypeId == SpecTypeId.Angle.TypeId
+    except Exception:
+        return False
+
+
 class TaskWriter(object):
     def __init__(self, doc, facts):
         self.doc = doc
         self.facts = facts
+        self._read_only_said = set()
 
     # -- the one entry point ----------------------------------------------------------------
 
@@ -355,7 +366,7 @@ class TaskWriter(object):
         notes.extend(self._set_parameters(item, instance))
         # a face based instance is mirrored no more than a wall hosted one: neither has been measured
         on_face = kind in (FamilyPlacementType.WorkPlaneBased, FamilyPlacementType.CurveBased)
-        note = self._set_mirrored(item, instance, hosted or on_face)
+        note = self._set_mirrored(item, instance, hosted or on_face, line=kind == FamilyPlacementType.CurveBased)
         if note:
             notes.append(note)
         set_created_phase_without_transaction_wrapper(instance, phase)
@@ -479,8 +490,16 @@ class TaskWriter(object):
                     notes.append("{}: no parameter '{}' to copy the blueprint's value '{}' to".format(label, name, value))
                     continue
                 if parameter.IsReadOnly:
-                    notes.append("{}: parameter '{}' is read only, so the blueprint's value '{}' was not copied".format(
-                        label, name, value))
+                    # once per family and parameter, not once per item: a line's `Length` is read only on every one
+                    note = "'{}': parameter '{}' is read only, so the blueprint's values were not copied".format(
+                        item.get("family_name"), name)
+                    if note not in self._read_only_said:
+                        self._read_only_said.add(note)
+                        notes.append(note)
+                    continue
+                if parameter.StorageType == StorageType.Double and _is_angle(parameter):
+                    # the export writes an angle as Revit holds it (radians); a display-unit write reads it as degrees
+                    parameter.Set(float(value))
                     continue
                 flag = geo.yes_no_value(value)
                 if parameter.StorageType == StorageType.Integer and flag is not None:
@@ -495,14 +514,22 @@ class TaskWriter(object):
                 notes.append("{}: parameter '{}' could not be set to '{}': {}".format(label, name, value, e))
         return notes
 
-    def _set_mirrored(self, item, instance, hosted):
+    def _set_mirrored(self, item, instance, hosted, line=False):
         """Mirror a new instance where its item was captured mirrored (or the reverse), about its own point and
         keeping its facing; return a warning where it is not as captured afterwards, else None. A wall hosted
-        instance is left alone: mirroring one has not been measured."""
+        instance is left alone: mirroring one has not been measured.
+
+        A **line based** one is flipped instead (`flipFacing`): its mirrored state is its face being flipped, and
+        unflipped it stands on the other side of its line, in the wall and in no room (measured 2027-01-01)."""
         label = "'{}' / '{}'".format(item.get("family_name"), item.get("type_name"))
         try:
             if not geo.wants_mirror(item, instance.Mirrored):
                 return None
+            if line and instance.CanFlipFacing:
+                instance.flipFacing()
+                self.doc.Regenerate()
+                if not geo.wants_mirror(item, instance.Mirrored):
+                    return None
             if hosted:
                 return "{} is mirrored the other way from the blueprint: a wall hosted instance is not mirrored".format(label)
             mirror_instance_without_transaction_wrapper(self.doc, instance)

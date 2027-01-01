@@ -394,6 +394,54 @@ fn removal_item(
     }
 }
 
+/// The removal of a retyped item's old element, then the item as the blueprint now has it, as an add. `None` where the
+/// old element cannot be removed (not Items mode, or not read where it stood) or the item is not placed: adding the new
+/// one beside the old is never asked.
+fn replacement_of(
+    verdict: &crate::service::blueprint_audit::Verdict,
+    item_id: &str,
+    mode: UpdateMode,
+    to_model: &super::ToModel,
+    placed: &[TaskItem],
+) -> Option<[TaskItem; 2]> {
+    let mut item = placed.iter().find(|i| i.item_id == item_id)?.clone();
+    let Removal::Remove(old) = removal_of(verdict, item_id, mode, to_model) else {
+        return None;
+    };
+    item.action = Some(ItemAction::Add);
+    Some([*old, item])
+}
+
+/// Say which element a move step moves, and where it stood when the server read it.
+fn aim_move(
+    item: &mut TaskItem,
+    verdict: &crate::service::blueprint_audit::Verdict,
+    to_model: &super::ToModel,
+    near_tolerance_mm: f64,
+) {
+    use crate::service::blueprint_audit::PairedBy;
+    item.element_id = verdict.element_id.clone();
+    item.unique_id = verdict.unique_id.clone();
+    // The origin offset is the family's, so the element's own (measured) is the truest; the blueprint's is the
+    // fallback. Either way the item's MIDDLE stays where the resolver put it.
+    if let Some(origin) = verdict.origin_mm {
+        with_origin(item, Some(origin));
+    }
+    // Where the element's origin was when the server read it: the session moves it only if it is still there.
+    if let Some(seen) = verdict.seen_mm {
+        let (sx, sy) = to_model.point(seen);
+        item.seen_x_mm = Some(sx);
+        item.seen_y_mm = Some(sy);
+    } else {
+        // Nothing to compare with, so the old rule: a pair made by place within the near tolerance of its place;
+        // a pair made by count has no limit (the count named it and the `UniqueId` still guards it).
+        item.reach_mm = match verdict.paired_by {
+            Some(PairedBy::Count | PairedBy::Ledger | PairedBy::SourceId) => None,
+            None => Some(near_tolerance_mm),
+        };
+    }
+}
+
 /// What an update does about one verdict: `Ok(action)`, or `Err(true)` when it is only reported, `Err(false)` when it is
 /// nothing to do. An item a person removed by hand is added again only when this update was asked to.
 fn update_action(
@@ -469,6 +517,17 @@ pub fn update_from_assignment(
             }
             continue;
         }
+        // The blueprint changed the item's type: the element a task placed for it is removed and the new type added.
+        if verdict.kind == VerdictKind::Substituted && verdict.paired_by == Some(PairedBy::Ledger) {
+            match replacement_of(verdict, item_id, params.mode, &to_model, &new.items) {
+                Some(pair) => {
+                    acted += pair.len();
+                    items.extend(pair);
+                }
+                None => reported += 1,
+            }
+            continue;
+        }
         let action = match update_action(verdict.kind, item_id, params) {
             Ok(action) => action,
             Err(is_report) => {
@@ -481,26 +540,7 @@ pub fn update_from_assignment(
         };
         item.action = Some(action);
         if action == ItemAction::Move {
-            item.element_id = verdict.element_id.clone();
-            item.unique_id = verdict.unique_id.clone();
-            // The origin offset is the family's, so the element's own (measured) is the truest; the blueprint's is the
-            // fallback. Either way the item's MIDDLE stays where the resolver put it.
-            if let Some(origin) = verdict.origin_mm {
-                with_origin(&mut item, Some(origin));
-            }
-            // Where the element's origin was when the server read it: the session moves it only if it is still there.
-            if let Some(seen) = verdict.seen_mm {
-                let (sx, sy) = to_model.point(seen);
-                item.seen_x_mm = Some(sx);
-                item.seen_y_mm = Some(sy);
-            } else {
-                // Nothing to compare with, so the old rule: a pair made by place within the near tolerance of its place;
-                // a pair made by count has no limit (the count named it and the `UniqueId` still guards it).
-                item.reach_mm = match verdict.paired_by {
-                    Some(PairedBy::Count | PairedBy::Ledger | PairedBy::SourceId) => None,
-                    None => Some(audited.audit.near_tolerance_mm),
-                };
-            }
+            aim_move(&mut item, verdict, &to_model, audited.audit.near_tolerance_mm);
         }
         acted += 1;
         items.push(item);

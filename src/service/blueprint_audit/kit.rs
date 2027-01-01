@@ -83,6 +83,7 @@ mod tests {
             mirrored: None,
             properties: None,
             placed_item: None,
+            placed_code: None,
             source_item: None,
             ring: None,
             type_properties: None,

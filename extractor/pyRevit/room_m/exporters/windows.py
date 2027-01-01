@@ -40,6 +40,7 @@ usually absent -- is that model being ordinary rather than exceptional.
 """
 
 from duHast.Revit.Windows.Export.to_data_window import get_all_window_data
+from duHast.Revit.Windows.windows import get_window_instances
 from duHast.Revit.Common.level_filter import get_level_id_values, is_on_levels
 from duHast.Revit.Levels.Export.to_data_level_building import get_all_level_data
 from duHast.Data.Objects.Collectors import data_window as dw
@@ -127,6 +128,13 @@ def export_model(selected_doc, phase_name, return_value, level_ids=None, curtain
         placements = opening_placements(selected_doc, phase_name, BuiltInCategory.OST_Windows)
 
         window_data = get_all_window_data(selected_doc, **level_kwargs(level_ids))
+        # duHast drops a window it cannot measure (a family with no solid geometry) without a word
+        wanted = [w for w in get_window_instances(selected_doc)
+                  if level_ids is None or is_on_levels(w, get_level_id_values(level_ids))]
+        if len(window_data) < len(wanted):
+            return_value.append_message(report.say(
+                "{}: {} of {} windows were NOT exported: duHast could not measure them (no solid 3D geometry)".format(
+                    selected_doc.Title, len(wanted) - len(window_data), len(wanted)), report.HELD))
         if curtain:
             panel_data, panel_ids, panel_placements = _curtain_panel_data(
                 selected_doc, phase_name, curtain, level_ids, return_value)

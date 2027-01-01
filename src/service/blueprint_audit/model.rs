@@ -110,6 +110,9 @@ pub struct Element {
     pub properties: Option<Vec<Property>>,
     /// The item of THIS blueprint a task placed this element for (`tasks::ledger`); `None` when no task did.
     pub placed_item: Option<String>,
+    /// That item's type code in the revision the task placed it from. An element that still has it while the item now has
+    /// another was retyped by the blueprint, not by a person.
+    pub placed_code: Option<String>,
     /// Set only when the assignment's room IS a room the blueprint was captured from and this element's id is a layout
     /// item's id: a blueprint item's id is the Revit element id it was captured from, so there the id names the item at
     /// any distance. Never set in another room, where the ids mean nothing. Not a ledger record: nothing is removed on it.
