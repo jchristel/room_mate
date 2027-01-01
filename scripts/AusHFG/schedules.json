@@ -1,0 +1,7907 @@
+[
+ {
+  "hpu": 137,
+  "name": "Mental Health Intensive Care Unit",
+  "configs": [
+   {
+    "name": "12 Beds",
+    "zones": [
+     {
+      "name": "General",
+      "rooms": [
+       [
+        "AIRLE-12",
+        1
+       ],
+       [
+        "RECL-10",
+        1
+       ],
+       [
+        "WAIT-SUB",
+        1
+       ],
+       [
+        "WCAC",
+        1
+       ],
+       [
+        "BPROP",
+        1
+       ],
+       [
+        "BBEV-OP",
+        1
+       ],
+       [
+        "MEET-L-20",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Secure Entry Zone",
+      "rooms": [
+       [
+        "~Police / Ambulance Enclosed Transfer Area|45",
+        1
+       ],
+       [
+        "AIRLE-12",
+        1
+       ],
+       [
+        "~Gun Safe Alcove|2",
+        1
+       ],
+       [
+        "INTV",
+        1
+       ],
+       [
+        "ENS-MH-A",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Consumer Areas",
+      "rooms": [
+       [
+        "1BR-MH-A",
+        11
+       ],
+       [
+        "ENS-MH-A",
+        11
+       ],
+       [
+        "1BR-MH-A",
+        1
+       ],
+       [
+        "ENS-MH-A",
+        1
+       ],
+       [
+        "BHWS-B",
+        2
+       ],
+       [
+        "~Staff / Consumer Interface|14",
+        1
+       ],
+       [
+        "OFF-CLN",
+        1
+       ],
+       [
+        "LAUN-MH",
+        1
+       ],
+       [
+        "DINR",
+        1
+       ],
+       [
+        "BBEV-ENC",
+        1
+       ],
+       [
+        "~Lounge - General / Shared|35",
+        1
+       ],
+       [
+        "~Lounge - Sitting Area|10",
+        2
+       ],
+       [
+        "WAIT-10",
+        2
+       ],
+       [
+        "~Indoor Exercise Room|20",
+        1
+       ],
+       [
+        "~Sensory Modulation Room|12",
+        1
+       ],
+       [
+        "~De-escalation Area|18",
+        1
+       ],
+       [
+        "STPP",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Seclusion Suite \u2010 Optional",
+      "rooms": [
+       [
+        "SECL",
+        1
+       ],
+       [
+        "~Seclusion Access Area|10",
+        1
+       ],
+       [
+        "ENS-MH-A",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Clinical Support",
+      "rooms": [
+       [
+        "INTV",
+        2
+       ],
+       [
+        "CONS",
+        1
+       ],
+       [
+        "MED-14",
+        1
+       ],
+       [
+        "CLN-10",
+        1
+       ],
+       [
+        "BLIN",
+        1
+       ],
+       [
+        "BMT-4",
+        1
+       ],
+       [
+        "~Kitchen|20",
+        1
+       ],
+       [
+        "DTUR-S",
+        1
+       ],
+       [
+        "STGN",
+        1
+       ],
+       [
+        "STEQ-14",
+        1
+       ],
+       [
+        "CLRM-5",
+        1
+       ],
+       [
+        "DISP-10",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Staff Work Areas And Amenities",
+      "rooms": [
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "SRM-15",
+        1
+       ],
+       [
+        "BPROP",
+        1
+       ],
+       [
+        "WCST",
+        2
+       ],
+       [
+        "SHST",
+        1
+       ]
+      ]
+     }
+    ],
+    "left_out": [
+     [
+      "Outdoor Area - General",
+      1
+     ],
+     [
+      "Outdoor Area - De-escalation",
+      1
+     ],
+     [
+      "Outdoor Area - Staff",
+      1
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "hpu": 155,
+  "name": "Ambulatory Care and Community Health",
+  "configs": [
+   {
+    "name": "12 Rooms",
+    "zones": [
+     {
+      "name": "General",
+      "rooms": [
+       [
+        "AIRLE-12",
+        1
+       ],
+       [
+        "RECL-10",
+        1
+       ],
+       [
+        "WAIT-30",
+        1
+       ],
+       [
+        "WAIT-20",
+        1
+       ],
+       [
+        "BWC",
+        1
+       ],
+       [
+        "BWD-1",
+        1
+       ],
+       [
+        "WCPU",
+        1
+       ],
+       [
+        "WCAC",
+        1
+       ],
+       [
+        "PAR",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Patient Areas: Multifunctional Rooms",
+      "rooms": [
+       [
+        "CONS",
+        6
+       ],
+       [
+        "CONS-UN",
+        1
+       ],
+       [
+        "INTV",
+        4
+       ],
+       [
+        "TRMT",
+        1
+       ],
+       [
+        "WCPT",
+        1
+       ],
+       [
+        "BHW",
+        1
+       ],
+       [
+        "CLN-10",
+        1
+       ],
+       [
+        "MED-14",
+        1
+       ],
+       [
+        "OFF-CLN",
+        1
+       ],
+       [
+        "INTV",
+        1
+       ],
+       [
+        "SPECC",
+        1
+       ],
+       [
+        "MEET-L-20",
+        1
+       ],
+       [
+        "~Observation Room|9",
+        1
+       ],
+       [
+        "DTUR-S",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Patient Areas: Medical Day Treatment",
+      "rooms": [
+       [
+        "PBTR-MD",
+        11
+       ],
+       [
+        "PBTR-MD",
+        1
+       ],
+       [
+        "ENS-ST-A1",
+        1
+       ],
+       [
+        "BHWS-B",
+        3
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "SSTN-10",
+        1
+       ],
+       [
+        "CLN-10",
+        1
+       ],
+       [
+        "MED-14",
+        1
+       ],
+       [
+        "DTUR-S",
+        1
+       ],
+       [
+        "WCPT",
+        1
+       ],
+       [
+        "WCAC",
+        1
+       ],
+       [
+        "CONS",
+        1
+       ],
+       [
+        "PROC",
+        1
+       ],
+       [
+        "BES",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Shared Support",
+      "rooms": [
+       [
+        "BBEV-OP",
+        1
+       ],
+       [
+        "BLIN",
+        1
+       ],
+       [
+        "STEQ-14",
+        1
+       ],
+       [
+        "CLRM-5",
+        1
+       ],
+       [
+        "BRES",
+        1
+       ],
+       [
+        "DISP-10",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Staff Areas",
+      "rooms": [
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "MEET-L-15",
+        1
+       ],
+       [
+        "SRM-15",
+        1
+       ],
+       [
+        "BPROP",
+        1
+       ],
+       [
+        "WCST",
+        2
+       ]
+      ]
+     },
+     {
+      "name": "Opioid Treatment - Dosing Unit (optional)",
+      "rooms": [
+       [
+        "WAIT-20",
+        1
+       ],
+       [
+        "~Dosing Area|4",
+        1
+       ],
+       [
+        "~Dispensary|9",
+        1
+       ],
+       [
+        "WCAC",
+        1
+       ],
+       [
+        "MED-14",
+        1
+       ]
+      ]
+     }
+    ],
+    "left_out": []
+   },
+   {
+    "name": "36 Rooms",
+    "zones": [
+     {
+      "name": "General",
+      "rooms": [
+       [
+        "AIRLE-12",
+        1
+       ],
+       [
+        "RECL-10",
+        1
+       ],
+       [
+        "WAIT-30",
+        2
+       ],
+       [
+        "WAIT-20",
+        1
+       ],
+       [
+        "BWC",
+        1
+       ],
+       [
+        "BWD-1",
+        1
+       ],
+       [
+        "WCPU",
+        2
+       ],
+       [
+        "WCAC",
+        1
+       ],
+       [
+        "PAR",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Patient Areas: Multifunctional Rooms",
+      "rooms": [
+       [
+        "CONS",
+        20
+       ],
+       [
+        "CONS-UN",
+        1
+       ],
+       [
+        "INTV",
+        12
+       ],
+       [
+        "TRMT",
+        3
+       ],
+       [
+        "WCPT",
+        2
+       ],
+       [
+        "BHW",
+        1
+       ],
+       [
+        "CLN-10",
+        1
+       ],
+       [
+        "MED-14",
+        1
+       ],
+       [
+        "OFF-CLN",
+        3
+       ],
+       [
+        "INTV",
+        1
+       ],
+       [
+        "SPECC",
+        1
+       ],
+       [
+        "MEET-L-20",
+        1
+       ],
+       [
+        "MEET-L-30",
+        1
+       ],
+       [
+        "~Observation Room|9",
+        1
+       ],
+       [
+        "DTUR-S",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Patient Areas: Medical Day Treatment",
+      "rooms": [
+       [
+        "PBTR-MD",
+        22
+       ],
+       [
+        "PBTR-MD",
+        2
+       ],
+       [
+        "ENS-ST-A1",
+        2
+       ],
+       [
+        "BHWS-B",
+        6
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "SSTN-10",
+        1
+       ],
+       [
+        "CLN-10",
+        1
+       ],
+       [
+        "MED-14",
+        1
+       ],
+       [
+        "DTUR-S",
+        1
+       ],
+       [
+        "WCPT",
+        3
+       ],
+       [
+        "WCAC",
+        1
+       ],
+       [
+        "CONS",
+        1
+       ],
+       [
+        "PROC",
+        1
+       ],
+       [
+        "BES",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Shared Support",
+      "rooms": [
+       [
+        "BBEV-OP",
+        1
+       ],
+       [
+        "BLIN",
+        1
+       ],
+       [
+        "STEQ-14",
+        1
+       ],
+       [
+        "STGN",
+        1
+       ],
+       [
+        "CLRM-5",
+        1
+       ],
+       [
+        "BRES",
+        1
+       ],
+       [
+        "DISP-10",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Staff Areas",
+      "rooms": [
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "MEET-L-15",
+        1
+       ],
+       [
+        "SRM-15",
+        1
+       ],
+       [
+        "BPROP",
+        1
+       ],
+       [
+        "WCST",
+        3
+       ]
+      ]
+     }
+    ],
+    "left_out": []
+   }
+  ]
+ },
+ {
+  "hpu": 170,
+  "name": "Cardiac Investigation Unit",
+  "configs": [
+   {
+    "name": "Standard",
+    "zones": [
+     {
+      "name": "General",
+      "rooms": [
+       [
+        "WAIT-20",
+        1
+       ],
+       [
+        "WCPU",
+        2
+       ],
+       [
+        "WCAC",
+        1
+       ],
+       [
+        "RECL-15",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Cardiac Diagnostic Areas",
+      "rooms": [
+       [
+        "CONS",
+        2
+       ],
+       [
+        "CONS",
+        1
+       ],
+       [
+        "REPR",
+        1
+       ],
+       [
+        "STRT",
+        1
+       ],
+       [
+        "CHPT",
+        1
+       ],
+       [
+        "CHPT-D",
+        1
+       ],
+       [
+        "ULTR-PR",
+        2
+       ],
+       [
+        "ECHO-TOE",
+        1
+       ],
+       [
+        "~Reprocessing Room - High Level Disinfection, Cardiac Diagnostics|12",
+        1
+       ],
+       [
+        "~Reprocessing Room - High Level Disinfection, Ultrasound|7",
+        1
+       ],
+       [
+        "REPR",
+        1
+       ],
+       [
+        "SSTN-10",
+        1
+       ],
+       [
+        "MED-14",
+        1
+       ],
+       [
+        "CLN-10",
+        1
+       ],
+       [
+        "DTUR-S",
+        1
+       ],
+       [
+        "BRES",
+        1
+       ],
+       [
+        "BLIN",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "STEQ-20",
+        1
+       ],
+       [
+        "BWC",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Cardiac Catheter Laboratory Areas",
+      "rooms": [
+       [
+        "CONS",
+        2
+       ],
+       [
+        "CLAB-I",
+        2
+       ],
+       [
+        "CLAB-EP",
+        1
+       ],
+       [
+        "CLCR-I",
+        2
+       ],
+       [
+        "CLCR-EP",
+        1
+       ],
+       [
+        "~Equipment Room - Catheter Laboratory, Interventional|10",
+        2
+       ],
+       [
+        "~Equipment Room - Catheter Laboratory, Electrophysiology Studies|12",
+        1
+       ],
+       [
+        "SCRB-4",
+        3
+       ],
+       [
+        "~Bay - Lead Aprons|1",
+        3
+       ],
+       [
+        "BBW",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "~Store - Sterile Stock|36",
+        1
+       ],
+       [
+        "~Store - Contrast Media|5",
+        1
+       ],
+       [
+        "STEQ-20",
+        1
+       ],
+       [
+        "STGN",
+        1
+       ],
+       [
+        "CLUP-7",
+        1
+       ],
+       [
+        "REPR",
+        1
+       ],
+       [
+        "DISP-10",
+        1
+       ],
+       [
+        "CLRM-5",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Patient Holding And Recovery",
+      "rooms": [
+       [
+        "CHPT",
+        2
+       ],
+       [
+        "CHPT-D",
+        1
+       ],
+       [
+        "~Bay - Property, Patient|2",
+        1
+       ],
+       [
+        "WCPT",
+        2
+       ],
+       [
+        "WCAC",
+        1
+       ],
+       [
+        "ENS-ACC",
+        1
+       ],
+       [
+        "SSTN-14",
+        1
+       ],
+       [
+        "MED-14",
+        1
+       ],
+       [
+        "CLN-10",
+        1
+       ],
+       [
+        "BHWS-B",
+        4
+       ],
+       [
+        "BPATH",
+        1
+       ],
+       [
+        "BPTS",
+        1
+       ],
+       [
+        "BBW",
+        1
+       ],
+       [
+        "BRES",
+        1
+       ],
+       [
+        "BLIN",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "BBEV-OP",
+        1
+       ],
+       [
+        "DTUR-S",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Staff Areas - Workspaces And Amenities",
+      "rooms": [
+       [
+        "MEET-L-15",
+        1
+       ],
+       [
+        "SRM-15",
+        1
+       ],
+       [
+        "WCST",
+        2
+       ],
+       [
+        "CHST-10",
+        1
+       ]
+      ]
+     }
+    ],
+    "left_out": []
+   }
+  ]
+ },
+ {
+  "hpu": 190,
+  "name": "Sterilising Services Unit",
+  "configs": [
+   {
+    "name": "2 Operating Rooms",
+    "zones": [
+     {
+      "name": "General",
+      "rooms": [
+       [
+        "OFF-S9",
+        1
+       ],
+       [
+        "~Receiving Area|195",
+        1
+       ],
+       [
+        "DISP-8",
+        1
+       ],
+       [
+        "CLRM-5",
+        1
+       ],
+       [
+        "~Washer Disinfectors|35",
+        1
+       ],
+       [
+        "~Inspection, Assembly and Packaging (IAP)|220",
+        1
+       ],
+       [
+        "~Sterilizers|30",
+        1
+       ],
+       [
+        "STGN",
+        1
+       ],
+       [
+        "CLRM-5",
+        1
+       ],
+       [
+        "~Sterilizer Unloading and Cooling Area|190",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Support Areas",
+      "rooms": [
+       [
+        "~Store - Chemical Dosing|10",
+        1
+       ],
+       [
+        "~Store - Deboxing and Consumables|40",
+        1
+       ],
+       [
+        "~ID Station|10",
+        1
+       ]
+      ]
+     }
+    ],
+    "left_out": []
+   },
+   {
+    "name": "10 Operating Rooms",
+    "zones": [
+     {
+      "name": "General",
+      "rooms": [
+       [
+        "OFF-S9",
+        1
+       ],
+       [
+        "~Loan Sets Room|70",
+        1
+       ],
+       [
+        "~Receiving Area|195",
+        1
+       ],
+       [
+        "DISP-8",
+        1
+       ],
+       [
+        "CLRM-5",
+        1
+       ],
+       [
+        "~Washer Disinfectors|35",
+        1
+       ],
+       [
+        "~Trolley Wash|30",
+        1
+       ],
+       [
+        "~Inspection, Assembly and Packaging (IAP)|220",
+        1
+       ],
+       [
+        "~Sterilizers|30",
+        1
+       ],
+       [
+        "STGN",
+        1
+       ],
+       [
+        "CLRM-5",
+        1
+       ],
+       [
+        "~Sterilizer Unloading and Cooling Area|190",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Support Areas",
+      "rooms": [
+       [
+        "~Store - Chemical Dosing|10",
+        1
+       ],
+       [
+        "~Store - Deboxing and Consumables|40",
+        1
+       ],
+       [
+        "~ID Station|10",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Staff Areas",
+      "rooms": [
+       [
+        "CHST-10",
+        2
+       ],
+       [
+        "SRM-15",
+        1
+       ],
+       [
+        "MEET-L-15",
+        1
+       ]
+      ]
+     }
+    ],
+    "left_out": []
+   },
+   {
+    "name": "20 Operating Rooms",
+    "zones": [
+     {
+      "name": "General",
+      "rooms": [
+       [
+        "OFF-S9",
+        1
+       ],
+       [
+        "~Loan Sets Room|70",
+        1
+       ],
+       [
+        "~Receiving Area|195",
+        1
+       ],
+       [
+        "DISP-8",
+        1
+       ],
+       [
+        "CLRM-5",
+        1
+       ],
+       [
+        "~Washer Disinfectors|35",
+        1
+       ],
+       [
+        "~Trolley Wash|30",
+        1
+       ],
+       [
+        "~Inspection, Assembly and Packaging (IAP)|220",
+        1
+       ],
+       [
+        "~Sterilizers|30",
+        1
+       ],
+       [
+        "STGN",
+        1
+       ],
+       [
+        "CLRM-5",
+        1
+       ],
+       [
+        "~Sterilizer Unloading and Cooling Area|190",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Support Areas",
+      "rooms": [
+       [
+        "~Store - Chemical Dosing|10",
+        1
+       ],
+       [
+        "~Store - Deboxing and Consumables|40",
+        1
+       ],
+       [
+        "~ID Station|10",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Staff Areas",
+      "rooms": [
+       [
+        "CHST-10",
+        2
+       ],
+       [
+        "SRM-15",
+        1
+       ],
+       [
+        "MEET-L-15",
+        1
+       ]
+      ]
+     }
+    ],
+    "left_out": []
+   },
+   {
+    "name": "Endoscope 1-2 Rooms",
+    "zones": [
+     {
+      "name": "General",
+      "rooms": [
+       [
+        "~Endoscope Reprocessing - Dirty|17",
+        1
+       ],
+       [
+        "~Automated Flexible Endoscope Reprocessors (AFERs)|8",
+        1
+       ],
+       [
+        "~Endoscope Reprocessing - Clean|14",
+        1
+       ],
+       [
+        "~Endoscope Reprocessing - Storage (CESC or equivalent system)|8",
+        1
+       ],
+       [
+        "~Store - Chemicals|4",
+        1
+       ]
+      ]
+     }
+    ],
+    "left_out": []
+   },
+   {
+    "name": "Endoscope 4 Rooms",
+    "zones": [
+     {
+      "name": "General",
+      "rooms": [
+       [
+        "~Endoscope Reprocessing - Dirty|17",
+        1
+       ],
+       [
+        "~Automated Flexible Endoscope Reprocessors (AFERs)|8",
+        1
+       ],
+       [
+        "~Endoscope Reprocessing - Clean|14",
+        1
+       ],
+       [
+        "~Endoscope Reprocessing - Storage (CESC or equivalent system)|8",
+        1
+       ],
+       [
+        "~Store - Chemicals|4",
+        1
+       ]
+      ]
+     }
+    ],
+    "left_out": []
+   }
+  ]
+ },
+ {
+  "hpu": 260,
+  "name": "Cardiac Care Unit",
+  "configs": [
+   {
+    "name": "12 Beds Dedicated",
+    "zones": [
+     {
+      "name": "General",
+      "rooms": [
+       [
+        "1BR-SP-B",
+        11
+       ],
+       [
+        "1BR-IS-N1",
+        1
+       ],
+       [
+        "ANRM",
+        1
+       ],
+       [
+        "ENS-ST-A1",
+        10
+       ],
+       [
+        "ENS-BA",
+        1
+       ],
+       [
+        "ENS-ACC",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Clinical Support Areas",
+      "rooms": [
+       [
+        "SSTN-14",
+        1
+       ],
+       [
+        "~Staff Station - Decentralised|5",
+        1
+       ],
+       [
+        "OFF-CLN",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "PROC",
+        1
+       ],
+       [
+        "CLN-10",
+        1
+       ],
+       [
+        "MED-14",
+        1
+       ],
+       [
+        "DTUR-12",
+        1
+       ],
+       [
+        "BBEV-OP",
+        1
+       ],
+       [
+        "BMT-4",
+        1
+       ],
+       [
+        "BHWS-B",
+        2
+       ],
+       [
+        "BPATH",
+        1
+       ],
+       [
+        "BLIN",
+        1
+       ],
+       [
+        "BMEQ",
+        2
+       ],
+       [
+        "BPTS",
+        1
+       ],
+       [
+        "BRES",
+        1
+       ],
+       [
+        "CLRM-5",
+        1
+       ],
+       [
+        "DISP-10",
+        1
+       ],
+       [
+        "INTV",
+        1
+       ],
+       [
+        "STEQ-14",
+        1
+       ],
+       [
+        "STGN",
+        1
+       ],
+       [
+        "LNPT-10",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Staff Areas And Amenities",
+      "rooms": [
+       [
+        "MEET-L-15",
+        1
+       ],
+       [
+        "BPROP",
+        1
+       ],
+       [
+        "SRM-15",
+        1
+       ],
+       [
+        "WCST",
+        1
+       ]
+      ]
+     }
+    ],
+    "left_out": []
+   },
+   {
+    "name": "6 Beds in Inpatient Unit",
+    "zones": [
+     {
+      "name": "General",
+      "rooms": [
+       [
+        "1BR-SP-B",
+        5
+       ],
+       [
+        "1BR-ST-A1",
+        6
+       ],
+       [
+        "2BR-ST-A1",
+        8
+       ],
+       [
+        "1BR-IS-N1",
+        1
+       ],
+       [
+        "ANRM",
+        1
+       ],
+       [
+        "ENS-ST-A1",
+        18
+       ],
+       [
+        "ENS-BA",
+        1
+       ],
+       [
+        "ENS-ACC",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Clinical Support Areas",
+      "rooms": [
+       [
+        "SSTN-14",
+        1
+       ],
+       [
+        "~Staff Station - Decentralised|5",
+        2
+       ],
+       [
+        "OFF-CLN",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "PROC",
+        1
+       ],
+       [
+        "CLN-10",
+        1
+       ],
+       [
+        "MED-14",
+        1
+       ],
+       [
+        "DTUR-12",
+        1
+       ],
+       [
+        "BBEV-OP",
+        1
+       ],
+       [
+        "BMT-4",
+        1
+       ],
+       [
+        "BHWS-B",
+        4
+       ],
+       [
+        "BPATH",
+        1
+       ],
+       [
+        "BLIN",
+        2
+       ],
+       [
+        "BMEQ",
+        3
+       ],
+       [
+        "BPTS",
+        1
+       ],
+       [
+        "BRES",
+        1
+       ],
+       [
+        "CLRM-5",
+        1
+       ],
+       [
+        "DISP-10",
+        1
+       ],
+       [
+        "INTV",
+        1
+       ],
+       [
+        "STEQ-14",
+        1
+       ],
+       [
+        "STGN",
+        1
+       ],
+       [
+        "LNPT-10",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Staff Areas And Amenities",
+      "rooms": [
+       [
+        "MEET-L-15",
+        1
+       ],
+       [
+        "BPROP",
+        1
+       ],
+       [
+        "SRM-15",
+        1
+       ],
+       [
+        "WCST",
+        2
+       ]
+      ]
+     }
+    ],
+    "left_out": []
+   }
+  ]
+ },
+ {
+  "hpu": 270,
+  "name": "Day Surgery and Procedure Unit",
+  "configs": [
+   {
+    "name": "1 Procedure 1 Operating",
+    "zones": [
+     {
+      "name": "General",
+      "rooms": [
+       [
+        "WAIT-10",
+        1
+       ],
+       [
+        "WCPU",
+        1
+       ],
+       [
+        "WCAC",
+        1
+       ],
+       [
+        "RECL-10",
+        1
+       ],
+       [
+        "STPS-8",
+        1
+       ],
+       [
+        "STFS-10",
+        1
+       ],
+       [
+        "OFF-CLN",
+        1
+       ],
+       [
+        "INTV",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Patient Preparation And Holding",
+      "rooms": [
+       [
+        "INTV",
+        1
+       ],
+       [
+        "CHPT",
+        1
+       ],
+       [
+        "CHPT-D",
+        1
+       ],
+       [
+        "WCPT",
+        1
+       ],
+       [
+        "ENS-ACC",
+        1
+       ],
+       [
+        "~Property Bay - Patient|3",
+        1
+       ],
+       [
+        "PBTR-H-6",
+        4
+       ],
+       [
+        "SSTN-10",
+        1
+       ],
+       [
+        "BHWS-B",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Procedure Rooms",
+      "rooms": [
+       [
+        "ENPR",
+        1
+       ],
+       [
+        "~Endoscope Reprocessing - Dirty|13",
+        1
+       ],
+       [
+        "~Automated Flexible Endoscope Reprocessors (AFERs)|4",
+        1
+       ],
+       [
+        "~Endoscope Reprocssing - Clean|8",
+        1
+       ],
+       [
+        "~Endoscope Reprocessing - Storage (CESC or equivalent system)|4",
+        1
+       ],
+       [
+        "~Store - Chemicals|2",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Operating Rooms",
+      "rooms": [
+       [
+        "ORGN (PP-STH)",
+        1
+       ],
+       [
+        "ANAE-16",
+        1
+       ],
+       [
+        "SCRB-4",
+        1
+       ],
+       [
+        "CLUP-10",
+        1
+       ],
+       [
+        "~Exit Bay|12",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Recovery Areas",
+      "rooms": [
+       [
+        "SSTN-10",
+        1
+       ],
+       [
+        "1BR-H-12",
+        1
+       ],
+       [
+        "PBTR-RS1",
+        4
+       ],
+       [
+        "PBTR-H-6",
+        6
+       ],
+       [
+        "BHWS-B",
+        4
+       ],
+       [
+        "BBEV-OP",
+        1
+       ],
+       [
+        "BLIN",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "~Recovery Stage 3 / Discharge Lounge|4",
+        4
+       ]
+      ]
+     },
+     {
+      "name": "Clinical Support",
+      "rooms": [
+       [
+        "BLIN",
+        1
+       ],
+       [
+        "STSS-20",
+        1
+       ],
+       [
+        "CLN-10",
+        1
+       ],
+       [
+        "STGN",
+        1
+       ],
+       [
+        "STEQ-14",
+        1
+       ],
+       [
+        "BMEQ",
+        2
+       ],
+       [
+        "CLN-MED-20",
+        1
+       ],
+       [
+        "~Dirty Utility / Disposal Room|14",
+        1
+       ],
+       [
+        "BRES",
+        1
+       ],
+       [
+        "CLRM-5",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Staff Areas",
+      "rooms": [
+       [
+        "MEET-L-20",
+        1
+       ],
+       [
+        "SRM-15",
+        1
+       ],
+       [
+        "CHST-10",
+        1
+       ],
+       [
+        "CHST-10",
+        1
+       ]
+      ]
+     }
+    ],
+    "left_out": []
+   },
+   {
+    "name": "2 Procedure 2 Operating",
+    "zones": [
+     {
+      "name": "General",
+      "rooms": [
+       [
+        "WAIT-10",
+        1
+       ],
+       [
+        "WCPU",
+        2
+       ],
+       [
+        "WCAC",
+        1
+       ],
+       [
+        "RECL-10",
+        1
+       ],
+       [
+        "STPS-8",
+        1
+       ],
+       [
+        "STFS-10",
+        1
+       ],
+       [
+        "OFF-CLN",
+        1
+       ],
+       [
+        "INTV",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Patient Preparation And Holding",
+      "rooms": [
+       [
+        "INTV",
+        1
+       ],
+       [
+        "CONS",
+        1
+       ],
+       [
+        "CHPT",
+        3
+       ],
+       [
+        "CHPT-D",
+        1
+       ],
+       [
+        "WCPT",
+        1
+       ],
+       [
+        "ENS-ACC",
+        1
+       ],
+       [
+        "~Property Bay - Patient|3",
+        1
+       ],
+       [
+        "PBTR-H-6",
+        8
+       ],
+       [
+        "SSTN-10",
+        1
+       ],
+       [
+        "BHWS-B",
+        2
+       ]
+      ]
+     },
+     {
+      "name": "Procedure Rooms",
+      "rooms": [
+       [
+        "ENPR",
+        2
+       ],
+       [
+        "~Endoscope Reprocessing - Dirty|13",
+        1
+       ],
+       [
+        "~Automated Flexible Endoscope Reprocessors (AFERs)|4",
+        1
+       ],
+       [
+        "~Endoscope Reprocssing - Clean|8",
+        1
+       ],
+       [
+        "~Endoscope Reprocessing - Storage (CESC or equivalent system)|4",
+        1
+       ],
+       [
+        "~Store - Chemicals|2",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Operating Rooms",
+      "rooms": [
+       [
+        "ORGN (PP-STH)",
+        2
+       ],
+       [
+        "ANAE-16",
+        2
+       ],
+       [
+        "SCRB-4",
+        2
+       ],
+       [
+        "CLUP-10",
+        1
+       ],
+       [
+        "~Exit Bay|12",
+        2
+       ]
+      ]
+     },
+     {
+      "name": "Recovery Areas",
+      "rooms": [
+       [
+        "SSTN-10",
+        1
+       ],
+       [
+        "1BR-H-12",
+        2
+       ],
+       [
+        "PBTR-RS1",
+        8
+       ],
+       [
+        "PBTR-H-6",
+        12
+       ],
+       [
+        "BHWS-B",
+        6
+       ],
+       [
+        "BBEV-OP",
+        1
+       ],
+       [
+        "BLIN",
+        2
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "~Recovery Stage 3 / Discharge Lounge|4",
+        8
+       ],
+       [
+        "INTV",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Clinical Support",
+      "rooms": [
+       [
+        "BLIN",
+        2
+       ],
+       [
+        "STSS-20",
+        1
+       ],
+       [
+        "CLN-10",
+        1
+       ],
+       [
+        "STGN",
+        1
+       ],
+       [
+        "STEQ-14",
+        1
+       ],
+       [
+        "BMEQ",
+        4
+       ],
+       [
+        "CLN-MED-20",
+        1
+       ],
+       [
+        "~Dirty Utility / Disposal Room|14",
+        1
+       ],
+       [
+        "BRES",
+        1
+       ],
+       [
+        "~Biomedical Workroom|10",
+        1
+       ],
+       [
+        "CLRM-5",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Staff Areas",
+      "rooms": [
+       [
+        "MEET-L-20",
+        1
+       ],
+       [
+        "SRM-15",
+        1
+       ],
+       [
+        "CHST-10",
+        1
+       ],
+       [
+        "CHST-10",
+        1
+       ]
+      ]
+     }
+    ],
+    "left_out": []
+   }
+  ]
+ },
+ {
+  "hpu": 280,
+  "name": "Oral Health Unit",
+  "configs": [
+   {
+    "name": "2 Chairs",
+    "zones": [
+     {
+      "name": "General",
+      "rooms": [
+       [
+        "AIRLE-12",
+        1
+       ],
+       [
+        "RECL-10",
+        1
+       ],
+       [
+        "~Bay - Storage|2",
+        1
+       ],
+       [
+        "WAIT-10",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Treatment Areas",
+      "rooms": [
+       [
+        "DENSR-1",
+        1
+       ],
+       [
+        "~Dental Surgery, Large|16",
+        1
+       ],
+       [
+        "BHW",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Dental Rmd Reprocessing - Option 1: On-site",
+      "rooms": [
+       [
+        "DTUR-12",
+        1
+       ],
+       [
+        "DTUR-12",
+        1
+       ],
+       [
+        "STSS-20",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Dental Rmd Reprocessing - Option 2: Off-site",
+      "rooms": [
+       [
+        "DTUR-12",
+        1
+       ],
+       [
+        "STSS-20",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Support Areas",
+      "rooms": [
+       [
+        "DEN-MLB",
+        1
+       ],
+       [
+        "STGN",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Staff Areas",
+      "rooms": [
+       [
+        "BBEV-OP",
+        1
+       ],
+       [
+        "BPROP",
+        1
+       ],
+       [
+        "WCST",
+        1
+       ]
+      ]
+     }
+    ],
+    "left_out": []
+   },
+   {
+    "name": "4 Chairs",
+    "zones": [
+     {
+      "name": "General",
+      "rooms": [
+       [
+        "AIRLE-12",
+        1
+       ],
+       [
+        "RECL-10",
+        1
+       ],
+       [
+        "~Bay - Storage|2",
+        1
+       ],
+       [
+        "WAIT-10",
+        1
+       ],
+       [
+        "WAIT-20",
+        1
+       ],
+       [
+        "BWC",
+        1
+       ],
+       [
+        "WCPU",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Treatment Areas",
+      "rooms": [
+       [
+        "DENSR-1",
+        3
+       ],
+       [
+        "~Dental Surgery, Large|16",
+        1
+       ],
+       [
+        "BHW",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "BRES",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Support Areas",
+      "rooms": [
+       [
+        "OPG",
+        1
+       ],
+       [
+        "DEN-MLB",
+        1
+       ],
+       [
+        "DISP-10",
+        1
+       ],
+       [
+        "STGN",
+        1
+       ],
+       [
+        "CLRM-5",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Staff Areas",
+      "rooms": [
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "MEET-L-15",
+        1
+       ],
+       [
+        "SRM-15",
+        1
+       ],
+       [
+        "BPROP",
+        1
+       ],
+       [
+        "SHST",
+        1
+       ],
+       [
+        "WCST",
+        1
+       ]
+      ]
+     }
+    ],
+    "left_out": []
+   },
+   {
+    "name": "12 Chairs",
+    "zones": [
+     {
+      "name": "General",
+      "rooms": [
+       [
+        "AIRLE-12",
+        1
+       ],
+       [
+        "RECL-10",
+        1
+       ],
+       [
+        "~Bay - Storage|2",
+        1
+       ],
+       [
+        "WAIT-10",
+        1
+       ],
+       [
+        "WAIT-20",
+        1
+       ],
+       [
+        "BWC",
+        1
+       ],
+       [
+        "WCPU",
+        1
+       ],
+       [
+        "WCAC",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Treatment Areas",
+      "rooms": [
+       [
+        "DENSR-1",
+        10
+       ],
+       [
+        "~Dental Surgery, Large|16",
+        2
+       ],
+       [
+        "CONS",
+        1
+       ],
+       [
+        "BHW",
+        1
+       ],
+       [
+        "BMEQ",
+        2
+       ],
+       [
+        "BRES",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Support Areas",
+      "rooms": [
+       [
+        "OPG",
+        1
+       ],
+       [
+        "DEN-MLB",
+        1
+       ],
+       [
+        "DISP-10",
+        1
+       ],
+       [
+        "STGN",
+        1
+       ],
+       [
+        "CLRM-5",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Staff Areas",
+      "rooms": [
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "MEET-L-15",
+        1
+       ],
+       [
+        "SRM-15",
+        1
+       ],
+       [
+        "BPROP",
+        1
+       ],
+       [
+        "SHST",
+        1
+       ],
+       [
+        "WCST",
+        3
+       ]
+      ]
+     }
+    ],
+    "left_out": []
+   }
+  ]
+ },
+ {
+  "hpu": 540,
+  "name": "Paediatric and Adolescent Unit",
+  "configs": [
+   {
+    "name": "2 Rooms",
+    "zones": [
+     {
+      "name": "Ambulatory Care - Patient Areas",
+      "rooms": [
+       [
+        "CONS",
+        1
+       ],
+       [
+        "CONS-UN",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Inpatient Areas",
+      "rooms": [
+       [
+        "1BR-ST-A1",
+        3
+       ],
+       [
+        "1BR-IS-N1",
+        1
+       ],
+       [
+        "ANRM",
+        1
+       ],
+       [
+        "2BR-ST-A1",
+        1
+       ],
+       [
+        "ENS-ST-A1",
+        4
+       ],
+       [
+        "ENS-ACC",
+        1
+       ],
+       [
+        "BHWS-B",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Inpatient Areas - Child Specific Space",
+      "rooms": [
+       [
+        "~Play Room|35",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Inpatient Areas - Adolescent Specific Space",
+      "rooms": [
+       [
+        "~Recreation Room|35",
+        1
+       ],
+       [
+        "~Quiet Study Room|15",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Clinical Support Areas",
+      "rooms": [
+       [
+        "~Bathroom - Paediatric|16",
+        1
+       ],
+       [
+        "BLIN",
+        1
+       ],
+       [
+        "STEQ-20",
+        1
+       ],
+       [
+        "~Family Lounge|22",
+        1
+       ]
+      ]
+     }
+    ],
+    "left_out": []
+   },
+   {
+    "name": "5 Rooms 2 Day Spaces",
+    "zones": [
+     {
+      "name": "General",
+      "rooms": [
+       [
+        "RECL-10",
+        1
+       ],
+       [
+        "WAIT-10",
+        1
+       ],
+       [
+        "WAIT-20",
+        1
+       ],
+       [
+        "WCAC",
+        1
+       ],
+       [
+        "WCPU",
+        1
+       ],
+       [
+        "PAR",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Ambulatory Care - Patient Areas",
+      "rooms": [
+       [
+        "PBTR-H-9",
+        1
+       ],
+       [
+        "~1 Bed Room - Holding|15",
+        1
+       ],
+       [
+        "ENS-ST-A1",
+        1
+       ],
+       [
+        "CONS",
+        3
+       ],
+       [
+        "CONS-UN",
+        1
+       ],
+       [
+        "INTV",
+        1
+       ],
+       [
+        "BLIN",
+        1
+       ],
+       [
+        "BHWS-B",
+        1
+       ],
+       [
+        "DTUR-S",
+        1
+       ],
+       [
+        "SSTN-10",
+        1
+       ],
+       [
+        "CLN-10",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Inpatient Areas",
+      "rooms": [
+       [
+        "1BR-ST-A1",
+        7
+       ],
+       [
+        "1BR-IS-N1",
+        1
+       ],
+       [
+        "ANRM",
+        1
+       ],
+       [
+        "2BR-ST-A1",
+        2
+       ],
+       [
+        "ENS-ST-A1",
+        9
+       ],
+       [
+        "ENS-ACC",
+        1
+       ],
+       [
+        "BHWS-B",
+        2
+       ]
+      ]
+     },
+     {
+      "name": "Inpatient Areas - Child Specific Space",
+      "rooms": [
+       [
+        "~Play Room|35",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Inpatient Areas - Adolescent Specific Space",
+      "rooms": [
+       [
+        "~Recreation Room|35",
+        1
+       ],
+       [
+        "~Quiet Study Room|15",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Clinical Support Areas",
+      "rooms": [
+       [
+        "~Bathroom - Paediatric|16",
+        1
+       ],
+       [
+        "BLIN",
+        1
+       ],
+       [
+        "BRES",
+        2
+       ],
+       [
+        "BPTS",
+        1
+       ],
+       [
+        "PTRY",
+        1
+       ],
+       [
+        "BMT-4",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "~Milk Preparation & Storage|10",
+        1
+       ],
+       [
+        "SSTN-14",
+        1
+       ],
+       [
+        "OFF-CLN",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "CLN-10",
+        1
+       ],
+       [
+        "MED-14",
+        1
+       ],
+       [
+        "PROC",
+        1
+       ],
+       [
+        "DTUR-12",
+        1
+       ],
+       [
+        "DISP-10",
+        1
+       ],
+       [
+        "INTV",
+        1
+       ],
+       [
+        "~Therapy / Multipurpose Room|20",
+        1
+       ],
+       [
+        "STEQ-20",
+        1
+       ],
+       [
+        "STEQ-20",
+        1
+       ],
+       [
+        "STGN",
+        1
+       ],
+       [
+        "CLRM-5",
+        1
+       ],
+       [
+        "~Family Lounge|22",
+        1
+       ],
+       [
+        "BBEV-OP",
+        1
+       ],
+       [
+        "OVES",
+        1
+       ],
+       [
+        "LAUN-PT",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Staff Areas",
+      "rooms": [
+       [
+        "MEET-L-20",
+        1
+       ],
+       [
+        "SRM-15",
+        1
+       ],
+       [
+        "BPROP",
+        1
+       ],
+       [
+        "WCST",
+        2
+       ],
+       [
+        "SHST",
+        1
+       ]
+      ]
+     }
+    ],
+    "left_out": []
+   },
+   {
+    "name": "7 Rooms 4 Day Spaces",
+    "zones": [
+     {
+      "name": "General",
+      "rooms": [
+       [
+        "RECL-10",
+        1
+       ],
+       [
+        "WAIT-10",
+        1
+       ],
+       [
+        "WAIT-20",
+        1
+       ],
+       [
+        "WCAC",
+        1
+       ],
+       [
+        "WCPU",
+        1
+       ],
+       [
+        "PAR",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Ambulatory Care - Patient Areas",
+      "rooms": [
+       [
+        "PBTR-H-9",
+        3
+       ],
+       [
+        "~1 Bed Room - Holding|15",
+        1
+       ],
+       [
+        "ENS-ST-A1",
+        2
+       ],
+       [
+        "CONS",
+        5
+       ],
+       [
+        "CONS-UN",
+        1
+       ],
+       [
+        "INTV",
+        1
+       ],
+       [
+        "BLIN",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "BHWS-B",
+        1
+       ],
+       [
+        "DTUR-S",
+        1
+       ],
+       [
+        "SSTN-10",
+        1
+       ],
+       [
+        "CLN-10",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Inpatient Areas",
+      "rooms": [
+       [
+        "1BR-ST-A1",
+        15
+       ],
+       [
+        "1BR-IS-N1",
+        1
+       ],
+       [
+        "ANRM",
+        1
+       ],
+       [
+        "2BR-ST-A1",
+        4
+       ],
+       [
+        "ENS-ST-A1",
+        19
+       ],
+       [
+        "ENS-ACC",
+        1
+       ],
+       [
+        "BHWS-B",
+        4
+       ]
+      ]
+     },
+     {
+      "name": "Inpatient Areas - Child Specific Space",
+      "rooms": [
+       [
+        "~Play Room|35",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Inpatient Areas - Adolescent Specific Space",
+      "rooms": [
+       [
+        "~Recreation Room|35",
+        1
+       ],
+       [
+        "~Quiet Study Room|15",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Clinical Support Areas",
+      "rooms": [
+       [
+        "~Bathroom - Paediatric|16",
+        1
+       ],
+       [
+        "BLIN",
+        2
+       ],
+       [
+        "BRES",
+        2
+       ],
+       [
+        "BPTS",
+        1
+       ],
+       [
+        "PTRY",
+        1
+       ],
+       [
+        "BMT-4",
+        1
+       ],
+       [
+        "BMEQ",
+        2
+       ],
+       [
+        "~Milk Preparation & Storage|10",
+        1
+       ],
+       [
+        "SSTN-14",
+        2
+       ],
+       [
+        "OFF-CLN",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "CLN-10",
+        1
+       ],
+       [
+        "MED-14",
+        1
+       ],
+       [
+        "PROC",
+        1
+       ],
+       [
+        "DTUR-12",
+        1
+       ],
+       [
+        "DISP-10",
+        1
+       ],
+       [
+        "INTV",
+        1
+       ],
+       [
+        "~Therapy / Multipurpose Room|20",
+        1
+       ],
+       [
+        "STEQ-20",
+        1
+       ],
+       [
+        "STEQ-20",
+        1
+       ],
+       [
+        "STGN",
+        1
+       ],
+       [
+        "CLRM-5",
+        1
+       ],
+       [
+        "~Family Lounge|22",
+        1
+       ],
+       [
+        "BBEV-OP",
+        1
+       ],
+       [
+        "OVES",
+        1
+       ],
+       [
+        "LAUN-PT",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Staff Areas",
+      "rooms": [
+       [
+        "MEET-L-20",
+        1
+       ],
+       [
+        "SRM-15",
+        1
+       ],
+       [
+        "BPROP",
+        1
+       ],
+       [
+        "WCST",
+        2
+       ],
+       [
+        "SHST",
+        1
+       ]
+      ]
+     }
+    ],
+    "left_out": []
+   }
+  ]
+ },
+ {
+  "hpu": 550,
+  "name": "Pathology Unit",
+  "configs": [
+   {
+    "name": "Specimen Collection",
+    "zones": [
+     {
+      "name": "General",
+      "rooms": [
+       [
+        "WAIT-10",
+        1
+       ],
+       [
+        "RECL-10",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "SPECC",
+        2
+       ],
+       [
+        "BHWS-B",
+        1
+       ],
+       [
+        "~Specimen Collection Room|12",
+        1
+       ],
+       [
+        "WCPT",
+        1
+       ],
+       [
+        "CLN-10",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "BPTS",
+        1
+       ],
+       [
+        "BPATH",
+        1
+       ],
+       [
+        "BLIN",
+        1
+       ],
+       [
+        "CLUP-7",
+        1
+       ]
+      ]
+     }
+    ],
+    "left_out": []
+   },
+   {
+    "name": "Laboratory Scenario 1",
+    "zones": [
+     {
+      "name": "General",
+      "rooms": [
+       [
+        "RECL-12",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Laboratories",
+      "rooms": [
+       [
+        "~Laboratory - Core|240",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Support Areas",
+      "rooms": [
+       [
+        "~Store - Cool Room / Refrigerators/ Freezers|20",
+        1
+       ],
+       [
+        "CLN-10",
+        1
+       ],
+       [
+        "~Store - Flammable Liquids|5",
+        1
+       ],
+       [
+        "AHBBF",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Staff Areas",
+      "rooms": [
+       [
+        "OFF-S9",
+        1
+       ],
+       [
+        "BBEV-OP",
+        1
+       ]
+      ]
+     }
+    ],
+    "left_out": []
+   },
+   {
+    "name": "Laboratory Scenario 2",
+    "zones": [
+     {
+      "name": "General",
+      "rooms": [
+       [
+        "RECL-12",
+        1
+       ],
+       [
+        "~Pre-Analytical Zone|35",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Laboratories",
+      "rooms": [
+       [
+        "~Laboratory - Core|240",
+        1
+       ],
+       [
+        "~Laboratory - Microbiology|100",
+        1
+       ],
+       [
+        "~Laboratory - Anatomical Pathology|200",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Support Areas",
+      "rooms": [
+       [
+        "~Store - Cool Room / Refrigerators/ Freezers|20",
+        1
+       ],
+       [
+        "CLN-10",
+        1
+       ],
+       [
+        "STGN",
+        1
+       ],
+       [
+        "~Store - Flammable Liquids|5",
+        1
+       ],
+       [
+        "CLUP-7",
+        1
+       ],
+       [
+        "CLRM-5",
+        1
+       ],
+       [
+        "DISP-8",
+        1
+       ],
+       [
+        "AHBBF",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Staff Areas",
+      "rooms": [
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "MEET-L-15",
+        1
+       ],
+       [
+        "SRM-15",
+        1
+       ],
+       [
+        "BPROP",
+        1
+       ],
+       [
+        "SHST",
+        1
+       ],
+       [
+        "WCST",
+        2
+       ]
+      ]
+     }
+    ],
+    "left_out": []
+   },
+   {
+    "name": "Laboratory Scenario 3",
+    "zones": [
+     {
+      "name": "General",
+      "rooms": [
+       [
+        "RECL-12",
+        1
+       ],
+       [
+        "~Pre-Analytical Zone|35",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Laboratories",
+      "rooms": [
+       [
+        "~Laboratory - Core|240",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Support Areas",
+      "rooms": [
+       [
+        "~Store - Cool Room / Refrigerators/ Freezers|20",
+        1
+       ],
+       [
+        "CLN-10",
+        1
+       ],
+       [
+        "STGN",
+        1
+       ],
+       [
+        "~Store - Flammable Liquids|5",
+        1
+       ],
+       [
+        "CLUP-7",
+        1
+       ],
+       [
+        "CLRM-5",
+        1
+       ],
+       [
+        "DISP-8",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Staff Areas",
+      "rooms": [
+       [
+        "MEET-L-15",
+        1
+       ],
+       [
+        "MEET-L-30",
+        1
+       ],
+       [
+        "SRM-15",
+        1
+       ],
+       [
+        "BPROP",
+        1
+       ],
+       [
+        "SHST",
+        1
+       ],
+       [
+        "WCST",
+        4
+       ]
+      ]
+     }
+    ],
+    "left_out": []
+   }
+  ]
+ },
+ {
+  "hpu": 610,
+  "name": "Subacute Care Unit",
+  "configs": [
+   {
+    "name": "Rehabilitation 24 Beds",
+    "zones": [
+     {
+      "name": "General",
+      "rooms": [
+       [
+        "1BR-ST-A1",
+        8
+       ],
+       [
+        "1BR-IS-N1",
+        1
+       ],
+       [
+        "ANRM",
+        1
+       ],
+       [
+        "1BR-BA",
+        1
+       ],
+       [
+        "1BR-SP-A1",
+        2
+       ],
+       [
+        "2BR-ST-A1",
+        4
+       ],
+       [
+        "4BR-ST",
+        1
+       ],
+       [
+        "~Independent Assessment Suite|25",
+        1
+       ],
+       [
+        "ENS-ST-A1",
+        15
+       ],
+       [
+        "ENS-BA",
+        1
+       ],
+       [
+        "ENS-SP",
+        1
+       ],
+       [
+        "ENS-ACC",
+        1
+       ],
+       [
+        "BATH",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Inpatient Areas \u2013 Shared / Communal",
+      "rooms": [
+       [
+        "WAIT-20",
+        1
+       ],
+       [
+        "~Dining/ Recreation Room(s)|36",
+        1
+       ],
+       [
+        "BBEV-OP",
+        1
+       ],
+       [
+        "BMT-4",
+        1
+       ],
+       [
+        "WCAC",
+        1
+       ],
+       [
+        "LAUN-PT",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Clinical Support",
+      "rooms": [
+       [
+        "BHWS-B",
+        2
+       ],
+       [
+        "SSTN-14",
+        1
+       ],
+       [
+        "SSTN-10",
+        1
+       ],
+       [
+        "OFF-CLN",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "MEET-L-20",
+        1
+       ],
+       [
+        "INTV",
+        1
+       ],
+       [
+        "MED-14",
+        1
+       ],
+       [
+        "CLN-10",
+        1
+       ],
+       [
+        "DTUR-12",
+        1
+       ],
+       [
+        "DISP-10",
+        1
+       ],
+       [
+        "BLIN",
+        2
+       ],
+       [
+        "BMEQ",
+        2
+       ],
+       [
+        "BRES",
+        1
+       ],
+       [
+        "STEQ-20",
+        1
+       ],
+       [
+        "CLRM-5",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Staff Areas \u2013 Work Areas And Amenities",
+      "rooms": [
+       [
+        "SRM-15",
+        1
+       ],
+       [
+        "WCST",
+        2
+       ],
+       [
+        "BPROP",
+        1
+       ],
+       [
+        "SHST",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Therapy Space",
+      "rooms": [
+       [
+        "GYAH-ID",
+        1
+       ],
+       [
+        "GYAH-GP",
+        1
+       ],
+       [
+        "STEQ-14",
+        1
+       ],
+       [
+        "~Occupational Therapy Room|28",
+        1
+       ],
+       [
+        "STEQ-14",
+        1
+       ],
+       [
+        "~Splinting Room|16",
+        1
+       ],
+       [
+        "ADLB",
+        1
+       ],
+       [
+        "ADLK",
+        1
+       ],
+       [
+        "ADLL",
+        1
+       ],
+       [
+        "WCPT",
+        1
+       ]
+      ]
+     }
+    ],
+    "left_out": [
+     [
+      "Outdoor Space(s)",
+      1
+     ]
+    ]
+   },
+   {
+    "name": "Older Peoples Health 24 Beds",
+    "zones": [
+     {
+      "name": "General",
+      "rooms": [
+       [
+        "1BR-ST-A1",
+        8
+       ],
+       [
+        "1BR-IS-N1",
+        1
+       ],
+       [
+        "ANRM",
+        1
+       ],
+       [
+        "1BR-BA",
+        1
+       ],
+       [
+        "1BR-SP-A1",
+        2
+       ],
+       [
+        "2BR-ST-A1",
+        6
+       ],
+       [
+        "~Independent Assessment Suite|25",
+        1
+       ],
+       [
+        "ENS-ST-A1",
+        15
+       ],
+       [
+        "ENS-BA",
+        1
+       ],
+       [
+        "ENS-SP",
+        1
+       ],
+       [
+        "ENS-ACC",
+        1
+       ],
+       [
+        "BATH",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Inpatient Areas \u2013 Shared / Communal",
+      "rooms": [
+       [
+        "WAIT-20",
+        1
+       ],
+       [
+        "~Dining/ Recreation Room(s)|36",
+        1
+       ],
+       [
+        "BBEV-OP",
+        1
+       ],
+       [
+        "BMT-4",
+        1
+       ],
+       [
+        "WCAC",
+        1
+       ],
+       [
+        "LAUN-PT",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Clinical Support",
+      "rooms": [
+       [
+        "BHWS-B",
+        2
+       ],
+       [
+        "SSTN-14",
+        1
+       ],
+       [
+        "SSTN-10",
+        1
+       ],
+       [
+        "OFF-CLN",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "MEET-L-20",
+        1
+       ],
+       [
+        "INTV",
+        1
+       ],
+       [
+        "MED-14",
+        1
+       ],
+       [
+        "CLN-10",
+        1
+       ],
+       [
+        "DTUR-12",
+        1
+       ],
+       [
+        "DISP-10",
+        1
+       ],
+       [
+        "BLIN",
+        2
+       ],
+       [
+        "BMEQ",
+        2
+       ],
+       [
+        "BRES",
+        1
+       ],
+       [
+        "STEQ-20",
+        1
+       ],
+       [
+        "CLRM-5",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Staff Areas \u2013 Office Space And Amenities",
+      "rooms": [
+       [
+        "SRM-15",
+        1
+       ],
+       [
+        "WCST",
+        2
+       ],
+       [
+        "BPROP",
+        1
+       ],
+       [
+        "SHST",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Therapy Space",
+      "rooms": [
+       [
+        "GYAH-GP",
+        1
+       ],
+       [
+        "ADLB",
+        1
+       ],
+       [
+        "ADLK",
+        1
+       ],
+       [
+        "ADLL",
+        1
+       ],
+       [
+        "STEQ-14",
+        1
+       ],
+       [
+        "WCPT",
+        1
+       ]
+      ]
+     }
+    ],
+    "left_out": [
+     [
+      "Outdoor Space(s)",
+      1
+     ]
+    ]
+   },
+   {
+    "name": "Palliative Care 20 Beds",
+    "zones": [
+     {
+      "name": "General",
+      "rooms": [
+       [
+        "WAIT-10",
+        1
+       ],
+       [
+        "RECL-10",
+        1
+       ],
+       [
+        "WCAC",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Inpatient Areas \u2013 Bed Rooms",
+      "rooms": [
+       [
+        "1BR-SP-A1",
+        17
+       ],
+       [
+        "1BR-SP-A1",
+        1
+       ],
+       [
+        "ANRM",
+        1
+       ],
+       [
+        "2BR-ST-A1",
+        1
+       ],
+       [
+        "ENS-SP",
+        18
+       ],
+       [
+        "ENS-BA",
+        1
+       ],
+       [
+        "ENS-ACC",
+        1
+       ],
+       [
+        "BATH",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Inpatient Areas \u2013 Shared",
+      "rooms": [
+       [
+        "WAIT-20",
+        1
+       ],
+       [
+        "WAIT-20",
+        1
+       ],
+       [
+        "~Dining / Recreation Room|20",
+        1
+       ],
+       [
+        "BBEV-OP",
+        1
+       ],
+       [
+        "BMT-4",
+        1
+       ],
+       [
+        "~Kitchen|15",
+        1
+       ],
+       [
+        "WCAC",
+        1
+       ],
+       [
+        "SHST",
+        1
+       ],
+       [
+        "LAUN-PT",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Clinical Support",
+      "rooms": [
+       [
+        "BHWS-B",
+        4
+       ],
+       [
+        "SSTN-14",
+        1
+       ],
+       [
+        "~Decentralised Staff Workstation|2",
+        1
+       ],
+       [
+        "OFF-CLN",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "MEET-L-20",
+        1
+       ],
+       [
+        "INTV",
+        1
+       ],
+       [
+        "MED-14",
+        1
+       ],
+       [
+        "CLN-10",
+        1
+       ],
+       [
+        "DTUR-12",
+        1
+       ],
+       [
+        "DISP-10",
+        1
+       ],
+       [
+        "BLIN",
+        2
+       ],
+       [
+        "BMEQ",
+        2
+       ],
+       [
+        "BRES",
+        1
+       ],
+       [
+        "~Bay - Flowers, Enclosed|4",
+        1
+       ],
+       [
+        "STEQ-20",
+        1
+       ],
+       [
+        "CLRM-5",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Staff Areas \u2013 Office Space And Amenities",
+      "rooms": [
+       [
+        "SRM-15",
+        1
+       ],
+       [
+        "WCST",
+        2
+       ],
+       [
+        "BPROP",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Therapy Spaces",
+      "rooms": [
+       [
+        "~Indoor Exercise Room|15",
+        1
+       ],
+       [
+        "~Multipurpose Therapy Room|15",
+        1
+       ],
+       [
+        "WCPT",
+        1
+       ]
+      ]
+     }
+    ],
+    "left_out": [
+     [
+      "Outdoor Space",
+      1
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "hpu": 620,
+  "name": "Renal Dialysis Unit",
+  "configs": [
+   {
+    "name": "Satellite 10 Chairs",
+    "zones": [
+     {
+      "name": "General",
+      "rooms": [
+       [
+        "WAIT-10",
+        1
+       ],
+       [
+        "MEET-L-15",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "WCPU",
+        2
+       ]
+      ]
+     },
+     {
+      "name": "Treatment Areas",
+      "rooms": [
+       [
+        "BHW",
+        1
+       ],
+       [
+        "SSTN-10",
+        1
+       ],
+       [
+        "BPTS",
+        1
+       ],
+       [
+        "PBTR-RD-A",
+        9
+       ],
+       [
+        "PBTR-RD-A",
+        1
+       ],
+       [
+        "BHWS-B",
+        3
+       ],
+       [
+        "~Bay - PPE|0.5",
+        1
+       ],
+       [
+        "ENS-ACC",
+        1
+       ],
+       [
+        "ENS-ST-A1",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Support Areas",
+      "rooms": [
+       [
+        "CLN-10",
+        1
+       ],
+       [
+        "MED-14",
+        1
+       ],
+       [
+        "BLIN",
+        1
+       ],
+       [
+        "BRES",
+        1
+       ],
+       [
+        "BMEQ",
+        2
+       ],
+       [
+        "BBEV-OP",
+        1
+       ],
+       [
+        "DTUR-S",
+        1
+       ],
+       [
+        "STBK-20",
+        1
+       ],
+       [
+        "STEQ-14",
+        1
+       ],
+       [
+        "STEQ-14",
+        1
+       ],
+       [
+        "~Disposal Bay / Room|5",
+        1
+       ],
+       [
+        "CLRM-5",
+        1
+       ],
+       [
+        "~Bay - Storage|2",
+        1
+       ],
+       [
+        "~Reprocessing Room - High Level Disinfection|9",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Staff Areas",
+      "rooms": [
+       [
+        "SRM-15",
+        1
+       ],
+       [
+        "WCST",
+        1
+       ],
+       [
+        "BPROP",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Entry, Reception And Waiting Areas",
+      "rooms": [
+       [
+        "RECL-10",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "CONS",
+        1
+       ],
+       [
+        "INTV",
+        1
+       ],
+       [
+        "TRMT",
+        1
+       ],
+       [
+        "WCAC",
+        1
+       ]
+      ]
+     }
+    ],
+    "left_out": []
+   },
+   {
+    "name": "Satellite 20 Chairs",
+    "zones": [
+     {
+      "name": "General",
+      "rooms": [
+       [
+        "WAIT-10",
+        1
+       ],
+       [
+        "MEET-L-15",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "WCPU",
+        3
+       ]
+      ]
+     },
+     {
+      "name": "Treatment Areas",
+      "rooms": [
+       [
+        "BHW",
+        1
+       ],
+       [
+        "SSTN-10",
+        2
+       ],
+       [
+        "BPTS",
+        1
+       ],
+       [
+        "PBTR-RD-A",
+        18
+       ],
+       [
+        "PBTR-RD-A",
+        2
+       ],
+       [
+        "BHWS-B",
+        5
+       ],
+       [
+        "~Bay - PPE|0.5",
+        1
+       ],
+       [
+        "WCAC",
+        1
+       ],
+       [
+        "ENS-ACC",
+        1
+       ],
+       [
+        "ENS-ST-A1",
+        2
+       ]
+      ]
+     },
+     {
+      "name": "Support Areas",
+      "rooms": [
+       [
+        "CLN-10",
+        1
+       ],
+       [
+        "MED-14",
+        1
+       ],
+       [
+        "BLIN",
+        2
+       ],
+       [
+        "BRES",
+        1
+       ],
+       [
+        "BMEQ",
+        2
+       ],
+       [
+        "BBEV-OP",
+        1
+       ],
+       [
+        "DTUR-S",
+        1
+       ],
+       [
+        "STBK-20",
+        1
+       ],
+       [
+        "STEQ-14",
+        1
+       ],
+       [
+        "STEQ-14",
+        1
+       ],
+       [
+        "~Disposal Bay / Room|5",
+        1
+       ],
+       [
+        "CLRM-5",
+        1
+       ],
+       [
+        "~Bay - Storage|2",
+        1
+       ],
+       [
+        "~Reprocessing Room - High Level Disinfection|9",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Staff Areas",
+      "rooms": [
+       [
+        "SRM-15",
+        1
+       ],
+       [
+        "WCST",
+        2
+       ],
+       [
+        "BPROP",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Entry, Reception And Waiting Areas",
+      "rooms": [
+       [
+        "RECL-10",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "CONS",
+        1
+       ],
+       [
+        "INTV",
+        1
+       ],
+       [
+        "TRMT",
+        1
+       ],
+       [
+        "WCAC",
+        2
+       ]
+      ]
+     }
+    ],
+    "left_out": []
+   },
+   {
+    "name": "In-Centre 6 Chairs",
+    "zones": [
+     {
+      "name": "General",
+      "rooms": [
+       [
+        "WAIT-10",
+        1
+       ],
+       [
+        "MEET-L-15",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "WCPU",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Treatment Areas",
+      "rooms": [
+       [
+        "BHW",
+        1
+       ],
+       [
+        "SSTN-10",
+        1
+       ],
+       [
+        "BPTS",
+        1
+       ],
+       [
+        "PBTR-RD-A",
+        5
+       ],
+       [
+        "PBTR-RD-A",
+        1
+       ],
+       [
+        "BHWS-B",
+        2
+       ],
+       [
+        "~Bay - PPE|0.5",
+        1
+       ],
+       [
+        "ENS-ACC",
+        1
+       ],
+       [
+        "PBTR-RD-A",
+        1
+       ],
+       [
+        "ENS-ST-A1",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Support Areas",
+      "rooms": [
+       [
+        "CLN-10",
+        1
+       ],
+       [
+        "MED-14",
+        1
+       ],
+       [
+        "BLIN",
+        1
+       ],
+       [
+        "BRES",
+        1
+       ],
+       [
+        "BMEQ",
+        2
+       ],
+       [
+        "BBEV-OP",
+        1
+       ],
+       [
+        "DTUR-S",
+        1
+       ],
+       [
+        "STBK-20",
+        1
+       ],
+       [
+        "STEQ-14",
+        1
+       ],
+       [
+        "STEQ-14",
+        1
+       ],
+       [
+        "~Disposal Bay / Room|5",
+        1
+       ],
+       [
+        "CLRM-5",
+        1
+       ],
+       [
+        "~Bay - Storage|2",
+        1
+       ],
+       [
+        "~Reprocessing Room - High Level Disinfection|9",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Staff Areas",
+      "rooms": [
+       [
+        "SRM-15",
+        1
+       ],
+       [
+        "WCST",
+        1
+       ],
+       [
+        "BPROP",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Entry, Reception And Waiting Areas",
+      "rooms": [
+       [
+        "RECL-10",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "CONS",
+        1
+       ],
+       [
+        "INTV",
+        1
+       ],
+       [
+        "TRMT",
+        1
+       ],
+       [
+        "WCAC",
+        1
+       ]
+      ]
+     }
+    ],
+    "left_out": []
+   },
+   {
+    "name": "In-Centre 12 Chairs",
+    "zones": [
+     {
+      "name": "General",
+      "rooms": [
+       [
+        "WAIT-10",
+        1
+       ],
+       [
+        "MEET-L-15",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "WCPU",
+        2
+       ]
+      ]
+     },
+     {
+      "name": "Treatment Areas",
+      "rooms": [
+       [
+        "BHW",
+        1
+       ],
+       [
+        "SSTN-10",
+        1
+       ],
+       [
+        "BPTS",
+        1
+       ],
+       [
+        "PBTR-RD-A",
+        10
+       ],
+       [
+        "PBTR-RD-A",
+        2
+       ],
+       [
+        "BHWS-B",
+        3
+       ],
+       [
+        "~Bay - PPE|0.5",
+        1
+       ],
+       [
+        "WCAC",
+        1
+       ],
+       [
+        "ENS-ACC",
+        1
+       ],
+       [
+        "PBTR-RD-A",
+        1
+       ],
+       [
+        "ENS-ST-A1",
+        2
+       ]
+      ]
+     },
+     {
+      "name": "Support Areas",
+      "rooms": [
+       [
+        "CLN-10",
+        1
+       ],
+       [
+        "MED-14",
+        1
+       ],
+       [
+        "BLIN",
+        1
+       ],
+       [
+        "BRES",
+        1
+       ],
+       [
+        "BMEQ",
+        2
+       ],
+       [
+        "BBEV-OP",
+        1
+       ],
+       [
+        "DTUR-S",
+        1
+       ],
+       [
+        "STBK-20",
+        1
+       ],
+       [
+        "STEQ-14",
+        1
+       ],
+       [
+        "STEQ-14",
+        1
+       ],
+       [
+        "~Disposal Bay / Room|5",
+        1
+       ],
+       [
+        "CLRM-5",
+        1
+       ],
+       [
+        "~Bay - Storage|2",
+        1
+       ],
+       [
+        "~Reprocessing Room - High Level Disinfection|9",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Staff Areas",
+      "rooms": [
+       [
+        "SRM-15",
+        1
+       ],
+       [
+        "WCST",
+        2
+       ],
+       [
+        "BPROP",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Entry, Reception And Waiting Areas",
+      "rooms": [
+       [
+        "RECL-10",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "CONS",
+        1
+       ],
+       [
+        "INTV",
+        1
+       ],
+       [
+        "TRMT",
+        1
+       ],
+       [
+        "WCAC",
+        1
+       ]
+      ]
+     }
+    ],
+    "left_out": []
+   }
+  ]
+ },
+ {
+  "hpu": 340,
+  "name": "inpatient",
+  "configs": [
+   {
+    "name": "28 Beds",
+    "zones": [
+     {
+      "name": "General",
+      "rooms": [
+       [
+        "1BR-ST-A1",
+        12
+       ],
+       [
+        "1BR-BA",
+        1
+       ],
+       [
+        "1BR-IS-N1",
+        1
+       ],
+       [
+        "ANRM",
+        1
+       ],
+       [
+        "2BR-ST-A1",
+        5
+       ],
+       [
+        "4BR-ST",
+        1
+       ],
+       [
+        "ENS-ST-A1",
+        19
+       ],
+       [
+        "ENS-ACC",
+        1
+       ],
+       [
+        "ENS-BA",
+        1
+       ],
+       [
+        "WAIT-20",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Support Areas",
+      "rooms": [
+       [
+        "BBEV-OP",
+        1
+       ],
+       [
+        "BHWS-B",
+        4
+       ],
+       [
+        "BLIN",
+        2
+       ],
+       [
+        "BMEQ",
+        2
+       ],
+       [
+        "BRES",
+        1
+       ],
+       [
+        "CLRM-5",
+        1
+       ],
+       [
+        "CLN-10",
+        1
+       ],
+       [
+        "MED-14",
+        1
+       ],
+       [
+        "DTUR-14",
+        1
+       ],
+       [
+        "INTV",
+        1
+       ],
+       [
+        "SSTN-14",
+        1
+       ],
+       [
+        "OFF-CLN",
+        1
+       ],
+       [
+        "~Bay - Photocopy/Stationary|3",
+        1
+       ],
+       [
+        "OFF-S9",
+        1
+       ],
+       [
+        "STEQ-20",
+        1
+       ],
+       [
+        "STGN",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "BMT-4",
+        1
+       ],
+       [
+        "SSTN-10",
+        2
+       ]
+      ]
+     },
+     {
+      "name": "Staff Areas",
+      "rooms": [
+       [
+        "SRM-15",
+        1
+       ],
+       [
+        "BPROP",
+        1
+       ],
+       [
+        "WCAC",
+        1
+       ],
+       [
+        "BHWS-B",
+        1
+       ],
+       [
+        "~Bay - Resuscitation|1.5",
+        1
+       ],
+       [
+        "BATH",
+        1
+       ],
+       [
+        "~Multifunctional Allied Health Area|14",
+        1
+       ],
+       [
+        "~Bay - Stairs|5",
+        1
+       ],
+       [
+        "STGN",
+        1
+       ],
+       [
+        "WCAC",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Shared Areas",
+      "rooms": [
+       [
+        "MEET-L-20",
+        1
+       ],
+       [
+        "DISP-10",
+        1
+       ],
+       [
+        "WCPU",
+        1
+       ]
+      ]
+     }
+    ],
+    "left_out": []
+   }
+  ]
+ },
+ {
+  "hpu": 520,
+  "name": "operating",
+  "configs": [
+   {
+    "name": "2 Operating Rooms",
+    "zones": [
+     {
+      "name": "General",
+      "rooms": [
+       [
+        "WAIT-30",
+        1
+       ],
+       [
+        "WCAC",
+        1
+       ],
+       [
+        "WCPU",
+        1
+       ],
+       [
+        "RECL-15",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Preoperative Holding",
+      "rooms": [
+       [
+        "INTV",
+        1
+       ],
+       [
+        "PBTR-H-9",
+        2
+       ],
+       [
+        "SHPT",
+        1
+       ],
+       [
+        "WCAC",
+        1
+       ],
+       [
+        "CHPT-D",
+        1
+       ],
+       [
+        "~Property Bay - Patient|3",
+        1
+       ],
+       [
+        "BHWS-B",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Stage 2 / 3 Recovery",
+      "rooms": [
+       [
+        "BBEV-OP",
+        1
+       ],
+       [
+        "SRM-35",
+        1
+       ],
+       [
+        "WCST",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Operating Room Area",
+      "rooms": [
+       [
+        "ANAE-16",
+        2
+       ],
+       [
+        "ORGN (PP-STH)",
+        2
+       ],
+       [
+        "SCRB-4",
+        2
+       ],
+       [
+        "~Exit Bay|11",
+        2
+       ],
+       [
+        "~AV Integration Server Cupboard|1",
+        2
+       ],
+       [
+        "CLUP-10",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Endoscopy Room Area (optional)",
+      "rooms": [
+       [
+        "~Endoscope Reprocessing - Dirty|13",
+        1
+       ],
+       [
+        "~Automated Flexible Endoscope Reprocessors (AFERs)|4",
+        1
+       ],
+       [
+        "~Endoscope Reprocessing - Clean|8",
+        1
+       ],
+       [
+        "~Endoscope Reprocessing - Storage (CESC or equivalent system)|4",
+        1
+       ],
+       [
+        "~Store - Chemicals|2",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Clinical Support Areas",
+      "rooms": [
+       [
+        "BLIN",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "STSS-20",
+        2
+       ],
+       [
+        "STGN",
+        1
+       ],
+       [
+        "STGN",
+        1
+       ],
+       [
+        "STEQ-20",
+        1
+       ],
+       [
+        "STEQ-20",
+        1
+       ],
+       [
+        "~Anaesthetic Workroom & Biomedical Equipment|20",
+        1
+       ],
+       [
+        "STGN",
+        1
+       ],
+       [
+        "~Dispatch - Dirty (offsite sterilising)|18",
+        1
+       ],
+       [
+        "~Receiving - Clean (offsite sterilising)|10",
+        1
+       ],
+       [
+        "DISP-10",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "BPATH",
+        1
+       ],
+       [
+        "MED-14",
+        1
+       ],
+       [
+        "OFF-WI-5",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Pacu / Stage 1 Recovery",
+      "rooms": [
+       [
+        "PBTR-RS1",
+        5
+       ],
+       [
+        "PBTR-RS1",
+        1
+       ],
+       [
+        "SSTN-10",
+        1
+       ],
+       [
+        "BHWS-B",
+        1
+       ],
+       [
+        "BLIN",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "BBW",
+        1
+       ],
+       [
+        "CLN-10",
+        1
+       ],
+       [
+        "MED-14",
+        1
+       ],
+       [
+        "DTUR-12",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Staff Areas - Amenities",
+      "rooms": [
+       [
+        "CHST-35",
+        1
+       ],
+       [
+        "SRM-35",
+        1
+       ]
+      ]
+     }
+    ],
+    "left_out": []
+   },
+   {
+    "name": "16 Operating Rooms",
+    "zones": [
+     {
+      "name": "General",
+      "rooms": [
+       [
+        "WAIT-30",
+        1
+       ],
+       [
+        "WCAC",
+        1
+       ],
+       [
+        "WCPU",
+        2
+       ],
+       [
+        "RECL-15",
+        1
+       ],
+       [
+        "OFF-CLN",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Preoperative Holding",
+      "rooms": [
+       [
+        "INTV",
+        2
+       ],
+       [
+        "PBTR-H-9",
+        16
+       ],
+       [
+        "SHPT",
+        1
+       ],
+       [
+        "WCPT",
+        1
+       ],
+       [
+        "WCAC",
+        1
+       ],
+       [
+        "CHPT",
+        3
+       ],
+       [
+        "CHPT-D",
+        1
+       ],
+       [
+        "~Property Bay - Patient|3",
+        1
+       ],
+       [
+        "SSTN-10",
+        1
+       ],
+       [
+        "BHWS-B",
+        4
+       ],
+       [
+        "BLIN",
+        1
+       ],
+       [
+        "BBW",
+        1
+       ],
+       [
+        "CLN-10",
+        1
+       ],
+       [
+        "DTUR-S",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Stage 2 / 3 Recovery",
+      "rooms": [
+       [
+        "WCPT",
+        1
+       ],
+       [
+        "WCAC",
+        1
+       ],
+       [
+        "SSTN-10",
+        1
+       ],
+       [
+        "BBEV-OP",
+        1
+       ],
+       [
+        "BLIN",
+        1
+       ],
+       [
+        "BBW",
+        1
+       ],
+       [
+        "BMEQ",
+        2
+       ],
+       [
+        "BRES",
+        1
+       ],
+       [
+        "CLN-10",
+        1
+       ],
+       [
+        "MED-14",
+        1
+       ],
+       [
+        "STEQ-14",
+        1
+       ],
+       [
+        "~Dirty Utility / Disposal Room|14",
+        1
+       ],
+       [
+        "CLRM-5",
+        1
+       ],
+       [
+        "SRM-35",
+        1
+       ],
+       [
+        "WCST",
+        2
+       ]
+      ]
+     },
+     {
+      "name": "Operating Room Area",
+      "rooms": [
+       [
+        "ANAE-16",
+        16
+       ],
+       [
+        "ORGN (PP-STH)",
+        16
+       ],
+       [
+        "SCRB-4",
+        16
+       ],
+       [
+        "~Exit Bay|11",
+        16
+       ],
+       [
+        "~AV Integration Server Cupboard|1",
+        16
+       ],
+       [
+        "CLUP-10",
+        8
+       ]
+      ]
+     },
+     {
+      "name": "Clinical Support Areas",
+      "rooms": [
+       [
+        "BBW",
+        4
+       ],
+       [
+        "BLIN",
+        8
+       ],
+       [
+        "BMEQ",
+        8
+       ],
+       [
+        "STSS-20",
+        16
+       ],
+       [
+        "~Store - Prosthesis|20",
+        1
+       ],
+       [
+        "STGN",
+        1
+       ],
+       [
+        "STGN",
+        1
+       ],
+       [
+        "STEQ-20",
+        1
+       ],
+       [
+        "STEQ-20",
+        1
+       ],
+       [
+        "~Anaesthetic Workroom & Biomedical Equipment|20",
+        1
+       ],
+       [
+        "STGN",
+        1
+       ],
+       [
+        "~Perfusion Room - Set-up|40",
+        1
+       ],
+       [
+        "~Store - Perfusion|20",
+        1
+       ],
+       [
+        "~Clean-Up - Perfusion|9",
+        1
+       ],
+       [
+        "DISP-10",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "BPATH",
+        1
+       ],
+       [
+        "MED-14",
+        1
+       ],
+       [
+        "OFF-WI-5",
+        8
+       ],
+       [
+        "OFF-S9",
+        1
+       ],
+       [
+        "~Radiographer Workroom|25",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Pacu / Stage 1 Recovery",
+      "rooms": [
+       [
+        "PBTR-RS1",
+        22
+       ],
+       [
+        "PBTR-RS1",
+        2
+       ],
+       [
+        "WCAC",
+        1
+       ],
+       [
+        "SSTN-10",
+        2
+       ],
+       [
+        "BHWS-B",
+        6
+       ],
+       [
+        "BLIN",
+        2
+       ],
+       [
+        "BMEQ",
+        2
+       ],
+       [
+        "BBW",
+        2
+       ],
+       [
+        "CLN-10",
+        1
+       ],
+       [
+        "MED-14",
+        1
+       ],
+       [
+        "DTUR-12",
+        1
+       ],
+       [
+        "MEET-9",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Staff Areas - Amenities",
+      "rooms": [
+       [
+        "CHST-35",
+        1
+       ],
+       [
+        "SRM-35",
+        1
+       ],
+       [
+        "WCAC",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Staff Areas - Office And Support",
+      "rooms": [
+       [
+        "BMEQ",
+        1
+       ]
+      ]
+     }
+    ],
+    "left_out": []
+   }
+  ]
+ },
+ {
+  "hpu": 300,
+  "name": "emergency",
+  "configs": [
+   {
+    "name": "6 Bays",
+    "zones": [
+     {
+      "name": "Triage / Registration",
+      "rooms": [
+       [
+        "~Gun Safe|1",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Ambulance Areas",
+      "rooms": [
+       [
+        "~Shower - Decontamination|8",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Treatment Areas - Resuscitation",
+      "rooms": [
+       [
+        "~Patient Bay, Emergency - Treatment / Resuscitation|25",
+        1
+       ],
+       [
+        "INTV",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Treatment Areas - Acute",
+      "rooms": [
+       [
+        "PBTR-A",
+        6
+       ],
+       [
+        "WCPT",
+        1
+       ],
+       [
+        "WCAC",
+        1
+       ],
+       [
+        "SHAC",
+        1
+       ],
+       [
+        "SSTN-10",
+        1
+       ],
+       [
+        "BHWS-B",
+        2
+       ],
+       [
+        "BPATH",
+        1
+       ],
+       [
+        "BRES",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ]
+      ]
+     }
+    ],
+    "left_out": []
+   },
+   {
+    "name": "18 Bays",
+    "zones": [
+     {
+      "name": "General",
+      "rooms": [
+       [
+        "AIRLE-12",
+        1
+       ],
+       [
+        "WAIT-30",
+        1
+       ],
+       [
+        "PAR",
+        1
+       ],
+       [
+        "~Bay - Taxi Telephone|2",
+        1
+       ],
+       [
+        "~Phone Charging Locker / Kiosk|1",
+        1
+       ],
+       [
+        "BVM-3",
+        1
+       ],
+       [
+        "BWD-1",
+        1
+       ],
+       [
+        "WCPU",
+        2
+       ],
+       [
+        "WCAC",
+        1
+       ],
+       [
+        "~Accessible Changing Facility|12",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Triage / Registration",
+      "rooms": [
+       [
+        "REC-E",
+        1
+       ],
+       [
+        "TRIAGE-1",
+        2
+       ],
+       [
+        "BHW",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "BLIN",
+        1
+       ],
+       [
+        "~Gun Safe|1",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Ambulance Areas",
+      "rooms": [
+       [
+        "~Shower - Decontamination|8",
+        1
+       ],
+       [
+        "AIRLE-12",
+        1
+       ],
+       [
+        "PBAT",
+        2
+       ],
+       [
+        "~Ambulance Write Up|10",
+        1
+       ],
+       [
+        "BHWS-B",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Treatment Areas - Resuscitation",
+      "rooms": [
+       [
+        "PBTR-R",
+        2
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "INTV",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Treatment Areas - Acute",
+      "rooms": [
+       [
+        "PBTR-A",
+        10
+       ],
+       [
+        "PBTR-AS",
+        2
+       ],
+       [
+        "ENS-ST-C",
+        1
+       ],
+       [
+        "~Safe Assessment / Behavioural Assessment Room|16",
+        1
+       ],
+       [
+        "WCPT",
+        2
+       ],
+       [
+        "WCAC",
+        1
+       ],
+       [
+        "SHAC",
+        1
+       ],
+       [
+        "SSTN-10",
+        1
+       ],
+       [
+        "MED-14",
+        1
+       ],
+       [
+        "CLN-10",
+        1
+       ],
+       [
+        "BHWS-B",
+        2
+       ],
+       [
+        "BPTS",
+        1
+       ],
+       [
+        "BPATH",
+        1
+       ],
+       [
+        "BRES",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "BLIN",
+        1
+       ],
+       [
+        "BBEV-OP",
+        1
+       ],
+       [
+        "DTUR-10",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Treatment Areas - Ambulatory Care",
+      "rooms": [
+       [
+        "PBTR-FT",
+        4
+       ],
+       [
+        "CONS",
+        2
+       ],
+       [
+        "BHWS-B",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "WCAC",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Support Areas",
+      "rooms": [
+       [
+        "STGN",
+        1
+       ],
+       [
+        "STEQ-14",
+        1
+       ],
+       [
+        "DISP-10",
+        1
+       ],
+       [
+        "CLRM-5",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Ed Short Stay Unit",
+      "rooms": [
+       [
+        "PBTR-NA",
+        8
+       ],
+       [
+        "ENS-ST-C",
+        1
+       ],
+       [
+        "ENS-ACC",
+        1
+       ],
+       [
+        "SSTN-10",
+        1
+       ],
+       [
+        "BLIN",
+        1
+       ],
+       [
+        "BHWS-B",
+        2
+       ],
+       [
+        "MED-14",
+        1
+       ],
+       [
+        "CLN-10",
+        1
+       ],
+       [
+        "DTUR-S",
+        1
+       ],
+       [
+        "BRES",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Staff Areas",
+      "rooms": [
+       [
+        "SRM-15",
+        1
+       ],
+       [
+        "CHST-10",
+        1
+       ],
+       [
+        "BPROP",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "MEET-L-20",
+        1
+       ]
+      ]
+     }
+    ],
+    "left_out": []
+   },
+   {
+    "name": "60 Bays",
+    "zones": [
+     {
+      "name": "General",
+      "rooms": [
+       [
+        "AIRLE-12",
+        1
+       ],
+       [
+        "WAIT-30",
+        1
+       ],
+       [
+        "PAR",
+        1
+       ],
+       [
+        "~Bay - Taxi Telephone|2",
+        1
+       ],
+       [
+        "~Phone Charging Locker / Kiosk|1",
+        1
+       ],
+       [
+        "BVM-3",
+        2
+       ],
+       [
+        "BWD-1",
+        1
+       ],
+       [
+        "WCPU",
+        3
+       ],
+       [
+        "WCAC",
+        1
+       ],
+       [
+        "~Accessible Changing Facility|12",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Triage / Registration",
+      "rooms": [
+       [
+        "REC-E",
+        1
+       ],
+       [
+        "TRIAGE-1",
+        5
+       ],
+       [
+        "~Bay - Fridge|1",
+        1
+       ],
+       [
+        "BHW",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "BLIN",
+        1
+       ],
+       [
+        "~Gun Safe|1",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Ambulance Areas",
+      "rooms": [
+       [
+        "~Shower - Decontamination|8",
+        1
+       ],
+       [
+        "AIRLE-12",
+        1
+       ],
+       [
+        "PBAT",
+        6
+       ],
+       [
+        "~Ambulance Write Up|10",
+        1
+       ],
+       [
+        "BHWS-B",
+        2
+       ],
+       [
+        "BBEV-OP",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Treatment Areas - Resuscitation",
+      "rooms": [
+       [
+        "PBTR-R",
+        5
+       ],
+       [
+        "BMEQ",
+        3
+       ],
+       [
+        "OFF-WI-5",
+        1
+       ],
+       [
+        "MED-14",
+        1
+       ],
+       [
+        "CLN-10",
+        1
+       ],
+       [
+        "DTUR-10",
+        1
+       ],
+       [
+        "BPATH",
+        1
+       ],
+       [
+        "INTV",
+        2
+       ]
+      ]
+     },
+     {
+      "name": "Treatment Areas - Acute",
+      "rooms": [
+       [
+        "PBTR-A",
+        24
+       ],
+       [
+        "PBTR-AS",
+        3
+       ],
+       [
+        "PBTR-AS",
+        2
+       ],
+       [
+        "~Patient Bay, Emergency - Acute Treatment, Bariatric|15",
+        1
+       ],
+       [
+        "ANRM",
+        2
+       ],
+       [
+        "ENS-ST-C",
+        3
+       ],
+       [
+        "ENS-BA",
+        1
+       ],
+       [
+        "~Safe Assessment / Behavioural Assessment Room|16",
+        1
+       ],
+       [
+        "CONS",
+        1
+       ],
+       [
+        "ENS-ST-C",
+        1
+       ],
+       [
+        "PROC",
+        1
+       ],
+       [
+        "INTV",
+        1
+       ],
+       [
+        "WCPT",
+        3
+       ],
+       [
+        "WCAC",
+        1
+       ],
+       [
+        "SHPT",
+        1
+       ],
+       [
+        "SHAC",
+        1
+       ],
+       [
+        "SSTN-10",
+        1
+       ],
+       [
+        "~Staff Station, Emergency Control|14",
+        1
+       ],
+       [
+        "OFF-CLN",
+        1
+       ],
+       [
+        "MED-14",
+        2
+       ],
+       [
+        "CLN-10",
+        2
+       ],
+       [
+        "BHWS-B",
+        7
+       ],
+       [
+        "BPTS",
+        1
+       ],
+       [
+        "BPATH",
+        1
+       ],
+       [
+        "BRES",
+        2
+       ],
+       [
+        "BMEQ",
+        3
+       ],
+       [
+        "BLIN",
+        2
+       ],
+       [
+        "BBEV-OP",
+        1
+       ],
+       [
+        "DTUR-10",
+        2
+       ]
+      ]
+     },
+     {
+      "name": "Paediatric Zone",
+      "rooms": [
+       [
+        "WAIT-SUB",
+        1
+       ],
+       [
+        "WAIT-20",
+        1
+       ],
+       [
+        "WCAC",
+        1
+       ],
+       [
+        "PBTR-A",
+        8
+       ],
+       [
+        "PBTR-AS",
+        3
+       ],
+       [
+        "PBTR-AS",
+        1
+       ],
+       [
+        "ANRM",
+        1
+       ],
+       [
+        "ENS-ST-C",
+        4
+       ],
+       [
+        "PROC",
+        1
+       ],
+       [
+        "INTV",
+        1
+       ],
+       [
+        "WCPT",
+        1
+       ],
+       [
+        "WCAC",
+        1
+       ],
+       [
+        "SHAC",
+        1
+       ],
+       [
+        "SSTN-10",
+        1
+       ],
+       [
+        "MED-14",
+        1
+       ],
+       [
+        "CLN-10",
+        1
+       ],
+       [
+        "BHWS-B",
+        3
+       ],
+       [
+        "BLIN",
+        2
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "BBEV-OP",
+        1
+       ],
+       [
+        "DTUR-S",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Treatment Areas - Ambulatory Care",
+      "rooms": [
+       [
+        "WAIT-SUB",
+        1
+       ],
+       [
+        "PBTR-FT",
+        14
+       ],
+       [
+        "CONS",
+        4
+       ],
+       [
+        "CONS-ENT-OP",
+        1
+       ],
+       [
+        "SSTN-10",
+        1
+       ],
+       [
+        "PLST",
+        1
+       ],
+       [
+        "~Store - Orthotics and Mobility Aids|2",
+        1
+       ],
+       [
+        "BHWS-B",
+        4
+       ],
+       [
+        "BRES",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "BLIN",
+        1
+       ],
+       [
+        "WCPT",
+        2
+       ],
+       [
+        "WCAC",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Support Areas",
+      "rooms": [
+       [
+        "~Office - Telemedicine|12",
+        1
+       ],
+       [
+        "STGN",
+        1
+       ],
+       [
+        "STEQ-14",
+        1
+       ],
+       [
+        "~Store - Disaster Equipment|8",
+        1
+       ],
+       [
+        "DISP-10",
+        1
+       ],
+       [
+        "CLRM-5",
+        2
+       ],
+       [
+        "WCST",
+        4
+       ]
+      ]
+     },
+     {
+      "name": "Ed Short Stay Unit",
+      "rooms": [
+       [
+        "PBTR-NA",
+        18
+       ],
+       [
+        "PBTR-AS",
+        2
+       ],
+       [
+        "ENS-ST-C",
+        4
+       ],
+       [
+        "ENS-ACC",
+        1
+       ],
+       [
+        "SSTN-10",
+        1
+       ],
+       [
+        "BLIN",
+        2
+       ],
+       [
+        "BHWS-B",
+        5
+       ],
+       [
+        "MED-14",
+        1
+       ],
+       [
+        "CLN-10",
+        1
+       ],
+       [
+        "DTUR-S",
+        1
+       ],
+       [
+        "BRES",
+        1
+       ],
+       [
+        "CLRM-5",
+        1
+       ],
+       [
+        "BBEV-OP",
+        1
+       ],
+       [
+        "BMT-4",
+        1
+       ],
+       [
+        "STEQ-14",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Education Areas (optional)",
+      "rooms": [
+       [
+        "~Simulation Room|25",
+        1
+       ],
+       [
+        "~Simulation Control Room|10",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Staff Areas",
+      "rooms": [
+       [
+        "SRM-15",
+        1
+       ],
+       [
+        "CHST-10",
+        1
+       ],
+       [
+        "WCAC",
+        1
+       ],
+       [
+        "PAR",
+        1
+       ],
+       [
+        "BPROP",
+        1
+       ],
+       [
+        "OFF-S12",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "MEET-L-20",
+        1
+       ],
+       [
+        "MEET-L-15",
+        1
+       ]
+      ]
+     }
+    ],
+    "left_out": [
+     [
+      "Outdoor Space",
+      1
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "hpu": 360,
+  "name": "intensive",
+  "configs": [
+   {
+    "name": "Paediatric 12 Beds",
+    "zones": [
+     {
+      "name": "General",
+      "rooms": [
+       [
+        "RECL-10",
+        1
+       ],
+       [
+        "WAIT-10",
+        1
+       ],
+       [
+        "WAIT-20",
+        1
+       ],
+       [
+        "BVM-3",
+        1
+       ],
+       [
+        "BWD-1",
+        1
+       ],
+       [
+        "WCPU",
+        1
+       ],
+       [
+        "WCAC",
+        1
+       ],
+       [
+        "PAR",
+        1
+       ],
+       [
+        "INTV",
+        1
+       ],
+       [
+        "MEET-L-20",
+        1
+       ],
+       [
+        "WAIT-20",
+        1
+       ],
+       [
+        "OVES",
+        1
+       ],
+       [
+        "BPROP",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Patient Areas",
+      "rooms": [
+       [
+        "1BR-IC",
+        7
+       ],
+       [
+        "PBIC",
+        4
+       ],
+       [
+        "1BR-IC",
+        1
+       ],
+       [
+        "ANRM",
+        1
+       ],
+       [
+        "BATH",
+        1
+       ],
+       [
+        "ENS-ACC",
+        2
+       ],
+       [
+        "ENS-ACC",
+        2
+       ],
+       [
+        "SSTN-20",
+        1
+       ],
+       [
+        "OFF-CLN",
+        1
+       ],
+       [
+        "~Decentralised Staff Workstation|2",
+        4
+       ],
+       [
+        "BHWS-A",
+        2
+       ],
+       [
+        "BLIN",
+        1
+       ],
+       [
+        "BRES",
+        1
+       ],
+       [
+        "BPATH",
+        1
+       ],
+       [
+        "BPTS",
+        1
+       ],
+       [
+        "BMEQ",
+        3
+       ],
+       [
+        "BBW",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Outdoor Areas",
+      "rooms": [
+       [
+        "AIRLE-12",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Support Areas",
+      "rooms": [
+       [
+        "BBEV-OP",
+        1
+       ],
+       [
+        "BMT-4",
+        1
+       ],
+       [
+        "~Milk Preparation / Storage Room|9",
+        1
+       ],
+       [
+        "MED-14",
+        1
+       ],
+       [
+        "CLN-10",
+        1
+       ],
+       [
+        "STEQ-20",
+        1
+       ],
+       [
+        "STGN",
+        1
+       ],
+       [
+        "~Bay - Bulk Fluids|10",
+        1
+       ],
+       [
+        "~Respiratory / Biomedical Workroom|20",
+        1
+       ],
+       [
+        "DTUR-12",
+        1
+       ],
+       [
+        "CLUP-7",
+        1
+       ],
+       [
+        "CLRM-5",
+        1
+       ],
+       [
+        "DISP-10",
+        1
+       ],
+       [
+        "~Simulation Room|25",
+        1
+       ],
+       [
+        "~Workroom - Telehealth|12",
+        1
+       ],
+       [
+        "WCST",
+        2
+       ]
+      ]
+     },
+     {
+      "name": "Staff Areas",
+      "rooms": [
+       [
+        "MEET-L-15",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "SRM-15",
+        1
+       ],
+       [
+        "CHST-10",
+        1
+       ]
+      ]
+     }
+    ],
+    "left_out": [
+     [
+      "Outdoor Area",
+      1
+     ]
+    ]
+   },
+   {
+    "name": "Adult 48 Beds",
+    "zones": [
+     {
+      "name": "General",
+      "rooms": [
+       [
+        "RECL-10",
+        1
+       ],
+       [
+        "WAIT-10",
+        1
+       ],
+       [
+        "WAIT-20",
+        1
+       ],
+       [
+        "BVM-3",
+        1
+       ],
+       [
+        "BBEV-OP",
+        1
+       ],
+       [
+        "WCPU",
+        4
+       ],
+       [
+        "WCAC",
+        1
+       ],
+       [
+        "PAR",
+        1
+       ],
+       [
+        "INTV",
+        2
+       ],
+       [
+        "MEET-L-20",
+        1
+       ],
+       [
+        "WAIT-20",
+        1
+       ],
+       [
+        "OVES",
+        1
+       ],
+       [
+        "BPROP",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Patient Areas",
+      "rooms": [
+       [
+        "1BR-IC",
+        28
+       ],
+       [
+        "PBIC",
+        16
+       ],
+       [
+        "1BR-IC",
+        4
+       ],
+       [
+        "ANRM",
+        4
+       ],
+       [
+        "BATH",
+        1
+       ],
+       [
+        "ENS-ACC",
+        8
+       ],
+       [
+        "ENS-ACC",
+        8
+       ],
+       [
+        "SSTN-20",
+        4
+       ],
+       [
+        "OFF-CLN",
+        4
+       ],
+       [
+        "~Decentralised Staff Workstation|2",
+        16
+       ],
+       [
+        "BHWS-A",
+        8
+       ],
+       [
+        "BLIN",
+        4
+       ],
+       [
+        "BRES",
+        4
+       ],
+       [
+        "BPATH",
+        4
+       ],
+       [
+        "BPTS",
+        4
+       ],
+       [
+        "BMEQ",
+        12
+       ],
+       [
+        "BBW",
+        2
+       ]
+      ]
+     },
+     {
+      "name": "Outdoor Areas",
+      "rooms": [
+       [
+        "AIRLE-12",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Support Areas",
+      "rooms": [
+       [
+        "BBEV-OP",
+        2
+       ],
+       [
+        "BMT-4",
+        2
+       ],
+       [
+        "MED-14",
+        2
+       ],
+       [
+        "CLN-10",
+        2
+       ],
+       [
+        "STEQ-20",
+        4
+       ],
+       [
+        "STGN",
+        2
+       ],
+       [
+        "~Bay - Bulk Fluids|10",
+        1
+       ],
+       [
+        "~Respiratory / Biomedical Workroom|20",
+        1
+       ],
+       [
+        "DTUR-12",
+        4
+       ],
+       [
+        "CLUP-7",
+        1
+       ],
+       [
+        "CLRM-5",
+        4
+       ],
+       [
+        "DISP-10",
+        1
+       ],
+       [
+        "~Simulation Room|25",
+        1
+       ],
+       [
+        "~Simulation Control Room|10",
+        1
+       ],
+       [
+        "~Workroom - Telehealth|12",
+        1
+       ],
+       [
+        "WCST",
+        4
+       ]
+      ]
+     },
+     {
+      "name": "Staff Areas",
+      "rooms": [
+       [
+        "MEET-L-15",
+        1
+       ],
+       [
+        "MEET-L-20",
+        1
+       ],
+       [
+        "MEET-L-55",
+        1
+       ],
+       [
+        "BMEQ",
+        2
+       ],
+       [
+        "SRM-15",
+        1
+       ],
+       [
+        "CHST-10",
+        1
+       ],
+       [
+        "WCAC",
+        1
+       ]
+      ]
+     }
+    ],
+    "left_out": [
+     [
+      "Outdoor Area",
+      1
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "hpu": 390,
+  "name": "neonatal",
+  "configs": [
+   {
+    "name": "Special Care 12 Cots",
+    "zones": [
+     {
+      "name": "General",
+      "rooms": [
+       [
+        "WAIT-10",
+        1
+       ],
+       [
+        "BVM-3",
+        1
+       ],
+       [
+        "BWD-1",
+        1
+       ],
+       [
+        "WCPU",
+        1
+       ],
+       [
+        "WCAC",
+        1
+       ],
+       [
+        "PAR",
+        1
+       ],
+       [
+        "BPROP",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Patient Areas",
+      "rooms": [
+       [
+        "NBIC-HD",
+        10
+       ],
+       [
+        "NBIC-HD",
+        1
+       ],
+       [
+        "NBIC-HD",
+        1
+       ],
+       [
+        "BHWS-A",
+        3
+       ],
+       [
+        "~Family Bereavement Room|15",
+        1
+       ],
+       [
+        "OVES",
+        1
+       ],
+       [
+        "INTV",
+        1
+       ],
+       [
+        "~Bathing / Examination Area|15",
+        1
+       ],
+       [
+        "SSTN-14",
+        1
+       ],
+       [
+        "OFF-CLN",
+        1
+       ],
+       [
+        "BPATH",
+        1
+       ],
+       [
+        "BPTS",
+        1
+       ],
+       [
+        "BRES",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "BLIN",
+        1
+       ],
+       [
+        "~Bay - Storage|1",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Clinical Support",
+      "rooms": [
+       [
+        "~Milk Preparation / Storage Room|14",
+        1
+       ],
+       [
+        "~Milk Storage / Clean Up Room|8",
+        1
+       ],
+       [
+        "MED-14",
+        1
+       ],
+       [
+        "CLN-10",
+        1
+       ],
+       [
+        "STEQ-20",
+        1
+       ],
+       [
+        "STEQ-14",
+        1
+       ],
+       [
+        "STEQ-14",
+        1
+       ],
+       [
+        "DTUR-10",
+        1
+       ],
+       [
+        "ECL-10",
+        1
+       ],
+       [
+        "CLRM-5",
+        1
+       ],
+       [
+        "DISP-10",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Family Support Areas",
+      "rooms": [
+       [
+        "~Multipurpose Family Lounge|12",
+        1
+       ],
+       [
+        "PAR",
+        1
+       ],
+       [
+        "LAUN-PT",
+        1
+       ],
+       [
+        "~Parent / Newborn Room|15",
+        1
+       ],
+       [
+        "OVES",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Staff Areas",
+      "rooms": [
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "MEET-L-15",
+        1
+       ],
+       [
+        "SRM-15",
+        1
+       ],
+       [
+        "CHST-10",
+        1
+       ]
+      ]
+     }
+    ],
+    "left_out": []
+   },
+   {
+    "name": "48 Cots",
+    "zones": [
+     {
+      "name": "General",
+      "rooms": [
+       [
+        "RECL-10",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "WAIT-10",
+        1
+       ],
+       [
+        "BVM-3",
+        1
+       ],
+       [
+        "BWD-1",
+        1
+       ],
+       [
+        "WCPU",
+        3
+       ],
+       [
+        "WCAC",
+        1
+       ],
+       [
+        "PAR",
+        1
+       ],
+       [
+        "BPROP",
+        1
+       ],
+       [
+        "CONS",
+        3
+       ],
+       [
+        "MEET-L-20",
+        1
+       ],
+       [
+        "~Volunteer's Workroom|12",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Patient Areas",
+      "rooms": [
+       [
+        "NBIC-HD",
+        20
+       ],
+       [
+        "NBIC-HD",
+        12
+       ],
+       [
+        "NBIC-HD",
+        3
+       ],
+       [
+        "NBIC-HD",
+        12
+       ],
+       [
+        "NBIC-HD",
+        1
+       ],
+       [
+        "BHWS-A",
+        11
+       ],
+       [
+        "ANRM",
+        3
+       ],
+       [
+        "~Family Bereavement Room|15",
+        1
+       ],
+       [
+        "OVES",
+        1
+       ],
+       [
+        "PROC",
+        1
+       ],
+       [
+        "INTV",
+        1
+       ],
+       [
+        "~Bathing / Examination Area|15",
+        1
+       ],
+       [
+        "SSTN-14",
+        3
+       ],
+       [
+        "OFF-CLN",
+        3
+       ],
+       [
+        "BPATH",
+        1
+       ],
+       [
+        "BPTS",
+        1
+       ],
+       [
+        "BRES",
+        3
+       ],
+       [
+        "BMEQ",
+        3
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "BLIN",
+        1
+       ],
+       [
+        "~Bay - Storage|1",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Clinical Support",
+      "rooms": [
+       [
+        "~Milk Preparation / Storage Room|14",
+        1
+       ],
+       [
+        "~Milk Storage / Clean Up Room|8",
+        1
+       ],
+       [
+        "MED-14",
+        1
+       ],
+       [
+        "MED-14",
+        1
+       ],
+       [
+        "CLN-10",
+        1
+       ],
+       [
+        "STEQ-20",
+        1
+       ],
+       [
+        "~Biomedical Workroom|20",
+        1
+       ],
+       [
+        "~Store - Gases|5",
+        1
+       ],
+       [
+        "STEQ-14",
+        1
+       ],
+       [
+        "STEQ-14",
+        1
+       ],
+       [
+        "DTUR-10",
+        1
+       ],
+       [
+        "ECL-10",
+        1
+       ],
+       [
+        "CLRM-5",
+        2
+       ],
+       [
+        "DISP-10",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Family Support Areas",
+      "rooms": [
+       [
+        "~Family Lounge|24",
+        1
+       ],
+       [
+        "WAIT-20",
+        1
+       ],
+       [
+        "~Parent Resource Area|9",
+        1
+       ],
+       [
+        "PAR",
+        1
+       ],
+       [
+        "LAUN-PT",
+        1
+       ],
+       [
+        "~Parent / Newborn Room|15",
+        6
+       ],
+       [
+        "OVES",
+        6
+       ],
+       [
+        "WCPU",
+        2
+       ],
+       [
+        "BPROP",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Staff Areas",
+      "rooms": [
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "MEET-L-30",
+        1
+       ],
+       [
+        "MEET-L-20",
+        1
+       ],
+       [
+        "SRM-15",
+        1
+       ],
+       [
+        "~Staff Workroom - Telehealth|12",
+        1
+       ],
+       [
+        "CHST-10",
+        1
+       ],
+       [
+        "WCAC",
+        1
+       ],
+       [
+        "OVBR",
+        1
+       ]
+      ]
+     }
+    ],
+    "left_out": []
+   }
+  ]
+ },
+ {
+  "hpu": 510,
+  "name": "maternity",
+  "configs": [
+   {
+    "name": "2 Birth Rooms 5 Beds",
+    "zones": [
+     {
+      "name": "General",
+      "rooms": [
+       [
+        "RECL-10",
+        1
+       ],
+       [
+        "WAIT-10",
+        1
+       ],
+       [
+        "WCAC",
+        1
+       ],
+       [
+        "WCPU",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Birth Suite",
+      "rooms": [
+       [
+        "~Assessment Room|20",
+        1
+       ],
+       [
+        "ENS-ST-A1",
+        1
+       ],
+       [
+        "BIRM-A",
+        2
+       ],
+       [
+        "ENS-BR",
+        2
+       ],
+       [
+        "~Bay - PPE|3",
+        1
+       ],
+       [
+        "~Family Bereavement Room|15",
+        1
+       ],
+       [
+        "~Neonatal Resuscitation / Procedure Room|15",
+        1
+       ],
+       [
+        "SSTN-14",
+        1
+       ],
+       [
+        "OFF-CLN",
+        1
+       ],
+       [
+        "CLN-MED-20",
+        1
+       ],
+       [
+        "DTUR-10",
+        1
+       ],
+       [
+        "~Bay - Storage|1",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "BLIN",
+        1
+       ],
+       [
+        "BBW",
+        1
+       ],
+       [
+        "BRES",
+        1
+       ],
+       [
+        "BHWS-B",
+        1
+       ],
+       [
+        "~Store - Equipment|24",
+        1
+       ],
+       [
+        "STGN",
+        1
+       ],
+       [
+        "CLRM-5",
+        1
+       ],
+       [
+        "DISP-10",
+        1
+       ],
+       [
+        "LNPT-10",
+        1
+       ],
+       [
+        "BBEV-ENC",
+        1
+       ],
+       [
+        "OFF-S9",
+        1
+       ],
+       [
+        "WCST",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Inpatient Unit - Antenatal/ Postnatal",
+      "rooms": [
+       [
+        "1BR-ST-A1",
+        5
+       ],
+       [
+        "ENS-ST-A1",
+        4
+       ],
+       [
+        "ENS-ACC",
+        1
+       ],
+       [
+        "NBLD",
+        2
+       ],
+       [
+        "~Newborn Bathing Room|20",
+        1
+       ],
+       [
+        "BHWS-B",
+        1
+       ],
+       [
+        "BLIN",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ],
+       [
+        "BMT-4",
+        1
+       ],
+       [
+        "~Milk Preparation & Storage|10",
+        1
+       ],
+       [
+        "STEQ-14",
+        1
+       ]
+      ]
+     },
+     {
+      "name": "Staff Areas And Amenities",
+      "rooms": [
+       [
+        "MEET-L-20",
+        1
+       ],
+       [
+        "STFS-10",
+        1
+       ],
+       [
+        "SRM-15",
+        1
+       ],
+       [
+        "WCST",
+        1
+       ],
+       [
+        "BPROP",
+        1
+       ],
+       [
+        "BMEQ",
+        1
+       ]
+      ]
+     }
+    ],
+    "left_out": []
+   }
+  ]
+ }
+]
