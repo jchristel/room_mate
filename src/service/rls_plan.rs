@@ -30,11 +30,11 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::blueprint_geometry::{coarse_outline, dot, edges, rotate, sub, Edge, Pt};
-use super::elevation_facing::{read_sheet, Elevation};
+use super::blueprint_geometry::{coarse_outline, dot, edges, inside, rotate, sub, Edge, Pt};
+use super::elevation_facing::{read_sheet, Elevation, Marker};
 use super::rls_tags::{TagPlan, TagRequest};
 use super::rls_three_d::ThreeDPlan;
-use super::rls_turn::{is_square, view_turn, wall_pairing, ViewTurn};
+use super::rls_turn::{is_square, main_directions, view_turn, wall_pairing, ViewTurn};
 
 /// The sizes a sheet can be asked for; the plug-in maps each to a title block family.
 pub const SIZES: [&str; 4] = ["a0", "a1", "a2", "a3"];
@@ -319,13 +319,14 @@ pub fn transfer(sheet: &Value, template: &[Pt], target: &[Pt], request: &RlsRequ
     if elevations.is_empty() {
         return (Vec::new(), notes);
     }
+    // outlines with no corners to pair fall through to the sides of the rooms too
     if tc.len() != gc.len() || tc.len() < 3 {
         notes.push(format!(
-            "the elevations were not placed: the template room has {} edges and this room {} (the coarse outlines must have the same number)",
+            "the elevations were placed by side of the room, not wall by wall (the template room has {} walls and this room {}): check them",
             tc.len(),
             gc.len()
         ));
-        return (Vec::new(), notes);
+        return (by_side(&sheet_markers, &elevations, template, target, request), notes);
     }
     let shift = wall_pairing(&tc, &gc, is_square(target)).map_or(0, |p| p.0);
     let (te, ge) = (edges(&tc), edges(&gc));
@@ -417,6 +418,126 @@ pub fn transfer(sheet: &Value, template: &[Pt], target: &[Pt], request: &RlsRequ
         markers.push(MarkerPlan { marker_id, location: [location.0, location.1], views: plans });
     }
     (markers, notes)
+}
+
+/// How far past the wall a view placed by side looks, so the wall itself is drawn.
+const BY_SIDE_PAST_WALL_MM: f64 = 100.0;
+
+/// The rectangle round `ring` lying at `deg`, counter-clockwise from its bottom left corner in the turned axes.
+fn rectangle_at(ring: &[Pt], deg: f64) -> Option<Vec<Pt>> {
+    let seen: Vec<Pt> = ring.iter().map(|&p| rotate(p, -deg)).collect();
+    let (lo, hi) = bounds(&seen)?;
+    Some(
+        [(lo[0], lo[1]), (hi[0], lo[1]), (hi[0], hi[1]), (lo[0], hi[1])]
+            .iter()
+            .map(|&p| rotate(p, deg))
+            .collect(),
+    )
+}
+
+/// `p` when it is inside `ring`, else the point of a coarse grid over the room furthest from its boundary: an L shaped
+/// room's rectangle has a corner that is not the room.
+fn inside_room(p: Pt, ring: &[Pt]) -> Pt {
+    if inside(p, ring, 1.0) {
+        return p;
+    }
+    let Some((lo, hi)) = bounds(ring) else { return p };
+    let clear = |q: Pt| {
+        edges(ring)
+            .iter()
+            .map(|e| {
+                let along = dot(sub(q, e.a), e.t).clamp(0.0, e.len);
+                let d = sub(q, e.point(along, 0.0));
+                d.0.hypot(d.1)
+            })
+            .fold(f64::INFINITY, f64::min)
+    };
+    (1..40)
+        .flat_map(|i| (1..40).map(move |j| (f64::from(i) / 40.0, f64::from(j) / 40.0)))
+        .map(|(u, v)| (lo[0] + u * (hi[0] - lo[0]), lo[1] + v * (hi[1] - lo[1])))
+        .filter(|&q| inside(q, ring, 0.0))
+        .max_by(|&a, &b| clear(a).total_cmp(&clear(b)))
+        .unwrap_or(p)
+}
+
+/// The elevations of a room whose walls cannot be paired one to one with the template's: both rooms are taken as the
+/// rectangle round them (the target's turned as its plan is), each template view goes to the side it looks at, its
+/// marker keeps its place in proportion, it is as wide as the side plus what the template's view overhung its own, and
+/// it looks as far as the side.
+fn by_side(
+    sheet_markers: &[Marker],
+    elevations: &[Elevation],
+    template: &[Pt],
+    target: &[Pt],
+    request: &RlsRequest,
+) -> Vec<MarkerPlan> {
+    let main = main_directions(&[template]).first().map_or(0.0, |d| d.deg);
+    let turn = view_turn(template, target).map_or(0.0, |t| t.angle_deg);
+    let (Some(tr), Some(gr)) = (rectangle_at(template, main), rectangle_at(target, main + turn)) else {
+        return Vec::new();
+    };
+    let (te, ge) = (edges(&tr), edges(&gr));
+    let mut ids: Vec<i64> = elevations.iter().filter_map(|e| e.marker_id).collect();
+    ids.sort_unstable();
+    ids.dedup();
+    let mut markers = Vec::new();
+    for marker_id in ids {
+        let mut views: Vec<&Elevation> = elevations
+            .iter()
+            .filter(|e| e.marker_id == Some(marker_id) && e.marker_index.is_some())
+            .filter(|e| e.line_start.is_some() && e.line_end.is_some() && e.looks.is_some())
+            .collect();
+        views.sort_by_key(|e| e.marker_index);
+        let Some(&first) = views.first() else { continue };
+        let m = sheet_markers
+            .iter()
+            .find(|sm| sm.marker_id == marker_id)
+            .and_then(|sm| sm.location)
+            .map_or_else(|| marker_from_view_axes(&views, first), |l| (l[0], l[1]));
+        // the marker's place in the template's rectangle, as shares of its two sides
+        let (along, off) = in_frame(m, &te[0]);
+        let location = inside_room(ge[0].point(along / te[0].len * ge[0].len, off / te[1].len * ge[1].len), target);
+
+        let mut plans = Vec::new();
+        for ev in views {
+            let (Some(s), Some(e), Some(l)) = (ev.line_start, ev.line_end, ev.looks) else {
+                continue;
+            };
+            // the side looked at: the one whose inward normal points back at the viewer
+            let Some(i) = (0..4).min_by(|&a, &b| dot(te[a].n, (l[0], l[1])).total_cmp(&dot(te[b].n, (l[0], l[1]))))
+            else {
+                continue;
+            };
+            let (t_e, g_e) = (&te[i], &ge[i]);
+            let (sx, ex) = (in_frame((s[0], s[1]), t_e).0, in_frame((e[0], e[1]), t_e).0);
+            let over = (((ex - sx).abs() - t_e.len) / 2.0).max(0.0);
+            let line_mid = ((s[0] + e[0]) / 2.0, (s[1] + e[1]) / 2.0);
+            let stand = dot(sub(line_mid, m), (-t_e.n.0, -t_e.n.1));
+            let to_wall = (in_frame(location, g_e).1 - stand).max(BY_SIDE_PAST_WALL_MM);
+            let (a, b) = (g_e.point(-over, to_wall), g_e.point(g_e.len + over, to_wall));
+            let (line_start, line_end) = if ex >= sx { (a, b) } else { (b, a) };
+            let mut depth = to_wall + BY_SIDE_PAST_WALL_MM;
+            if let Some(o) = request.depths.iter().find(|o| o.view_id == ev.view_id) {
+                match o.depth_mm {
+                    Some(d) if d > 0.0 => depth = d,
+                    _ if o.to_wall => depth = to_wall,
+                    _ => {}
+                }
+            }
+            plans.push(ViewPlan {
+                view_id: ev.view_id,
+                marker_index: ev.marker_index.unwrap_or_default(),
+                line_start: [line_start.0, line_start.1],
+                line_end: [line_end.0, line_end.1],
+                looks: [-g_e.n.0, -g_e.n.1],
+                depth_mm: depth,
+                depth_to_wall_mm: Some(to_wall),
+                faces_edge: i,
+            });
+        }
+        markers.push(MarkerPlan { marker_id, location: [location.0, location.1], views: plans });
+    }
+    markers
 }
 
 /// Where a marker whose own point was not exported must be: on the axis of every view it carries (the line
@@ -680,7 +801,7 @@ mod tests {
     }
 
     #[test]
-    fn rooms_with_different_edge_counts_place_nothing_and_say_so() {
+    fn rooms_with_different_edge_counts_are_placed_by_side_and_say_so() {
         let l_room = vec![
             (0.0, 0.0),
             (4000.0, 0.0),
@@ -690,9 +811,15 @@ mod tests {
             (0.0, 3000.0),
         ];
         let (markers, notes) = transfer(&sheet(), &rect(4000.0, 3000.0), &l_room, &RlsRequest::default());
-        assert!(markers.is_empty());
         assert_eq!(notes.len(), 1);
-        assert!(notes[0].contains("4 edges") && notes[0].contains("6"));
+        let views = &markers[0].views;
+        assert_eq!(views.len(), 4);
+        // the bottom view spans the 4 m side and reaches it
+        let bottom = views.iter().find(|v| v.view_id == 1).unwrap();
+        assert!((bottom.line_end[0] - bottom.line_start[0] - 4000.0).abs() < 1e-6, "{bottom:?}");
+        assert!((bottom.line_start[1] - bottom.depth_to_wall_mm.unwrap()).abs() < 1e-6, "{bottom:?}");
+        assert!(inside((markers[0].location[0], markers[0].location[1]), &l_room, 1.0));
+        assert!(notes[0].contains("4 walls") && notes[0].contains("6"));
     }
 
     #[test]
