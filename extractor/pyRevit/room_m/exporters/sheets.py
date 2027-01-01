@@ -17,7 +17,7 @@ them. Not in duHast's export, so not here: view template, view names. See
 docs/PLAN-blueprints.md, track B.
 """
 
-from room_m import room_figures, section_box, task_log
+from room_m import room_figures, section_box
 from room_m.model_name import model_id
 from room_m.post_common import duhast_to_plain
 from room_m.sheet_tags import attach_centres, attach_type_codes, take_tags
@@ -25,13 +25,6 @@ from room_m.utils.tag_codes import centre_reader, type_code_reader
 
 
 MM_PER_FT = 304.8
-
-
-def get_el_id_int(element_id):
-    """The integer of an ElementId, through duHast (imported here: the module is read without Revit in tests)."""
-    from duHast.Revit.Common.element_id import get_el_id_int as to_int
-
-    return to_int(element_id)
 
 
 def _tag_problems():
@@ -65,22 +58,6 @@ def _attach_section_boxes(pushed, floor_room):
     section_box.attach(pushed["sheet"], level_z_ft(floor_room["element"]) * MM_PER_FT)
 
 
-def _attach_viewport_figures(doc, sheet, data):
-    """What duHast's export of a viewport does not carry, read from Revit and added to it: `rotation` ("clockwise" or
-    "counterclockwise", left out for a viewport that is not turned on its sheet)."""
-    ports = {}
-    for port_id in sheet.GetAllViewports():
-        port = doc.GetElement(port_id)
-        ports[get_el_id_int(port.ViewId)] = port
-    for viewport in data.get("view_ports") or []:
-        port = ports.get(viewport.get("view_id"))
-        if port is None:
-            continue
-        turned = {"Clockwise": "clockwise", "Counterclockwise": "counterclockwise"}.get(str(port.Rotation))
-        if turned:
-            viewport["rotation"] = turned
-
-
 def read_sheet(doc, entry, room=None, phase_name=None, rooms=None, type_code_parameter=None, floor_room=None):
     """One chosen sheet (an item of `room_m.utils.sheets.sheets_of`) as the pushed shape.
 
@@ -96,10 +73,6 @@ def read_sheet(doc, entry, room=None, phase_name=None, rooms=None, type_code_par
         "sheet_name": entry["name"],
         "sheet": duhast_to_plain(data),
     }
-    try:
-        _attach_viewport_figures(doc, entry["element"], pushed["sheet"])
-    except Exception as e:
-        task_log.error("sheet {}: viewport rotation not read: {}".format(entry["number"], e))
     pushed["tags"] = take_tags(
         pushed["sheet"],
         {"document_title": model_id(doc), "revit_sheet_id": entry["id"], "sheet_number": entry["number"]},

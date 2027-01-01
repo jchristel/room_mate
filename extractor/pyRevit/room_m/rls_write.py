@@ -35,7 +35,6 @@ from Autodesk.Revit.DB import (
     Transaction,
     TransactionGroup,
     ViewFamily,
-    ViewportRotation,
     XYZ,
 )
 
@@ -409,28 +408,11 @@ class RlsWriter(object):
         if port is not None:
             self._ports[kind].append(port)
             self._centres.append((port, at, label))
-            self._turn_viewport(port, template_vp, label, notes)
         return port
-
-    def _turn_viewport(self, port, template_vp, label, notes):
-        """Turn the viewport on its sheet as the template's is. A failure is a note: the view is on the sheet, unturned."""
-        turned = geo.viewport_rotation(template_vp)
-        if turned is None:
-            return
-        wanted = ViewportRotation.Clockwise if turned == "clockwise" else ViewportRotation.Counterclockwise
-
-        def work():
-            port.Rotation = wanted
-            return Result()
-
-        try:
-            self._step("RoomMate: turn viewport of {}".format(label), work)
-        except Exception as e:
-            notes.append("the {} viewport was not turned {} as the template's is ({})".format(label, turned, e))
 
     def _centre_viewports(self, notes):
         """Put every viewport's centre back where it was asked for. **Last**: a viewport's box changes with what is
-        drawn in its view (tags, the 2D grid, a turn), and Revit does not keep the centre when it does (measured: up to
+        drawn in its view (tags, the 2D grid), and Revit does not keep the centre when it does (measured: up to
         17 mm on an elevation)."""
         if not self._centres:
             return

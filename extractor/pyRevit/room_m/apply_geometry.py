@@ -308,12 +308,6 @@ def viewport_scale(viewport):
     return scale if isinstance(scale, (int, float)) and scale > 0 else None
 
 
-def viewport_rotation(viewport):
-    """"clockwise" or "counterclockwise" for a viewport turned on the template sheet, else None."""
-    turned = (viewport or {}).get("rotation")
-    return turned if turned in ("clockwise", "counterclockwise") else None
-
-
 def viewport_centre_ft(viewport):
     """Where the viewport's centre sits on the sheet, in feet, or None.
 
