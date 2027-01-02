@@ -8,6 +8,13 @@ use super::*;
 /// the library has a rule for its type code, because a person tagged one of those (a shower rail nested in its
 /// shower) and a part nobody tagged (a handle) must never be offered.
 pub(super) fn room_items(reads: &RlsReads, room: &RoomRef, parameter: &str) -> Result<Vec<RoomItem>, ServiceError> {
+    // A room just populated: the session's own reading, already in the model's frame.
+    if let Some(placed) = reads.placed() {
+        return Ok(placed
+            .iter()
+            .map(|it| room_item(it, &it.type_properties, parameter, |p| p, |d| d))
+            .collect());
+    }
     let to_model = project_to_model(reads.state, reads.project, &room.model_id)?;
     let Some(ffe) = reads.ffe()? else {
         return Ok(Vec::new());
@@ -22,27 +29,37 @@ pub(super) fn room_items(reads: &RlsReads, room: &RoomRef, parameter: &str) -> R
                 .type_properties_ref
                 .and_then(|r| ffe.type_property_sets.get(r as usize))
                 .map_or(&no_tier, |a| a);
-            let properties = properties_of(&it.item.properties);
-            let type_properties = properties_of(type_props);
-            RoomItem {
-                id: it.item.id.clone(),
-                family: it.item.family_name.clone().unwrap_or_default(),
-                type_name: it.item.type_name.clone(),
-                category: it.item.category.clone(),
-                type_code: type_code_of(parameter, &type_properties, &properties),
-                footprint: it
-                    .item
-                    .loops
-                    .first()
-                    .map(|l| l.points.iter().map(|p| to_model.point((p.x * FT_TO_MM, p.y * FT_TO_MM))).collect())
-                    .unwrap_or_default(),
-                facing: it.item.facing.as_ref().map(|f| to_model.direction((f.x, f.y))),
-                nested: it.item.super_component_id.is_some(),
-                properties,
-                type_properties,
-            }
+            room_item(&it.item, type_props, parameter, |p| to_model.point(p), |d| to_model.direction(d))
         })
         .collect())
+}
+
+/// One pushed item as the tag and 3D planning read it; `point` and `direction` take it into the model's frame.
+fn room_item(
+    item: &crate::contract::Item,
+    type_props: &crate::contract::PropertyMap,
+    parameter: &str,
+    point: impl Fn(Pt) -> Pt,
+    direction: impl Fn(Pt) -> Pt,
+) -> RoomItem {
+    let properties = properties_of(&item.properties);
+    let type_properties = properties_of(type_props);
+    RoomItem {
+        id: item.id.clone(),
+        family: item.family_name.clone().unwrap_or_default(),
+        type_name: item.type_name.clone(),
+        category: item.category.clone(),
+        type_code: type_code_of(parameter, &type_properties, &properties),
+        footprint: item
+            .loops
+            .first()
+            .map(|l| l.points.iter().map(|p| point((p.x * FT_TO_MM, p.y * FT_TO_MM))).collect())
+            .unwrap_or_default(),
+        facing: item.facing.as_ref().map(|f| direction((f.x, f.y))),
+        nested: item.super_component_id.is_some(),
+        properties,
+        type_properties,
+    }
 }
 
 /// The footprints of the doors that open onto or out of `room` (either side names it, as a blueprint's capture reads
@@ -366,4 +383,91 @@ pub fn rls_from_sheet_with(
         }],
         findings,
     })
+}
+
+/// The sheet task that goes with a populate task asking for sheets: **the same task the RLS tool makes**
+/// (`rls_from_sheet_with`), from the sheet bound to the blueprint, for the room being populated. A Revit session runs
+/// items before sheets, so the sheet shows what was just placed.
+///
+/// No tags are planned here (`tags: None`): the room does not hold the items yet. The session has the task planned
+/// again once it does (`replan_rls`). One sheet per room, as everywhere: a sheet's number and name come from the room, and a second
+/// queued `create_rls` for it is refused, so of several bound sheets the first is made and the others are named.
+pub fn rls_for_populate(
+    reads: &RlsReads,
+    projects_dir: &std::path::Path,
+    populate: &NewTask,
+    overwrite_rls: bool,
+) -> Result<NewTask, ServiceError> {
+    let Some(blueprint) = populate.blueprint.clone() else {
+        return refuse("the populate task names no blueprint");
+    };
+    let bound = match sheets::bound_to(projects_dir, reads.project, &blueprint.id) {
+        Ok(records) => records,
+        Err(SheetError::Internal(e)) => return Err(ServiceError::Internal(e)),
+        Err(e) => return refuse(format!("the sheet library cannot be read: {e:?}")),
+    };
+    let Some((first, others)) = bound.split_first() else {
+        return refuse("no room layout sheet is bound to the blueprint");
+    };
+    let room = RoomRef { model_id: populate.model_id.clone(), room_id: populate.room.room_id.clone() };
+    let request = RlsRequest {
+        ignore_base_offset: Vec::new(),
+        sheet_size: None,
+        depths: Vec::new(),
+        overwrite_rls,
+        tags: None,
+    };
+    let mut task = rls_from_sheet_with(reads, projects_dir, &first.id, &room, crate::tasks::ROOM_OWN_PHASE, &request)?;
+    // what tells the plug-in this sheet waits for the room's populate task (`room_m.rls_task`)
+    task.blueprint = Some(blueprint);
+    if !others.is_empty() {
+        let names: Vec<&str> = others.iter().map(|s| s.sheet_number.as_str()).collect();
+        task.findings.push(finding(
+            "other_sheets_not_made",
+            format!(
+                "the blueprint has {} more bound sheet(s) ({}): a room gets one from this task",
+                names.len(),
+                names.join(", ")
+            ),
+        ));
+    }
+    Ok(task)
+}
+
+/// A sheet task that waited for its room's populate task, planned again from the items now in the room (`placed`,
+/// in the model's frame). The first plan was made when the room did not hold them, so it tagged and saw through
+/// what populate then replaced. **The RLS tool's own planning** (`rls_from_sheet_with`), with its tags.
+pub fn replan_rls(
+    state: &AppState,
+    projects_dir: &std::path::Path,
+    project: &str,
+    task: &crate::tasks::Task,
+    placed: Vec<crate::contract::Item>,
+) -> Result<NewTask, ServiceError> {
+    let (TaskKind::CreateRls, Some(_), Some(sheet_id)) = (task.kind, &task.blueprint, &task.library_sheet_id) else {
+        return refuse("only the sheet task of a populate task is planned again");
+    };
+    let reads = RlsReads::with_placed(state, project, placed);
+    let room = RoomRef { model_id: task.model_id.clone(), room_id: task.room.room_id.clone() };
+    let request = RlsRequest {
+        ignore_base_offset: Vec::new(),
+        sheet_size: None,
+        depths: Vec::new(),
+        overwrite_rls: task.overwrite_rls,
+        tags: Some(Default::default()),
+    };
+    let mut planned = rls_from_sheet_with(&reads, projects_dir, sheet_id, &room, &task.phase, &request)?;
+    // a person who aimed a 3D view on the queued task keeps the aim
+    let aims: Vec<(usize, [f64; 2])> = task
+        .rls
+        .iter()
+        .flat_map(|r| &r.three_ds)
+        .filter_map(|t| t.direction.map(|d| (t.index, d)))
+        .collect();
+    if let (false, Some(rls), Some(sheet)) = (aims.is_empty(), planned.rls.as_mut(), planned.sheets.first()) {
+        let ring: Vec<Pt> = rls.room_outline.iter().map(|p| (p[0], p[1])).collect();
+        let items = room_items(&reads, &room, &type_code_parameter(state, project))?;
+        rls.three_ds = three_ds(&sheet.sheet, &ring, rls.plan_crop.as_ref(), &items, &aims);
+    }
+    Ok(planned)
 }

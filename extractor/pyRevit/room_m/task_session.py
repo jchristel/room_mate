@@ -18,9 +18,43 @@ from room_m import task_dispatch
 
 UNHANDLED = "this plug-in has no handler for this kind of task"
 STRANDED = "the session ended before this task was reached"
+NO_POPULATE = "the room's populate task did not complete, so no sheet was made"
+
+DONE = ("completed", "completed_with_warnings")
 
 
-def run(claim, handlers, free, log=None):
+def without_their_items(group, claimed, reports):
+    """The tasks of `group` whose items are not there: a `create_rls` task that came with a populate task (it names
+    the blueprint, which one made in the RLS tool does not), where this session claimed that room's populate task
+    and it did not complete. A sheet of a room that was not populated would be a sheet of the wrong room."""
+    status = dict((r.get("task_id"), r.get("status")) for r in reports)
+    unmade = set(
+        (t.get("room") or {}).get("room_id") for t in claimed
+        if t.get("kind") == "populate_room" and status.get(t.get("id")) not in DONE)
+    return [t for t in group
+            if t.get("kind") == "create_rls" and t.get("blueprint") and (t.get("room") or {}).get("room_id") in unmade]
+
+
+NOT_REPLANNED = "the sheet could not be planned from the items placed: {}"
+
+
+def replanned(group, claimed, replan, free):
+    """`(tasks, reports)`: the sheet tasks of `group` with each one that came with a populate task (it names the
+    blueprint) planned again by `replan(task)`, which returns the task as the server now holds it. One that cannot
+    be planned again is freed as failed: its first plan names items the populate replaced."""
+    out, reports = [], []
+    for task in group:
+        if task.get("kind") != "create_rls" or not task.get("blueprint"):
+            out.append(task)
+            continue
+        try:
+            out.append(replan(task))
+        except Exception as e:
+            reports.extend(free([task], "failed", NOT_REPLANNED.format(e)))
+    return out, reports
+
+
+def run(claim, handlers, free, log=None, replan=None):
     """Claim, dispatch and report. Returns a dict:
 
     - `claimed`: the tasks the claim brought (empty when it failed or there were none);
@@ -29,6 +63,9 @@ def run(claim, handlers, free, log=None):
     - `reports`: every report a handler or this function sent;
     - `unhandled`: how many claimed tasks had a kind no handler knows;
     - `errors`: one line per handler that raised.
+
+    `replan(task)`, when given, is asked for each sheet task that came with a populate task, after the items ran
+    (`replanned`).
 
     `claim()` returns `(ok, status, text, tasks)` (`post_tasks.claim_tasks`). `handlers` maps a handler name
     (`task_dispatch.APPLY`, `RLS`) to `fn(tasks) -> reports sent`. `free(tasks, status, message)` reports tasks
@@ -71,6 +108,18 @@ def run(claim, handlers, free, log=None):
         if unhandled:
             record(free(unhandled, "failed", UNHANDLED))
         for name, group in groups:
+            if name == task_dispatch.RLS:
+                blocked = without_their_items(group, claimed, out["reports"])
+                if blocked:
+                    record(free(blocked, "aborted", NO_POPULATE))
+                    group = [t for t in group if t not in blocked]
+                    if not group:
+                        continue
+                if replan is not None:
+                    group, failed = replanned(group, claimed, replan, free)
+                    record(failed)
+                    if not group:
+                        continue
             note("step", "{}: {} task(s)".format(name, len(group)))
             handler = handlers.get(name)
             if handler is None:

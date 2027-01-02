@@ -371,4 +371,6 @@ export interface Made {
   subject: string;
   room_name: string;
   refused?: string;
+  /** The task that was queued; its kind tells a sheet task from the populate task it came with. */
+  task?: { kind: string };
 }

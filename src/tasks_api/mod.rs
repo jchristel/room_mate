@@ -24,12 +24,15 @@ use crate::service::rls_tags::TagRequest;
 use crate::service::room_locator::RoomRef;
 use crate::service::sheet_suggest;
 use crate::service::task_build::{
-    aim_three_ds, populate_from_assignment, rls_from_sheet, rls_from_sheet_with, update_from_assignment,
+    populate_from_assignment, rls_for_populate, rls_from_sheet, rls_from_sheet_with, update_from_assignment,
     PopulateParams, UpdateParams,
 };
 use crate::service::ServiceError;
 use crate::state::{AppState, Shared};
-use crate::tasks::{self, CameraAims, Report, ReportOutcome, Task, TaskState, TaskSummary, UpdateMode, ViewportMoves};
+use crate::tasks::{self, Report, ReportOutcome, Task, TaskState, TaskSummary, UpdateMode};
+
+mod edits;
+pub use edits::*;
 
 const MAX_ROOMS_PER_REQUEST: usize = 200;
 
@@ -298,6 +301,8 @@ pub async fn http_create_tasks(
                 return Err((StatusCode::BAD_REQUEST, format!("at most {MAX_ROOMS_PER_REQUEST} rooms at a time")));
             }
             let all = assignments::list_raw(&projects, &project_id).map_err(to_http)?;
+            // read once, and only when sheets are asked for (`rls_reads`)
+            let reads = RlsReads::new(&state, &project_id);
             for id in assignment_ids {
                 let (assignment, phase) = match assignment_and_phase(&state, &project_id, &all, &id) {
                     Ok(found) => found,
@@ -308,7 +313,21 @@ pub async fn http_create_tasks(
                 };
                 let params = PopulateParams { phase, overwrite_layout, create_rls, overwrite_rls };
                 match populate_from_assignment(&state, &projects, &project_id, assignment, &params) {
-                    Ok(new) => out.push(queue(&projects, &project_id, &id, new)),
+                    Ok(new) => {
+                        // the sheet task is built from the populate task, and queued only when that one was
+                        let sheet = create_rls.then(|| rls_for_populate(&reads, &projects, &new, overwrite_rls));
+                        let made = queue(&projects, &project_id, &id, new);
+                        let queued = made.task.is_some();
+                        out.push(made);
+                        match sheet.filter(|_| queued) {
+                            Some(Ok(sheet)) => out.push(queue(&projects, &project_id, &id, sheet)),
+                            Some(Err(ServiceError::Invalid(reason))) => {
+                                out.push(refusal(&id, &assignment.room_name, format!("no sheet task: {reason}")));
+                            }
+                            Some(Err(e)) => return Err(service_error(e)),
+                            None => {}
+                        }
+                    }
                     Err(ServiceError::Invalid(reason)) => out.push(refusal(&id, &assignment.room_name, reason)),
                     Err(e) => return Err(service_error(e)),
                 }
@@ -435,45 +454,6 @@ pub async fn http_report_tasks(
     tasks::report(&projects_dir(&state)?, &project_id, body.reports)
         .map(Json)
         .map_err(to_http)
-}
-
-pub async fn http_dismiss_task(
-    State(state): State<Shared>,
-    UrlPath((project_id, id)): UrlPath<(String, String)>,
-) -> Result<Json<Task>, (StatusCode, String)> {
-    tasks::dismiss(&projects_dir(&state)?, &project_id, &id).map(Json).map_err(to_http)
-}
-
-pub async fn http_resend_task(
-    State(state): State<Shared>,
-    UrlPath((project_id, id)): UrlPath<(String, String)>,
-) -> Result<Json<Task>, (StatusCode, String)> {
-    tasks::resend(&projects_dir(&state)?, &project_id, &id).map(Json).map_err(to_http)
-}
-
-/// A person moves viewports on a queued task's sheet (`tasks::move_viewports`).
-pub async fn http_move_task_viewports(
-    State(state): State<Shared>,
-    UrlPath((project_id, id)): UrlPath<(String, String)>,
-    Json(body): Json<ViewportMoves>,
-) -> Result<Json<Task>, (StatusCode, String)> {
-    tasks::move_viewports(&projects_dir(&state)?, &project_id, &id, body)
-        .map(Json)
-        .map_err(to_http)
-}
-
-/// A person aims a queued task's 3D views in plan (`tasks::replace_three_ds`): the walls to hide are worked out again.
-pub async fn http_aim_task_cameras(
-    State(state): State<Shared>,
-    UrlPath((project_id, id)): UrlPath<(String, String)>,
-    Json(body): Json<CameraAims>,
-) -> Result<Json<Task>, (StatusCode, String)> {
-    let projects = projects_dir(&state)?;
-    let task = tasks::load(&projects, &project_id, &id).map_err(to_http)?;
-    tasks::check_aimable(&task).map_err(to_http)?;
-    let aims: Vec<(usize, [f64; 2])> = body.cameras.iter().map(|c| (c.index, c.direction)).collect();
-    let plans = aim_three_ds(&state, &project_id, &task, &aims).map_err(service_error)?;
-    tasks::replace_three_ds(&projects, &project_id, &id, plans).map(Json).map_err(to_http)
 }
 
 #[cfg(test)]

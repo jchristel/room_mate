@@ -181,3 +181,27 @@ pub fn replace_three_ds(
     write(projects_dir, project, &task)?;
     Ok(task)
 }
+
+/// The sheet task of a populate task takes the plan made from what populate placed (`service::task_build::replan_rls`).
+/// Only a claimed one: it is its session that asks. Where a person moved a viewport stays.
+pub fn replace_sheet_plan(projects_dir: &Path, project: &str, id: &str, planned: NewTask) -> Result<Task, TaskError> {
+    let _guard = SAVE_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut task = load(projects_dir, project, id)?;
+    if task.state != TaskState::InProgress {
+        return Err(TaskError::Conflict("only a claimed sheet task is planned again".to_string()));
+    }
+    let moves = task.rls.take().map(|r| r.viewport_moves).unwrap_or_default();
+    let mut rls = planned.rls.unwrap_or_default();
+    rls.viewport_moves = moves;
+    task.rls = Some(rls);
+    task.tag_rules = planned.tag_rules;
+    // what only the first plan could say (the other bound sheets) is kept
+    for finding in planned.findings {
+        if !task.findings.contains(&finding) {
+            task.findings.push(finding);
+        }
+    }
+    task.updated_at = now();
+    write(projects_dir, project, &task)?;
+    Ok(task)
+}

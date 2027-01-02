@@ -90,9 +90,10 @@ class AbortRules(unittest.TestCase):
 
 
 class SheetRules(unittest.TestCase):
-    def test_a_populate_that_asks_for_sheets_warns_and_still_places(self):
+    def test_a_populate_that_asks_for_sheets_places_without_a_warning(self):
+        """The server queues a sheet task beside it; a warning would hold an unattended run."""
         (v,) = tp.plan_tasks([populate(create_rls=True, sheets=[{"sheet_name": "RLS A"}])], Facts())
-        self.assertEqual(([], [tp.SHEETS_ELSEWHERE]), (v["aborts"], codes(v["warnings"])))
+        self.assertEqual(([], []), (v["aborts"], v["warnings"]))
 
     def test_create_rls_with_no_sheet_layout_aborts(self):
         task = populate(kind="create_rls")

@@ -26,7 +26,6 @@ CREATE_RLS = "create_rls"
 PHASE_MISSING = "phase_missing"
 ROOM_MISSING = "room_missing"
 ROOM_HAS_CONTENT = "room_has_content"
-SHEETS_ELSEWHERE = "sheets_elsewhere"
 FAMILY_MISSING = "family_missing"
 NO_SHEETS = "no_sheets"
 UNKNOWN_KIND = "unknown_kind"
@@ -73,12 +72,6 @@ def _check_one(task, facts):
     if kind == CREATE_RLS:
         if not task.get("sheets"):
             aborts.append(finding(NO_SHEETS, "room {}: the task carries no sheet layout".format(label)))
-    elif task.get("create_rls"):
-        # Sheets are made by the Tasks button from a create_rls task (room_m.rls_task);
-        # this button places items only.
-        warnings.append(
-            finding(SHEETS_ELSEWHERE, "room {}: this task asks for sheets too; this button places items only, so make the sheets with a create_rls task".format(label))
-        )
 
     if kind in (POPULATE, UPDATE):
         seen = set()

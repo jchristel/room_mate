@@ -105,6 +105,9 @@ class Facts(object):
     def sheet_exists(self, number):
         return number in self.get("sheets", [])
 
+    def views_kept(self, names, numbers):
+        return []
+
     def views_in_use(self, names):
         return [n for n in names if n in self.get("views", [])]
 
@@ -205,6 +208,9 @@ class Checks(unittest.TestCase):
 
     def test_a_sheet_or_view_name_taken_aborts_and_two_sets_of_one_list_cannot_collide(self):
         self.assertIn(rt.SHEET_EXISTS, codes(verdict(facts=Facts(sheets=["SET-00.02-2"]))["aborts"]))
+        replacing = verdict(t=dict(task(), overwrite_rls=True), facts=Facts(sheets=["SET-00.02-2"]))
+        self.assertNotIn(rt.SHEET_EXISTS, codes(replacing["aborts"]))
+        self.assertEqual(["SET-00.02-2"], replacing["plan"]["replace"]["sheets"])
         self.assertIn(rt.VIEW_EXISTS, codes(verdict(facts=Facts(views=["00.03 ELEV 1"]))["aborts"]))
         both = rt.plan_tasks([task(), task()], SETTINGS, Facts())
         self.assertEqual([], both[0]["aborts"])
