@@ -49,13 +49,17 @@ Still not run:
 - A line item lying on a floor or wall face may be given the neighbouring room (seen once each, with a window shade
   flashing family; not investigated further).
 
-## Work order
-1. Make `overwrite_rls` work, or take the two boxes away.
-2. Line items: try again with the line family House A's earlier tests used, and check how its room is decided.
-3. Blueprint tests of 2027-01-01, still open: diff lists a wall finish as "moved" by 0.0 mm; FF&E push time grew from 2 to
-   about 15 minutes after tasks had changed the model in the session; one corner guard cannot be flipped.
-4. A set's schedules are planned at the template's size (133 x 65 planned, 80 x 17 real), so the composer's warnings about
-   them are wrong.
-5. Not built for sets: item tags and hidden walls.
-6. Judge the long modules (open since 2026-12-20): record a reason in the header and `[modules]`, or split. `renderer.ts`,
-   `Zone.tsx` and `settings/App.tsx` are the ones that grew.
+## By priority, and what was done
+
+| Priority | Finding | Outcome |
+|---|---|---|
+| Urgent | `overwrite_rls` does nothing | Fixed in its own pull request, with sheets from a populate task |
+| Major | A face or line based item counted in the room behind its face | Fixed: `utils.items` asks again off the face; line moves and re-adds run in Revit |
+| Major | FF&E push grows to many minutes | Cause found in duHast: the levels were collected once for every item without one (114 ms a time on a large model). Fixed on the sample code repo's `item-export-levels-once`; `duhast.lock` needs bumping once it is merged |
+| Minor | Six modules past the split trigger | Five split; `sample_data.rs` is test only and the check now says so |
+| Minor | Diff lists a wall finish as "moved" by 0.0 mm | Open |
+| Minor | One corner guard cannot be flipped | Open |
+| Minor | A set's schedules are planned at the template's size | Open |
+| Minor | Sets have no item tags or hidden walls | Open, not built |
+| Minor | `renderer.ts`, `Zone.tsx`, `settings/App.tsx` have grown | Open |
+| To decide | A line based family on a wall face is `unsupported_host`, while face based families are supported on any face | Open |
