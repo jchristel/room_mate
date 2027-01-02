@@ -15,7 +15,7 @@ def revit_ok(ctx, function, **arguments):
 
 
 def export(ctx):
-    # one script may run for 600 s, so each entity is a push of its own; a large model names its levels too
+    # one script may run for 1200 s, so each entity is a push of its own; a large model names its levels too
     for entity in ("rooms", "doors", "ffe"):
         revit_ok(ctx, "export", entities=[entity], levels=ctx.export_levels)
 

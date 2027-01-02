@@ -70,7 +70,7 @@ class Session:
             time.sleep(2)
         time.sleep(15)  # Revit is still closing when the server forgets the session
 
-    def call(self, function, timeout=700, **arguments):
+    def call(self, function, timeout=1300, **arguments):
         # the answer is found by this call's own token: the console can still carry an earlier step's output
         mark = "{}{} ".format(MARK, uuid.uuid4().hex)
         script = "{}\n{}\n_run({!r}, {!r}, {!r})\n".format(

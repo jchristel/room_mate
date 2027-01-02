@@ -390,3 +390,99 @@ def make_sheets(numbers, level):
             sheet.Name = number
             Viewport.Create(doc, sheet.Id, view.Id, XYZ(1.0, 0.7, 0))
     return True
+
+
+# -- hand edits that the audit and a new revision must see ------------------------------------------------------
+
+def copy_item(element_id, mm):
+    with txn("copy item"):
+        made = ElementTransformUtils.CopyElement(doc, _id(element_id), XYZ(mm / FT, 0, 0))
+    return _describe(doc.GetElement(list(made)[0]))
+
+
+def _point_items(number):
+    found = [i for i in _in_room(number) if getattr(i.Location, "Point", None) is not None]
+    return sorted(found, key=lambda i: (i.Symbol.Family.Name, i.Location.Point.X, i.Location.Point.Y))
+
+
+def _attempt(candidates, used, name, change):
+    """The first element not yet used that takes the change; some families refuse a move or a turn."""
+    for instance in candidates:
+        if not instance.IsValidObject:  # an earlier change deleted it
+            continue
+        element_id = instance.Id.Value  # read first: the change may delete the element
+        if element_id in used:
+            continue
+        try:
+            with txn(name):
+                result = change(instance)
+        except Exception:
+            continue
+        used.add(element_id)
+        return result
+    raise ValueError("no item of the room could be {}".format(name))
+
+
+def edit_room(number):
+    """One item each moved, turned, retyped, copied (added) and deleted."""
+    items = _point_items(number)
+    used, made = set(), {}
+
+    def moved(i):
+        ElementTransformUtils.MoveElement(doc, i.Id, XYZ(300 / FT, 0, 0))
+        return str(i.Id.Value)
+
+    def turned(i):
+        before = i.FacingOrientation
+        at = i.Location.Point
+        ElementTransformUtils.RotateElement(doc, i.Id, Line.CreateBound(at, at + XYZ(0, 0, 1)), 1.5707963267948966)
+        doc.Regenerate()
+        if abs(before.DotProduct(i.FacingOrientation)) > 0.5:
+            raise ValueError("did not turn")
+        return str(i.Id.Value)
+
+    def retyped(i):
+        others = [s for s in i.Symbol.Family.GetFamilySymbolIds() if s != i.Symbol.Id]
+        if not others:
+            raise ValueError("one type only")
+        i.ChangeTypeId(others[0])
+        return str(i.Id.Value)
+
+    def added(i):
+        return str(list(ElementTransformUtils.CopyElement(doc, i.Id, XYZ(0, 400 / FT, 0)))[0].Value)
+
+    def removed(i):
+        element_id = str(i.Id.Value)
+        doc.Delete(i.Id)
+        return element_id
+
+    made["retyped"] = _attempt(items, used, "retyped", retyped)
+    made["turned"] = _attempt(items, used, "turned", turned)
+    made["moved"] = _attempt(items, used, "moved", moved)
+    made["added"] = _attempt(items, used, "added", added)
+    made["removed"] = _attempt(items, used, "removed", removed)
+    return made
+
+
+# -- counts -----------------------------------------------------------------------------------------------------
+
+def room_levels():
+    names = {}
+    for r in _rooms():
+        name = doc.GetElement(r.LevelId).Name
+        names[name] = names.get(name, 0) + 1
+    return names
+
+
+def count_windows(level):
+    found = FilteredElementCollector(doc).OfCategory(BuiltInCategory.OST_Windows).WhereElementIsNotElementType()
+    phase = _phase()
+    total = 0
+    for w in found:
+        if not isinstance(w, FamilyInstance) or w.SuperComponent is not None:
+            continue
+        on = doc.GetElement(w.LevelId)
+        status = w.GetPhaseStatus(phase.Id).ToString()
+        if on is not None and on.Name == level and status in ("New", "Existing"):
+            total += 1
+    return total

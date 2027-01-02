@@ -12,8 +12,9 @@ PARAMETER = "New%20Construction"
 
 
 def blueprint(ctx):
-    found = [b for b in ctx.server.get("/blueprints") if b["name"] == NAME]
-    assert len(found) == 1, "{} blueprints named {}".format(len(found), NAME)
+    name = getattr(ctx, "bp_name", NAME)
+    found = [b for b in ctx.server.get("/blueprints") if b["name"] == name]
+    assert len(found) == 1, "{} blueprints named {}".format(len(found), name)
     return ctx.server.get("/blueprints/" + found[0]["id"])
 
 

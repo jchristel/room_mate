@@ -9,6 +9,14 @@ Feature: What the blueprint library refuses
   Scenario: A change made from an old reading is a conflict
     Then a rename made from an old reading of the blueprint is refused as a conflict
 
+  Scenario: An export imports again, but not over sheets another blueprint holds
+    Then importing its export with its sheets is refused while they are bound to it
+    And its export without sheets imports and resolves into room "01.11"
+
   Scenario: A blueprint not in use cannot be assigned
     Given the blueprint is marked not in use
     Then assigning it to room "01.10" is refused
+
+  Scenario: An assignment can be deleted
+    When the assignment is deleted
+    Then the blueprint is assigned nowhere

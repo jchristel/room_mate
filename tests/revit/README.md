@@ -24,7 +24,7 @@ and duHast used), `results.json`, and the Revit console of each feature.
 - The models named in `config.local.json` (copy `config.example.json`) in that server's projects.
 - The RoomMate extension installed in that Revit: duHast comes from it, unless a model's `duhast_src` names a duHast
   package to use instead. The add-in library under test is copied from this checkout on every feature.
-- A large model names `export_levels` on its config entry: one script may run for 600 s, and a whole-model push can
+- A large model names `export_levels` on its config entry: one script may run for 1200 s, and a whole-model push can
   take longer.
 - For a model with its own project settings, `fixtures` on that model in the config names the folder holding
   `<server_project>.toml`.
@@ -43,6 +43,8 @@ The model is never saved. The runner refuses to start while the task server has 
 | `@faces` | items on wall, floor and ceiling faces |
 | `@blueprint` | capture, assign, audit, revisions |
 | `@library` | what the blueprint library refuses |
+| `@export` | what a push leaves on the server |
+| `@bulk` | many rooms in one run (local) |
 | `@aushfg` | the local AusHFG tests |
 
 ## Writing one
@@ -56,7 +58,7 @@ The model is never saved. The runner refuses to start while the task server has 
 - A step is a function in `steps/` (on this machine: asserts on the server) that may call a function in
   `revit_side/lib.py` (inside Revit, IronPython). A Revit function opens transactions with `txn` only: a script that
   dies inside one leaves the session unable to start another.
-- One step is one script to the session, which ends after 600 s.
+- One step is one script to the session, which ends after 1200 s.
 - Tags and counts such as "18 tags" are what House A gives. A changed model means checking them again.
 
 ## Local tests
