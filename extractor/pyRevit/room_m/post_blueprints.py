@@ -19,6 +19,7 @@ import json
 
 from room_m.quoting import quote
 
+from room_m.blueprint_report import describe_outcome  # noqa: F401  (the run imports it from here)
 from room_m.post_common import post_gzip_json
 from room_m.post_tags import all_observations
 from room_m.sheet_tags import take_tags
@@ -85,22 +86,6 @@ def post_blueprint(project_id, name, room_id, model_id, origin, pushed, note=Non
         except Exception:
             outcome = {}
     return ok, status, text, outcome
-
-
-def describe_outcome(name, outcome):
-    """One line for the run's output. A pending revision says what to do next."""
-    what = outcome.get("outcome")
-    if what == "created":
-        line = "{}: blueprint created, {} sheet(s) bound to it".format(name, outcome.get("library_sheets", 0))
-        if outcome.get("unlinked_sheets"):
-            line += ", {} no longer carried (generic now)".format(outcome["unlinked_sheets"])
-        return line
-    if what == "pending":
-        return (
-            "{}: a blueprint of this name exists, so this is a PENDING revision; its sheets and tags wait "
-            "with it. Accept or reject it in the blueprint viewer".format(name)
-        )
-    return "{}: {}".format(name, what)
 
 
 def explain_refusal(status, text):
