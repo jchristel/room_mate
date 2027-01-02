@@ -51,6 +51,20 @@ class Direction(unittest.TestCase):
         self.assertAlmostEqual(got[0] * n[0] + got[1] * n[1], 0.0)
 
 
+class LineOnFace(unittest.TestCase):
+    def test_the_ends_are_brought_onto_the_face(self):
+        a, b = w.line_on_face(((0.0, 0.01), (5.0, 0.01)), (9.0, 0.0), (0.0, 1.0))
+        self.assertEqual(((0.0, 0.0), (5.0, 0.0)), (a, b))
+
+    def test_the_direction_of_the_line_is_kept(self):
+        a, b = w.line_on_face(((5.0, 0.0), (0.0, 0.0)), (0.0, 0.0), (0.0, -1.0))
+        self.assertGreater(a[0], b[0])
+
+    def test_a_face_across_the_line_is_refused(self):
+        with self.assertRaises(ValueError):
+            w.line_on_face(((0.0, 0.0), (5.0, 0.0)), (0.0, 0.0), (1.0, 0.0))
+
+
 class Plan(unittest.TestCase):
     def test_a_wall_face_is_a_kind_the_plan_keeps(self):
         self.assertEqual(g.face_plan({"host_face": {"kind": "wall", "height_mm": 1100}}), ("wall", 1100.0))

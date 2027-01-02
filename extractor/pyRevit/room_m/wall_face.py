@@ -39,6 +39,26 @@ def direction_in_plane(direction, normal):
     return sign * tx, sign * ty
 
 
+# How much of a line's length must survive being brought onto a face: less, and the face runs across the line.
+LINE_KEPT = 0.99
+
+
+def line_on_face(ends, point, normal):
+    """The two plan ends of `ends` brought onto the vertical face through `point` with `normal` (all `(x, y)`, one unit),
+    or a ValueError when the face does not run along the line: a wall the line crosses is not the wall it lies on."""
+    length = math.hypot(normal[0], normal[1]) or 1.0
+    nx, ny = normal[0] / length, normal[1] / length
+    out = []
+    for x, y in ends:
+        off = (x - point[0]) * nx + (y - point[1]) * ny
+        out.append((x - off * nx, y - off * ny))
+    was = math.hypot(ends[1][0] - ends[0][0], ends[1][1] - ends[0][1])
+    now = math.hypot(out[1][0] - out[0][0], out[1][1] - out[0][1])
+    if now < LINE_KEPT * was:
+        raise ValueError("the wall face under its middle does not run along its line")
+    return out[0], out[1]
+
+
 def find_wall_face_into_room(doc, room, at):
     """`(reference, point, normal)` for the wall face under `at` that looks into `room`, `point` being `at` on that face, or
     raises ValueError saying why there is none. `at` is an XYZ in the model's frame, feet."""
