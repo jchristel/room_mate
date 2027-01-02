@@ -94,13 +94,15 @@ class RevitFacts(object):
         """What an update needs to know of each FF&E instance in the room: `{element id (text): {"unique_id",
         "x_mm", "y_mm", "angle", "line", "instance"}}`. A line based instance gives its two ends as `line` and their
         middle as `x_mm`, `y_mm` (what the push records as its insertion point); `angle` is the rotation in radians, or
-        None when it cannot be read or it is a line. An instance with neither a point nor a curve is left out."""
+        None when it cannot be read or it is a line. A line also gives `normal`, the plan part of the direction its face
+        looks (nothing for a floor or a ceiling). An instance with neither a point nor a curve is left out."""
         out = {}
         for instance in self.room_items(room, phase_name):
             location = getattr(instance, "Location", None)
             point = getattr(location, "Point", None)
             line = None
             angle = None
+            normal = None
             if point is None:
                 curve = getattr(location, "Curve", None)
                 if curve is None or not curve.IsBound:
@@ -108,6 +110,11 @@ class RevitFacts(object):
                 start, end = curve.GetEndPoint(0), curve.GetEndPoint(1)
                 line = ((start.X * MM_PER_FT, start.Y * MM_PER_FT), (end.X * MM_PER_FT, end.Y * MM_PER_FT))
                 point = curve.Evaluate(0.5, True)
+                try:
+                    up = instance.GetTotalTransform().BasisZ
+                    normal = (up.X, up.Y)
+                except Exception:
+                    normal = None
             else:
                 try:
                     angle = float(location.Rotation)
@@ -119,6 +126,7 @@ class RevitFacts(object):
                 "y_mm": point.Y * MM_PER_FT,
                 "angle": angle,
                 "line": line,
+                "normal": normal,
                 "instance": instance,
             }
         return out

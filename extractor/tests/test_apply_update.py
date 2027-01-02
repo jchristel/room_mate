@@ -146,6 +146,31 @@ class Lines(unittest.TestCase):
             self.assertIn("not both lines", warnings(notes)[0])
 
 
+class LinesOnAWall(unittest.TestCase):
+    """An upright face keeps a line: moved along it, never onto another wall or off it."""
+
+    def move(self, start_y, end_y, normal=(0.0, 1.0)):
+        line = {"start_x_mm": 900.0, "start_y_mm": start_y, "end_x_mm": 1100.0, "end_y_mm": end_y}
+        there = live(x=1200.0, y=2000.0, angle=None)
+        there["77"].update({"line": ((1100.0, 2000.0), (1300.0, 2000.0)), "normal": normal})
+        return au.plan(task(item("move", line=line)), there)
+
+    def test_along_the_face_is_moved_and_rounding_is_brought_onto_it(self):
+        (step,), notes = self.move(2002.0, 2002.0)
+        self.assertEqual([], notes)
+        self.assertEqual(((900.0, 2000.0), (1100.0, 2000.0)), step["line"])
+
+    def test_off_the_face_or_onto_another_wall_is_not_moved_and_says_so(self):
+        for start_y, end_y in ((2500.0, 2500.0), (2000.0, 2200.0)):
+            steps, notes = self.move(start_y, end_y)
+            self.assertEqual([], steps)
+            self.assertIn("not on that face", warnings(notes)[0])
+
+    def test_a_line_on_a_floor_or_ceiling_moves_anywhere_in_plan(self):
+        (step,), _ = self.move(2500.0, 2500.0, normal=(0.0, 0.0))
+        self.assertEqual(((900.0, 2500.0), (1100.0, 2500.0)), step["line"])
+
+
 class Adds(unittest.TestCase):
     def test_an_add_is_a_step_and_an_item_with_no_action_is_left_alone(self):
         steps, notes = au.plan(task(item("add"), item(None)), {})

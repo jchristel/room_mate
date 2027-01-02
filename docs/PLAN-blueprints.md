@@ -21,9 +21,11 @@ update tasks adding and moving; copying ticked instance parameters; mirroring on
 (the ledger, [room state plan](PLAN-blueprint-room-state.md) section 3; 2026-12-09).
 
 **Also run (2027-01-02, House A):** an update moving a line and adding a deleted one back, for lines on a floor's top and
-a ceiling's underside. A line on a wall face is still flagged
-`unsupported_host` and no update acts on it, although face based families are supported on any face (a wall, floor or
-ceiling *hosted* family is not): an open gap.
+a ceiling's underside. **A line on a wall face** is placed, audited and updated like one on a floor or ceiling (2027-01-02, House A WC 01.11:
+populated where captured, a flipped one included; an update re-added a deleted one and moved one back along its wall).
+Its line must be level: an upright or sloping one records no height and is not placed. An update moves it only within
+its own face: Revit leaves a line set onto another wall hosted by the old one, and fails on one set off the face, so
+such a step is reported and not run. Not run: placing one into another room than it was captured in.
 
 **Also run (2027-01-02, House A):** sheets from a populate task (made, refused, replaced, and aborted with a refused
 populate), `overwrite_rls` for one room's sheet and a set's, and a failed rebuild rolling the old sheet back.

@@ -32,6 +32,7 @@ import math
 
 from room_m import apply_geometry as geo
 from room_m import task_plan
+from room_m import wall_face
 
 ADD = "add"
 MOVE = "move"
@@ -92,6 +93,12 @@ def _plan_move(item, live):
     if (ends is None) != (now.get("line") is None):
         return None, "{}: element {} and the item are not both lines, so it was not moved".format(where, element_id)
     if ends is not None:
+        ends = _on_own_face(ends, now)
+        if ends is None:
+            return None, (
+                "{}: element {} is on a wall face and its new place is not on that face, so it was not moved: delete it "
+                "and run the update again to have it placed".format(where, element_id)
+            )
         distance = max(math.hypot(a[0] - b[0], a[1] - b[1]) for a, b in zip(ends, now["line"]))
     turn = 0.0 if ends is not None else _turn(now.get("angle"), item)
     if distance <= IN_PLACE_MM and abs(turn) <= IN_PLACE_RAD:
@@ -130,6 +137,30 @@ def _plan_remove(item, live):
             "and it was not removed: push the FF&E again".format(where, element_id, drift)
         )
     return {"op": REMOVE, "item": item, "element_id": str(element_id)}, None
+
+
+# How far off an instance's own face a line's new place may be and still be on it: rounding, not another wall.
+OFF_FACE_MM = 5.0
+
+
+def _on_own_face(ends, now):
+    """`ends` brought onto the upright face a line based instance is on, or None when they are not on it. Only for an
+    instance whose face is upright (`normal` is level): a line on a floor or a ceiling moves anywhere in plan.
+
+    **Revit must not be given a line off the face** (measured, Revit 2026): set onto another wall's line it moves there
+    and stays hosted by the old wall; set 500 mm off the face it raises an internal error."""
+    normal = now.get("normal")
+    if not normal or math.hypot(normal[0], normal[1]) < 0.5:
+        return ends
+    length = math.hypot(normal[0], normal[1])
+    nx, ny = normal[0] / length, normal[1] / length
+    start = now["line"][0]
+    if any(abs((x - start[0]) * nx + (y - start[1]) * ny) > OFF_FACE_MM for x, y in ends):
+        return None
+    try:
+        return wall_face.line_on_face(ends, start, (nx, ny))
+    except ValueError:
+        return None
 
 
 def plan(task, live):
