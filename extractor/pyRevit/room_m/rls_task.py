@@ -445,6 +445,29 @@ def name_clashes(named):
     return ", ".join(out)
 
 
+def existing(task, facts, taken, numbers, names):
+    """`(sheets, views, replace)`: the sheet numbers and view names this task cannot have, and what it deletes first.
+
+    A number or name an earlier task of this list will take is never free. One the MODEL holds is free only to a task
+    with `overwrite_rls`: its sheets of those numbers are replaced, with the views of those names that are on them or on
+    no sheet. A view on another sheet, or the open view, is kept and stays a clash."""
+    overwrite = bool(task.get("overwrite_rls"))
+    sheets = [n for n in numbers if n in taken["sheets"] or (not overwrite and facts.sheet_exists(n))]
+    in_model = facts.views_kept(names, numbers) if overwrite else facts.views_in_use(names)
+    views = list(in_model) + [n for n in names if n.strip().lower() in taken["views"]]
+    replace = None
+    if overwrite:
+        replace = {"sheets": [n for n in numbers if facts.sheet_exists(n)], "views": list(names)}
+    return sorted(set(sheets)), sorted(set(views)), replace
+
+
+def view_clash_text(task, names):
+    """What an abort says of view names a task cannot have. With overwrite on, "already exists" alone would read as
+    the overwrite not working."""
+    kept = " on a sheet this task does not replace" if task.get("overwrite_rls") else ""
+    return "a view named {} already exists{}".format(", ".join("'{}'".format(n) for n in names), kept)
+
+
 def check(task, settings, facts, taken):
     """`(plan, aborts, warnings)` for one task. `taken` holds the sheet numbers and view names the
     tasks before this one will make, so two tasks of one list cannot collide with each other."""
@@ -498,15 +521,14 @@ def check(task, settings, facts, taken):
             label, plan["schedule_base"])))
 
     number = plan["number"]
-    if number in taken["sheets"] or facts.sheet_exists(number):
-        aborts.append(finding(SHEET_EXISTS, "{}: sheet {} already exists".format(label, number)))
     named = ([("plan", plan["plan_name"]), ("schedule", plan["schedule_name"])]
              + [("elevation", e["name"]) for e in plan["elevations"]] + [("3D view", v["name"]) for v in plan["three_ds"]])
     names = [n for _what, n in named]
-    in_use = list(facts.views_in_use(names)) + [n for n in names if n.strip().lower() in taken["views"]]
-    if in_use:
-        aborts.append(finding(VIEW_EXISTS, "{}: a view named {} already exists".format(
-            label, ", ".join("'{}'".format(n) for n in sorted(set(in_use))))))
+    sheet_clash, view_clash, plan["replace"] = existing(task, facts, taken, [number], names)
+    if sheet_clash:
+        aborts.append(finding(SHEET_EXISTS, "{}: sheet {} already exists".format(label, number)))
+    if view_clash:
+        aborts.append(finding(VIEW_EXISTS, "{}: {}".format(label, view_clash_text(task, view_clash))))
     # the view name logic of two kinds, or one without {Seq_Counter}, can give two views of this sheet one name
     clashes = name_clashes(named)
     if clashes:

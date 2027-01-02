@@ -205,7 +205,7 @@ MODULES = {
     "assign_api": ["src/assignments_api.rs"],
     "sheets_api": ["src/sheets_api.rs"],
     "tag_rules_api": ["src/tag_rules_api.rs"],
-    "tasks_api": ["src/tasks_api.rs"],
+    "tasks_api": [*sorted(glob.glob("src/tasks_api/*.rs"))],
     "scoped_push": ["src/scoped_push.rs"],
     "network": ["src/network.rs"],
     "backups": ["src/backups.rs"],

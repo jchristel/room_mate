@@ -209,6 +209,14 @@ def _room_off_face(doc, phase, instance, answered):
     return None
 
 
+def room_of(doc, phase, instance, answered):
+    """The room of one instance as the push will read it: `answered` (what `get_Room` said) but for a face or line
+    based one, which is asked again just off its face."""
+    if get_placement_type(instance) in _OFF_A_FACE:
+        return _room_off_face(doc, phase, instance, answered) or answered
+    return answered
+
+
 def instances_by_room(doc, phase, categories, allowed_ids=None):
     """`{room id: [instances]}` of the family instances of `categories` in `phase`, by the same reading of a face or
     line based item's room as `item_facts`. What acts on a room's contents must ask this and not `get_Room`: the server
@@ -227,8 +235,7 @@ def instances_by_room(doc, phase, categories, allowed_ids=None):
                 room_id = None if room is None else element_id_str(room.Id)
             except Exception:
                 room_id = None
-            if get_placement_type(instance) in _OFF_A_FACE:
-                room_id = _room_off_face(doc, phase, instance, room_id) or room_id
+            room_id = room_of(doc, phase, instance, room_id)
             if room_id is not None:
                 by_room.setdefault(room_id, []).append(instance)
     return by_room

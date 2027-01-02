@@ -1111,6 +1111,25 @@ def _rls_group(project, selected_doc, tasks, prompts):
         planner=lambda claimed: rls_task.plan_tasks(claimed, settings, facts))
 
 
+def _replan_sheet(project, doc, task):
+    """The sheet task of a room just populated, planned from what is in it now (`room_m.rls_placed`)."""
+    from room_m import rls_placed
+    from room_m.post_tasks import replan_task
+    from room_m.rls_write import RlsFacts
+
+    facts = RlsFacts(doc)
+    wanted = task.get("room") or {}
+    room = facts.find_room(wanted.get("number"), wanted.get("room_id"))
+    if room is None:
+        raise ValueError("the room is not in the model")
+    items = rls_placed.room_items(doc, room, facts.room_phase_name(room))
+    task_log.step("rls: planning the sheet again from the {} item(s) in the room".format(len(items)))
+    ok, status, text, planned = replan_task(project["id"], task["id"], items)
+    if not ok:
+        raise ValueError("{}: {}".format(status if status is not None else "no response", text))
+    return planned
+
+
 # handler name (`room_m.task_dispatch`) -> the function that runs that group of tasks
 _GROUP_HANDLERS = {
     task_dispatch.APPLY: _apply_group,
@@ -1130,7 +1149,8 @@ def _run_session(project, doc, model_id, claim, prompts, return_value):
         (name, (lambda fn: lambda group: fn(project, doc, group, prompts))(fn))
         for name, fn in _GROUP_HANDLERS.items())
     outcome = task_session.run(
-        claim, handlers, lambda tasks, status, message: _free_tasks(project, tasks, status, message), log=log)
+        claim, handlers, lambda tasks, status, message: _free_tasks(project, tasks, status, message), log=log,
+        replan=lambda task: _replan_sheet(project, doc, task))
     claimed = outcome["claimed"]
     if claimed:
         return_value.append_message("{} task(s) claimed for '{}': {}".format(

@@ -71,6 +71,7 @@ from room_m.report import messages_of
 from room_m import wall_face
 from room_m import task_log
 from room_m import task_plan
+from room_m.utils.items import room_of
 from room_m.utils.generic import element_id_str, phase_by_name
 from room_m.utils.rooms import level_z_ft
 
@@ -282,6 +283,7 @@ class TaskWriter(object):
             for instance in instances:
                 try:
                     found = get_room_or_space_id(instance, phase, "Room")
+                    found = room_of(self.doc, phase, instance, None if found is None else str(found))
                 except Exception:
                     task_log.exception("room check: lookup failed")
                     found = placed_check.UNREAD

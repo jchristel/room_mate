@@ -101,6 +101,128 @@ class Run(unittest.TestCase):
         self.assertEqual([r["task_id"] for r in out["reports"]], ["s"])
 
 
+class SheetsOfAPopulate(unittest.TestCase):
+    """A sheet task that came with a populate task (it names the blueprint) is not run when the populate did not
+    complete."""
+
+    def run_with(self, populate_status, sheet_blueprint={"id": "bp"}, sheet_room="7"):
+        ran = []
+        claimed = [
+            {"id": "p", "kind": "populate_room", "room": {"room_id": "7"}},
+            {"id": "s", "kind": "create_rls", "room": {"room_id": sheet_room}, "blueprint": sheet_blueprint},
+        ]
+
+        def rls(g):
+            ran.extend(x["id"] for x in g)
+            return done(g)
+
+        free = Freer()
+        s.run(lambda: (True, 200, "", claimed), {d.APPLY: lambda g: done(g, populate_status), d.RLS: rls}, free)
+        return ran, free.calls
+
+    def test_it_runs_after_a_populate_that_completed_warnings_or_not(self):
+        for status in ("completed", "completed_with_warnings"):
+            self.assertEqual((["s"], []), self.run_with(status))
+
+    def test_it_is_aborted_when_the_populate_did_not_complete(self):
+        for status in ("aborted", "failed"):
+            self.assertEqual(([], [(["s"], "aborted", s.NO_POPULATE)]), self.run_with(status))
+
+    def test_a_sheet_made_in_the_rls_tool_or_for_another_room_does_not_wait(self):
+        self.assertEqual((["s"], []), self.run_with("aborted", sheet_blueprint=None))
+        self.assertEqual((["s"], []), self.run_with("aborted", sheet_room="8"))
+
+
+class SheetPlannedAgain(unittest.TestCase):
+    """A sheet task that came with a populate task is planned again once the room holds the items."""
+
+    CLAIMED = [
+        {"id": "p", "kind": "populate_room", "room": {"room_id": "7"}},
+        {"id": "s", "kind": "create_rls", "room": {"room_id": "7"}, "blueprint": {"id": "bp"}},
+        {"id": "own", "kind": "create_rls", "room": {"room_id": "8"}},
+    ]
+
+    def run_with(self, replan):
+        ran = []
+
+        def items(g):
+            ran.append("populated")
+            return done(g)
+
+        def rls(g):
+            ran.extend(x.get("rls", x["id"]) for x in g)
+            return done(g)
+
+        free = Freer()
+        s.run(lambda: (True, 200, "", self.CLAIMED), {d.APPLY: items, d.RLS: rls}, free, replan=replan)
+        return ran, free.calls
+
+    def test_only_the_populate_tasks_sheet_and_after_the_items_ran(self):
+        asked = []
+
+        def replan(task):
+            asked.append(task["id"])
+            return dict(task, rls="planned again")
+
+        ran, freed = self.run_with(replan)
+        self.assertEqual(["s"], asked)
+        self.assertEqual(["populated", "planned again", "own"], ran)
+        self.assertEqual([], freed)
+
+    def test_one_that_cannot_be_planned_again_is_failed_and_the_others_run(self):
+        def replan(task):
+            raise ValueError("no answer")
+
+        ran, freed = self.run_with(replan)
+        self.assertEqual(["populated", "own"], ran)
+        self.assertEqual([(["s"], "failed", s.NOT_REPLANNED.format("no answer"))], freed)
+
+
+class SheetPlannedAgain(unittest.TestCase):
+    """A sheet task that came with a populate task is planned again once the room holds the items."""
+
+    CLAIMED = [
+        {"id": "p", "kind": "populate_room", "room": {"room_id": "7"}},
+        {"id": "s", "kind": "create_rls", "room": {"room_id": "7"}, "blueprint": {"id": "bp"}},
+        {"id": "own", "kind": "create_rls", "room": {"room_id": "8"}},
+    ]
+
+    def run_with(self, replan):
+        ran = []
+
+        def items(g):
+            ran.append("populated")
+            return done(g)
+
+        def rls(g):
+            ran.extend(x.get("rls", x["id"]) for x in g)
+            return done(g)
+
+        free = Freer()
+        s.run(lambda: (True, 200, "", self.CLAIMED), {d.APPLY: items, d.RLS: rls}, free, replan=replan)
+        return ran, free.calls
+
+    def test_only_the_populate_tasks_sheet_and_after_the_items_ran(self):
+        asked = []
+
+        def replan(task):
+            asked.append(task["id"])
+            return dict(task, rls="planned again")
+
+        ran, freed = self.run_with(replan)
+        self.assertEqual(["s"], asked)
+        self.assertEqual(["populated", "planned again", "own"], ran)
+        self.assertEqual([], freed)
+
+    def test_one_that_cannot_be_planned_again_is_failed_and_the_others_run(self):
+        def replan(task):
+            raise ValueError("no answer")
+
+        ran, freed = self.run_with(replan)
+        self.assertEqual(["populated", "own"], ran)
+        self.assertEqual([(["s"], "failed", s.NOT_REPLANNED.format("no answer"))], freed)
+
+
 class Unattended(unittest.TestCase):
     def test_warned_tasks_are_aborted_by_default_and_the_warnings_are_said(self):
         said = []
