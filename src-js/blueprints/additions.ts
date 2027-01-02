@@ -1,5 +1,5 @@
 // A room's additions: items this room has that the blueprint does not, each a copy of a blueprint item on the
-// ROOM's own coarse edge (src/assignments.rs `ItemAddition`). This file only edits the list; the drawing is the
+// ROOM's own coarse edge (src/assignments/model.rs `ItemAddition`). This file only edits the list; the drawing is the
 // resolver's answer to a request that carries it, as for overrides.
 
 import type { ItemAddition } from "./types.js";

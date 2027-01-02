@@ -575,16 +575,16 @@
   // with Rust's inline #[cfg(test)] modules taken out. Widths follow this number
   // and nothing else, so a cell means the same thing in every language.
   const STATS = {
-    apply_tasks: [949, 1477, 298, 0],
+    apply_tasks: [947, 1475, 298, 0],
     assign_api: [266, 325, 36, 0],
-    assignments: [439, 968, 121, 370],
+    assignments: [445, 983, 124, 370],
     backups: [40, 68, 20, 0],
     blueprints: [635, 1393, 116, 579],
     bootstrap: [248, 748, 144, 323],
-    bp_api: [470, 584, 81, 0],
+    bp_api: [503, 626, 85, 0],
     bp_audit: [1455, 2630, 301, 756],
     bp_bundle: [197, 747, 42, 495],
-    bp_capture: [530, 1016, 123, 316],
+    bp_capture: [540, 1033, 125, 318],
     bp_compliance: [146, 253, 29, 68],
     bp_deviation: [166, 242, 26, 38],
     bp_diff: [790, 980, 117, 6],
@@ -674,7 +674,7 @@
     rls_create: [1568, 2194, 328, 0],
     rls_geom: [165, 293, 72, 0],
     rls_place: [41, 61, 15, 0],
-    rls_plan: [429, 842, 119, 257],
+    rls_plan: [440, 863, 122, 259],
     rls_tags: [394, 851, 91, 333],
     room_mate: [915, 1683, 512, 0],
     room_tag: [60, 151, 26, 58],
@@ -721,13 +721,13 @@
     tag_rule_binding: [243, 477, 40, 180],
     tag_rules: [816, 1853, 182, 772],
     tag_rules_api: [135, 563, 24, 388],
-    task_build: [1040, 1390, 120, 167],
+    task_build: [1043, 1397, 122, 167],
     tasks: [799, 1660, 187, 602],
     tasks_api: [393, 507, 57, 28],
     tasks_ui: [241, 370, 55, 0],
     u_envelope: [64, 228, 132, 0],
     u_generic: [40, 123, 57, 0],
-    u_items: [47, 167, 96, 0],
+    u_items: [100, 250, 115, 0],
     u_nesting: [50, 86, 21, 0],
     u_openings: [25, 106, 59, 0],
     u_phase: [17, 92, 57, 0],
@@ -737,7 +737,7 @@
     u_spaces: [51, 152, 78, 0],
     u_tidy: [27, 59, 18, 0],
     u_ui: [65, 138, 53, 0],
-    weekly: [314, 578, 172, 0],
+    weekly: [321, 590, 174, 0],
     win_shared: [145, 258, 58, 0]
   };
 
@@ -1377,8 +1377,8 @@
       deps: []
     },
     {
-      id: "bp_api", name: "blueprints_api.rs", path: "src/blueprints_api.rs", zone: "transport", lang: "Rust",
-      blurb: "HTTP for blueprints, including <strong>the Revit push</strong>: the room is captured here from what is already pushed, the sheets and tags go on as a bundle, a new name creates and an existing one becomes a pending revision. Accepting applies what waited with it.",
+      id: "bp_api", name: "blueprints_api/", path: "src/blueprints_api/", zone: "transport", lang: "Rust",
+      blurb: "HTTP for blueprints, including <strong>the Revit push</strong>: the room is captured here from what is already pushed, the sheets and tags go on as a bundle, a new name creates and an existing one becomes a pending revision. Accepting applies what waited with it. Split into: <code>mod.rs</code>, <code>resolve.rs</code>, <code>revit_push.rs</code>.",
       deps: ["assignments", "blueprints", "bp_bundle", "bp_capture", "bp_edit", "bp_model", "bp_resolve", "sheets", "state", "svc_locator", "svc_mod", "tag_rules", "http_error"]
     },
     {
@@ -1432,8 +1432,8 @@
       deps: ["bp_model", "sheets", "sheets_api", "state", "tag_rules", "tag_rules_api", "http_error"]
     },
     {
-      id: "assignments", name: "assignments.rs", path: "src/assignments.rs", zone: "authored", lang: "Rust",
-      blurb: "Which blueprint is placed in which room: a request and a choice, never a result. The placements are the resolver's answer worked out on every read, so a room that moves is followed. Refuses a blueprint not in use.",
+      id: "assignments", name: "assignments/", path: "src/assignments/", zone: "authored", lang: "Rust",
+      blurb: "Which blueprint is placed in which room: a request and a choice, never a result. The placements are the resolver's answer worked out on every read, so a room that moves is followed. Refuses a blueprint not in use. Split into: <code>mod.rs</code>, <code>model.rs</code>, <code>clean.rs</code>.",
       deps: ["backups", "blueprints", "bp_model", "state"]
     },
     {
@@ -1468,7 +1468,7 @@
     },
     {
       id: "bp_capture", name: "service/blueprint_capture/", path: "src/service/blueprint_capture/", zone: "service", lang: "Rust",
-      blurb: "Capture: a room and the FF&E in it written as recipes, with the rules measured on House A and Sample Project (an item belongs to the edge it lies beside; nested components are left out). Split into: <code>mod.rs</code>, <code>reads.rs</code>.",
+      blurb: "Capture: a room and the FF&E in it written as recipes, with the rules measured on House A and Sample Project (an item belongs to the edge it lies beside; nested components are left out). Split into: <code>mod.rs</code>, <code>placement.rs</code>, <code>reads.rs</code>.",
       deps: ["bp_geom", "bp_model", "shared", "state", "svc_items", "svc_locator", "svc_openings", "svc_rooms"]
     },
     {
@@ -1517,8 +1517,8 @@
       deps: ["bp_capture", "bp_geom", "sheets", "state", "svc_locator", "svc_rooms", "task_build"]
     },
     {
-      id: "rls_plan", name: "service/rls_plan.rs", path: "src/service/rls_plan.rs", zone: "service", lang: "Rust",
-      blurb: "What a create-RLS task says beyond copy this sheet: where each elevation marker and its views go in THIS room. <strong>Transfer is by the walls</strong>, by the cyclic shift that fits the two coarse outlines; a different edge count is placed by side of the room and says so.",
+      id: "rls_plan", name: "service/rls_plan/", path: "src/service/rls_plan/", zone: "service", lang: "Rust",
+      blurb: "What a create-RLS task says beyond copy this sheet: where each elevation marker and its views go in THIS room. <strong>Transfer is by the walls</strong>, by the cyclic shift that fits the two coarse outlines; a different edge count is placed by side of the room and says so. Split into: <code>mod.rs</code>, <code>crop.rs</code>, <code>transfer.rs</code>.",
       deps: ["bp_geom", "bp_resolve", "elev_facing", "rls_tags", "rls_3d"]
     },
     {
@@ -1543,7 +1543,7 @@
     },
     {
       id: "task_build", name: "service/task_build/", path: "src/service/task_build/", zone: "service", lang: "Rust",
-      blurb: "Making a task: the resolver's answer and the sheets frozen as what a Revit session is told. Placements leave in the target model's own frame, undone from the project frame in this one place. Split into: <code>mod.rs</code>, <code>populate.rs</code>, <code>rls.rs</code>.",
+      blurb: "Making a task: the resolver's answer and the sheets frozen as what a Revit session is told. Placements leave in the target model's own frame, undone from the project frame in this one place. Split into: <code>mod.rs</code>, <code>populate.rs</code>, <code>rls.rs</code>, <code>update.rs</code>.",
       deps: ["assignments", "blueprints", "bp_capture", "bp_model", "bp_resolve", "elev_facing", "rls_place", "rls_plan", "rls_tags", "rls_3d", "shared", "sheet_suggest", "sheets", "state", "svc_items", "svc_locator", "svc_placement", "svc_rooms", "tag_rules", "tasks"]
     },
     {

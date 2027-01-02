@@ -33,7 +33,8 @@ and only one of them is really from Revit:
 - the **room**, for the run's single phase, because the export's `rooms` field
   is a list unioned across every phase with nothing saying which entry belongs
   to which, and its third fallback is a geometric lookup computed producer-side
-  where the server can no longer report it as derived;
+  where the server can no longer report it as derived. A face or line based item is asked a second time, off its
+  face (`_room_off_face`), because Revit can answer with the room behind it;
 - the **category**, because `DataItem` has no field for it at all -- despite
   `get_all_item_data` walking nine categories and discarding which one each
   instance came from.
@@ -65,11 +66,18 @@ one, not even inside a docstring.
 """
 
 from room_m.utils.generic import (
+    element_id_str,
     elements_in_phase,
     phase_by_name,
 )
 
-from duHast.Revit.Family.family_instance_facts import get_item_facts
+from duHast.Revit.Family.family_instance_facts import get_item_facts, get_placement_type
+
+
+# the placement types that stand on a face or along a line, and how far off it their room is looked for (mm)
+_OFF_A_FACE = ("CurveBased", "WorkPlaneBased")
+_PROBE_MM = 100.0
+_PROBE_FAR_MM = 300.0
 
 
 def items_in_phase(doc, phase_name, categories):
@@ -140,15 +148,90 @@ def item_facts(doc, phase_name, categories, identify_by="room", progress_callbac
             "unique_id": found.get("unique_id"),
             "mirrored": found.get("mirrored"),
         }
+    # Revit answers `get_Room` for a line on a face with the room on the OTHER side of the host (measured on House A,
+    # 2027-01-02: four wall faces of one room and its floor, each given the neighbour), and with none for one on a
+    # ceiling above the room's upper limit. So a face or line based item is asked again just off its face.
+    if identify_by == "room":
+        placed = dict(
+            (item_id, f["room"]) for item_id, f in facts.items() if f["placement_type"] in _OFF_A_FACE)
+        if placed:
+            for item_id, room_id in rooms_off_face(doc, phase, placed).items():
+                facts[item_id]["room"] = room_id
     # A face or line based item's height is measured from where it IS against its ROOM's level. A line may have no
     # `Elevation from Level` and no level at all, and a family placed on a face through the API reads 0.0 there while
     # standing at the face's height (measured, Revit 2026). Only walked when such an item is in a room.
-    measured = [f for f in facts.values() if f["placement_type"] in ("CurveBased", "WorkPlaneBased") and f["room"]]
+    measured = [f for f in facts.values() if f["placement_type"] in _OFF_A_FACE and f["room"]]
     if measured:
         elevations = room_level_elevations_mm(doc)
         for f in measured:
             f["room_level_z_mm"] = elevations.get(f["room"])
     return facts
+
+
+def rooms_off_face(doc, phase, placed):
+    """`{item id: room id}` for the items of `placed` (`{item id: the room get_Room answered, or None}`) whose room just
+    off their face is another one, or is one where `get_Room` had none (`_room_off_face`)."""
+    from Autodesk.Revit.DB import FamilyInstance, FilteredElementCollector
+
+    found = {}
+    for instance in FilteredElementCollector(doc).OfClass(FamilyInstance):
+        item_id = element_id_str(instance.Id)
+        if item_id not in placed:
+            continue
+        other = _room_off_face(doc, phase, instance, placed[item_id])
+        if other is not None and other != placed[item_id]:
+            found[item_id] = other
+    return found
+
+
+def _room_off_face(doc, phase, instance, answered):
+    """The id of the room just off this face or line based instance, or None to keep what `get_Room` answered
+    (`answered`).
+
+    The probe is along the instance's own Z, which is the face's normal pointing away from its host. **A family with a
+    room calculation point is left alone**: its author said where its room is. **So is an item with no room off its
+    face**: a ceiling fitting's normal can point up, out of the room, and Revit's answer is then the right one
+    (House A: 50 such items). Of the 300 face and line based items there, this changes only one that had no room."""
+    try:
+        if instance.HasSpatialElementCalculationPoint:
+            return None
+        curve = getattr(instance.Location, "Curve", None)
+        point = curve.Evaluate(0.5, True) if curve is not None else instance.Location.Point
+        normal = instance.GetTotalTransform().BasisZ
+        # further out only for an item with no room: a ceiling may sit above its room's upper limit
+        for offset_mm in (_PROBE_MM,) if answered else (_PROBE_MM, _PROBE_FAR_MM):
+            room = doc.GetRoomAtPoint(point + normal * (offset_mm / 304.8), phase)
+            if room is not None:
+                return element_id_str(room.Id)
+    except Exception:
+        # an instance with no point, curve or transform
+        return None
+    return None
+
+
+def instances_by_room(doc, phase, categories, allowed_ids=None):
+    """`{room id: [instances]}` of the family instances of `categories` in `phase`, by the same reading of a face or
+    line based item's room as `item_facts`. What acts on a room's contents must ask this and not `get_Room`: the server
+    holds the room the push reported, and an update that looked for the item anywhere else would not find it
+    (measured on House A: "element is no longer in the room, so it was not moved" for a line that had not left it)."""
+    from Autodesk.Revit.DB import ElementCategoryFilter, FamilyInstance, FilteredElementCollector
+
+    by_room = {}
+    for category in categories:
+        collector = FilteredElementCollector(doc).OfClass(FamilyInstance).WherePasses(ElementCategoryFilter(category))
+        for instance in collector:
+            if allowed_ids is not None and int(element_id_str(instance.Id)) not in allowed_ids:
+                continue
+            try:
+                room = instance.get_Room(phase)
+                room_id = None if room is None else element_id_str(room.Id)
+            except Exception:
+                room_id = None
+            if get_placement_type(instance) in _OFF_A_FACE:
+                room_id = _room_off_face(doc, phase, instance, room_id) or room_id
+            if room_id is not None:
+                by_room.setdefault(room_id, []).append(instance)
+    return by_room
 
 
 def room_level_elevations_mm(doc):

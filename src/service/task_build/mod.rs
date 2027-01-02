@@ -41,8 +41,10 @@ use crate::tasks::{BlueprintRef, ItemAction, NewTask, TaskItem, TaskKind, TaskRo
 
 mod populate;
 mod rls;
+mod update;
 pub use populate::*;
 pub use rls::*;
+pub use update::*;
 
 /// A sheet whose room differs from the target by more than this (the mean of the three
 /// log-ratios in `sheet_suggest::distance`; 0.3 is about 35% off on each figure) is a warning.
