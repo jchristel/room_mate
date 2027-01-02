@@ -376,6 +376,57 @@ door_frame_allowance_mm = 120.0
 door_height_properties = ["Rough Height", "Height"]
 ```
 
+### `[blueprint_audit]` — when an element counts as in place
+
+How the blueprint audit judges an element against the layout. Always written with its defaults filled in.
+
+```toml
+[blueprint_audit]
+place_tolerance_mm = 5.0     # within this it is in place
+near_tolerance_mm = 600.0    # within this an element of the right code is "moved"; beyond it, not the same item
+turn_tolerance_deg = 5.0     # facing within this agrees
+```
+
+Each is 0 or more, and `place_tolerance_mm` may not exceed `near_tolerance_mm`.
+
+### `[[blueprint_parameters]]` — instance parameters tasks write and the audit compares
+
+Nothing is copied unless ticked. One entry per family, matched by its exact name; a family listed twice or a blank
+name is refused. Without the size parameters ticked, a placed family keeps its default sizes.
+
+```toml
+[[blueprint_parameters]]
+family = "Finish_Wall_Left_064_GEN"
+parameters = ["Length", "Height"]
+```
+
+### `[sheet_layout]` — the usable part of a sheet, and room round an elevation
+
+All distances are **mm on paper**. `a0` to `a3`: how far in from each edge of the sheet the usable area is (the title
+block takes the rest). `elevation`: how far out from each edge of the view's crop to keep clear, for a 2D overlay.
+**An entry that is absent is "not set"** (the whole sheet, no room added); `none = true` says there is no offset.
+A sheet within 10 mm of an A size counts as that size (an A3 title block drawn 426 x 297).
+
+```toml
+[sheet_layout.a1]
+left = 20.0
+right = 170.0
+top = 10.0
+bottom = 10.0
+
+[sheet_layout.a3]
+none = true
+
+[sheet_layout.elevation]
+left = 12.0
+right = 3.0
+top = 35.0
+bottom = 5.0
+```
+
+Offsets are 0 or more, must leave room on the sheet, and an elevation's are at most 500. The server also answers them at
+`GET /projects/{id}/sheet-layout`.
+
 ### `[[milestones]]`
 
 A named date with the snapshots pinned to it. Pins are separate maps per entity

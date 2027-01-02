@@ -20,7 +20,8 @@ Item tags in the elevations come from the server's elevation rules (`_elevation_
 **Not placed yet**: the
 rectangle drawn round an item a person chose to tag, and a tag's own text. Schedule size is Revit's.
 
-**Not yet run in Revit.**
+**Run in Revit** (from 2026-11-01; section boxes, annotation crops, elevation tags, camera turns and moved viewports
+checked against their templates 2027-01-02).
 """
 
 import math

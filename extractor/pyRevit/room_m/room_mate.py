@@ -1288,7 +1288,7 @@ def tasks_unattended(doc, project_id, proceed_with_warnings=False, say=None, mod
     "written"}` (`written`: how many tasks completed, with or without warnings), so a flow knows whether to save.
     Never raises.
 
-    **Not yet run in Revit.**
+    **Run in Revit** (2027-01-02, a live session: sheet tasks and an update task).
     """
     from room_m import task_session
 

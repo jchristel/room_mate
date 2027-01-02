@@ -10,7 +10,7 @@ server decides what a missing one means.
 
 A tagged element in a LINKED model (`link_element_id` is set) is not read: its type lives in
 another document, and the observation then goes without a code and is skipped by the server with
-a reason. **Not run in Revit.**
+a reason. **A linked element has not been run in Revit.**
 
 `centre_reader` reads the middle of a tagged element's bounding box, which an elevation tag is measured from
 (`room_m.sheet_tags.attach_centres`). Same rule for a linked element: not read. **Not run in Revit.**

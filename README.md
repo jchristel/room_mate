@@ -177,7 +177,8 @@ One Rust binary ([`src/`](src)) that serves the pages and the API.
   FF&E once for all its rooms (200 rooms of a large project: 215 s down to 2.4 s).
 - **Sets of adjacent rooms on shared sheets**: the server checks the rooms touch (its own
   adjacency), matches the set to library sheets as if it were one room, and works out every
-  view and its size on paper; the viewer's composer lays them out and queues one task.
+  view and its size on paper; the viewer's composer lays them out and queues one task. A project can say how much of
+  each paper size is usable and how much room an elevation needs round it (`[sheet_layout]`, on the settings page).
 - **Safe by default**: loopback only. `--bind 0.0.0.0` serves a closed network, with no
   authentication ([security](docs/STRATEGY-SECURITY.md)).
 
