@@ -1,0 +1,7 @@
+# this machine's addresses and paths
+config.local.json
+# run reports
+results/
+# tests that need models and projects which must not be published
+local/
+__pycache__/

@@ -679,3 +679,82 @@ fn rotate_to(ring: &[(f64, f64)], first: (f64, f64)) -> Vec<(f64, f64)> {
     let at = ring.iter().position(|&p| p == first).unwrap_or(0);
     ring[at..].iter().chain(&ring[..at]).copied().collect()
 }
+
+/// A populate task that asks for sheets gets a sheet task beside it: the RLS tool's own, from the sheet bound to the
+/// blueprint, for the room being populated, carrying the overwrite choice and naming the blueprint (which is how the
+/// plug-in knows it waits for the populate). Both are queued for the one room.
+#[test]
+fn test_a_populate_that_asks_for_sheets_gets_the_rls_tools_task() {
+    use crate::service::rls_reads::RlsReads;
+    use crate::service::task_build::{replan_rls, rls_for_populate};
+    use crate::tasks::TaskKind;
+
+    let (state, projects) = booted("populate_sheets");
+    let assignment = assignments::list_raw(&projects, PROJECT).unwrap().remove(0);
+    let push = |number: &str| {
+        let sheet = sheets::PushedSheet {
+            revit_sheet_id: number.into(),
+            document_title: "d".into(),
+            sheet_number: number.into(),
+            sheet_name: String::new(),
+            room: None,
+            blueprint: Some(assignment.blueprint_id.clone()),
+            phase: None,
+            room_summary: None,
+            size_mm: None,
+            room_outline: Vec::new(),
+            rooms: vec![],
+            covers: Vec::new(),
+            sheet: serde_json::json!({ "view_ports": [] }),
+        };
+        sheets::push(&projects, PROJECT, sheets::PushRequest { sheets: vec![sheet] }).unwrap();
+    };
+    let params = PopulateParams {
+        phase: "New Construction".into(),
+        overwrite_layout: false,
+        create_rls: true,
+        overwrite_rls: true,
+    };
+    push("RLS-1");
+    let populate = populate_from_assignment(&state, &projects, PROJECT, &assignment, &params).unwrap();
+    let reads = RlsReads::new(&state, PROJECT);
+    let sheet = rls_for_populate(&reads, &projects, &populate, true).unwrap();
+    assert_eq!((sheet.kind, sheet.overwrite_rls), (TaskKind::CreateRls, true));
+    assert_eq!(sheet.room.room_id, populate.room.room_id);
+    assert_eq!(sheet.blueprint, populate.blueprint);
+    assert!(sheet.items.is_empty() && sheet.sheets.len() == 1);
+    assert!(sheet.findings.iter().all(|f| f["kind"] != "other_sheets_not_made"));
+    crate::tasks::create(&projects, PROJECT, populate).unwrap();
+    let queued = crate::tasks::create(&projects, PROJECT, sheet).expect("one room holds a populate and a sheet task");
+
+    push("RLS-2");
+    let populate = populate_from_assignment(&state, &projects, PROJECT, &assignment, &params).unwrap();
+    let sheet = rls_for_populate(&reads, &projects, &populate, false).unwrap();
+    assert!(!sheet.overwrite_rls);
+    assert!(
+        sheet.findings.iter().any(|f| f["kind"] == "other_sheets_not_made"),
+        "a room gets one sheet"
+    );
+
+    // planned again from what the session placed: tags name the items it sent, and nothing else changes
+    let item: crate::contract::Item = serde_json::from_value(serde_json::json!({
+        "id": "900001", "level_id": "1", "category": "Furniture", "type_id": "t", "type_name": "T",
+        "facing": {"x": 1.0, "y": 0.0},
+        "loops": [{"points": [{"x": 0.0, "y": 0.0}, {"x": 1.0, "y": 0.0}, {"x": 1.0, "y": 1.0}]}],
+    }))
+    .unwrap();
+    let id = &queued.id;
+    let task = crate::tasks::load(&projects, PROJECT, id).unwrap();
+    let planned = replan_rls(&state, &projects, PROJECT, &task, vec![item]).unwrap();
+    let tags = planned
+        .rls
+        .as_ref()
+        .and_then(|r| r.tags.as_ref())
+        .expect("a replanned sheet has its tags worked out");
+    assert!(tags.items_without_tags.iter().any(|u| u.item.item_id == "900001") || !tags.views.is_empty());
+    assert!(
+        crate::tasks::replace_sheet_plan(&projects, PROJECT, id, planned).is_err(),
+        "a task nobody claimed keeps its plan"
+    );
+    std::fs::remove_dir_all(projects.parent().unwrap()).ok();
+}

@@ -32,10 +32,16 @@ from Autodesk.Revit.DB import (
     BuiltInCategory,
     BuiltInParameter,
     Element,
+    ElevationMarker,
+    FilteredElementCollector,
+    ScheduleSheetInstance,
     SpatialElementBoundaryOptions,
     Transaction,
     TransactionGroup,
+    View,
     ViewFamily,
+    ViewSheet,
+    Viewport,
     XYZ,
 )
 
@@ -173,6 +179,32 @@ class RlsFacts(RevitFacts):
     def views_in_use(self, names):
         return get_views_in_name_collision(self.doc, names)
 
+    def views_named(self, names):
+        """The views and schedules (no templates) with one of these names, whatever their case."""
+        wanted = set(n.strip().lower() for n in names)
+        return [v for v in FilteredElementCollector(self.doc).OfClass(View)
+                # a sheet is a View too, and one may well be named like a view that is wanted
+                if not v.IsTemplate and not isinstance(v, ViewSheet) and Element.Name.GetValue(v).strip().lower() in wanted]
+
+    def views_kept(self, names, numbers):
+        """Of `names`, those an overwrite of the sheets `numbers` would have to delete a view it may not: one on
+        another sheet (a schedule can be on several), or the view that is open, which Revit cannot delete."""
+        replaced = set(
+            get_el_id_int(sheet.Id)
+            for number, sheet in get_sheet_num_to_elem_dict(self.doc).items() if number in numbers)
+        on = {}
+        for port in FilteredElementCollector(self.doc).OfClass(Viewport):
+            on.setdefault(get_el_id_int(port.ViewId), set()).add(get_el_id_int(port.SheetId))
+        for placed in FilteredElementCollector(self.doc).OfClass(ScheduleSheetInstance):
+            on.setdefault(get_el_id_int(placed.ScheduleId), set()).add(get_el_id_int(placed.OwnerViewId))
+        active = self.doc.ActiveView
+        open_id = get_el_id_int(active.Id) if active is not None else None
+        kept = [Element.Name.GetValue(v) for v in self.views_named(names)
+                if on.get(get_el_id_int(v.Id), set()) - replaced or get_el_id_int(v.Id) == open_id]
+        if open_id in replaced:
+            kept.append(Element.Name.GetValue(active))
+        return kept
+
 
 MM_PER_FT = geo.MM_PER_FT
 # How transparent (0 to 100) an item along a hidden wall is drawn in a new 3D view: seen, without hiding the room.
@@ -244,6 +276,7 @@ class RlsWriter(object):
             task_log.step("sheet {}".format(plan["number"]))
             vp_type = self.facts.viewport_type(plan["viewport_type"]) if plan.get("viewport_type") else None
             self._viewport_type_id = vp_type.Id if vp_type is not None else None
+            self._replace(plan, notes)
             sheet = self._sheet(plan)
             task_log.step("plan view")
             plan_view = self._plan_view(plan, room, level, phase, sheet, notes)
@@ -266,6 +299,46 @@ class RlsWriter(object):
             task_log.exception("sheet {} failed".format(plan.get("number")))
             result.update_sep(False, str(e))
         return result
+
+    def _replace(self, plan, notes):
+        """Delete what an `overwrite_rls` task replaces (`rls_task.existing`), inside the task's transaction group:
+        a sheet that then fails to be made leaves the old one where it was."""
+        replace = plan.get("replace")
+        if not replace:
+            return
+        sheets = get_sheet_num_to_elem_dict(self.doc)
+        old_sheets = [sheets[n] for n in replace["sheets"] if n in sheets]
+        old_views = self.facts.views_named(replace["views"])
+        if not old_sheets and not old_views:
+            return
+
+        markers = self._markers_of([v.Id for v in old_views])
+
+        def work():
+            for element_id in [v.Id for v in old_views] + [s.Id for s in old_sheets]:
+                # deleting one element can take another with it (the last view of an elevation marker)
+                if self.doc.GetElement(element_id) is not None:
+                    self.doc.Delete(element_id)
+            # an elevation marker stays when its views are deleted: one left with none is taken with them
+            # (measured: one stray marker per overwrite without this)
+            for marker_id in markers:
+                marker = self.doc.GetElement(marker_id)
+                if marker is not None and marker.CurrentViewCount == 0:
+                    self.doc.Delete(marker_id)
+            return Result()
+
+        self._step("replace what exists", work)
+        notes.append(info("replaced {} sheet(s) and {} view(s) that already existed".format(len(old_sheets), len(old_views))))
+
+    def _markers_of(self, view_ids):
+        """The ids of the elevation markers that hold one of these views."""
+        wanted = set(get_el_id_int(i) for i in view_ids)
+        found = []
+        for marker in FilteredElementCollector(self.doc).OfClass(ElevationMarker):
+            if any(not marker.IsAvailableIndex(i) and get_el_id_int(marker.GetViewId(i)) in wanted
+                   for i in range(marker.MaximumViewCount)):
+                found.append(marker.Id)
+        return found
 
     def _step(self, name, work):
         """Run `work` (returns a duHast Result) in a transaction of its own; a failure raises."""

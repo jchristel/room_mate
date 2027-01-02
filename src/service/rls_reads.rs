@@ -18,6 +18,7 @@
 //!
 //! [`tasks_api`]: crate::tasks_api
 
+use crate::contract::Item;
 use std::cell::OnceCell;
 
 use super::blueprint_capture::{project_doors, qualify_room_in, ProjectDoor};
@@ -34,6 +35,9 @@ pub struct RlsReads<'a> {
     rooms: OnceCell<Option<RoomsResult>>,
     ffe: OnceCell<Option<FfeResult>>,
     doors: OnceCell<Vec<ProjectDoor>>,
+    /// The items of the one room a plan is for, as the session that just populated it read them, **in the model's own
+    /// frame**. Used instead of the stored push, which does not hold them yet; never stored.
+    placed: Option<Vec<Item>>,
 }
 
 impl<'a> RlsReads<'a> {
@@ -44,7 +48,17 @@ impl<'a> RlsReads<'a> {
             rooms: OnceCell::new(),
             ffe: OnceCell::new(),
             doors: OnceCell::new(),
+            placed: None,
         }
+    }
+
+    /// `new`, planning a room from these items (`placed`) and not from the pushed FF&E.
+    pub fn with_placed(state: &'a AppState, project: &'a str, placed: Vec<Item>) -> Self {
+        RlsReads { placed: Some(placed), ..RlsReads::new(state, project) }
+    }
+
+    pub(super) fn placed(&self) -> Option<&[Item]> {
+        self.placed.as_deref()
     }
 
     /// The project's rooms, as `/rooms` answers them; `None` when nothing has been pushed.

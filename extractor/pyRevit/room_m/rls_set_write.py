@@ -104,6 +104,7 @@ class RlsSetWriter(RlsWriter):
             vp_type = self.facts.viewport_type(plan["viewport_type"]) if plan.get("viewport_type") else None
             self._viewport_type_id = vp_type.Id if vp_type is not None else None
 
+            self._replace(plan, notes)
             self._sheets = []
             for sheet in plan["sheets"]:
                 task_log.step("sheet {}".format(sheet["number"]))

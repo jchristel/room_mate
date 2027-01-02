@@ -358,17 +358,15 @@ def check(task, settings, facts, taken):
                 label, plan["schedule_base"])))
 
     numbers = [sh["number"] for sh in plan["sheets"]]
-    clash = [n for n in numbers if n in taken["sheets"] or facts.sheet_exists(n)]
-    if clash:
-        aborts.append(finding(SHEET_EXISTS, "{}: sheet {} already exists".format(label, ", ".join(sorted(set(clash))))))
-    if len(set(numbers)) != len(numbers):
-        aborts.append(finding(SHEET_EXISTS, "{}: the sheet number logic gives two sheets of the set one number".format(label)))
     named = _named(plan)
     names = [n for _what, n in named]
-    in_use = list(facts.views_in_use(names)) + [n for n in names if n.strip().lower() in taken["views"]]
-    if in_use:
-        aborts.append(finding(VIEW_EXISTS, "{}: a view named {} already exists".format(
-            label, ", ".join("'{}'".format(n) for n in sorted(set(in_use))))))
+    clash, view_clash, plan["replace"] = rls_task.existing(task, facts, taken, numbers, names)
+    if clash:
+        aborts.append(finding(SHEET_EXISTS, "{}: sheet {} already exists".format(label, ", ".join(clash))))
+    if len(set(numbers)) != len(numbers):
+        aborts.append(finding(SHEET_EXISTS, "{}: the sheet number logic gives two sheets of the set one number".format(label)))
+    if view_clash:
+        aborts.append(finding(VIEW_EXISTS, "{}: {}".format(label, rls_task.view_clash_text(task, view_clash))))
     clashes = rls_task.name_clashes(named)
     if clashes:
         aborts.append(finding(VIEW_EXISTS, "{}: the view name logic gives more than one view of the set the name {}. "

@@ -421,6 +421,17 @@ def real_lines(path: Path) -> int:
 SPLIT_TRIGGER = 500
 
 
+def test_only_files(src: Path) -> set:
+    """Files a `lib.rs` declares as `#[cfg(test)] mod x;`: test code from the first line to the last, so they hold
+    no non-test lines, and `real_lines` cannot see that from inside the file."""
+    lib = src / "lib.rs"
+    if not lib.is_file():
+        return set()
+    names = re.findall(r"#\[cfg\(test\)\]\s*\n\s*mod (\w+);", lib.read_text(encoding="utf-8"))
+    return {src / f"{name}.rs" for name in names}
+
+
+
 def check_long_modules(findings: Findings, ignores: dict) -> None:
     """Modules past CODING-CONVENTIONS' ~500 real-line split trigger.
 
@@ -449,9 +460,10 @@ def check_long_modules(findings: Findings, ignores: dict) -> None:
     hits: list[str] = []
 
     for tree in ("src", "crates"):
+        tests = test_only_files(ROOT / tree)
         for path in sorted((ROOT / tree).rglob("*.rs")):
             rel = path.relative_to(ROOT / tree).as_posix()
-            if rel in skip:
+            if rel in skip or path in tests:
                 continue
             count = real_lines(path)
             if count > SPLIT_TRIGGER:

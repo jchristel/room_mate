@@ -224,12 +224,12 @@ export interface ResolveResponse {
 export interface Mapping {
   shift?: number;
   edge_map?: number[];
-  /** A box laid over the room by hand in the main viewer's Blueprint tool (src/assignments.rs `Frame`):
+  /** A box laid over the room by hand in the main viewer's Blueprint tool (src/assignments/model.rs `Frame`):
    *  the blueprint's outline moved, turned and stretched. Edited there, shown and kept here. */
   frame?: { dx_mm: number; dy_mm: number; rotate_deg: number; sx: number; sy: number };
 }
 
-/** A room's change to one blueprint item, kept with its assignment (src/assignments.rs). Whole
+/** A room's change to one blueprint item, kept with its assignment (src/assignments/model.rs). Whole
  *  millimetres and degrees, in the plan's frame; zero fields are left out. */
 export interface ItemOverride {
   item_id: string;
@@ -245,7 +245,7 @@ export interface ItemOverride {
 }
 
 /** An item this room has that the blueprint does not: a copy of a blueprint item on the ROOM's own coarse edge
- *  (src/assignments.rs `ItemAddition`). Whole mm and degrees. `id` begins `add-`. */
+ *  (src/assignments/model.rs `ItemAddition`). Whole mm and degrees. `id` begins `add-`. */
 export interface ItemAddition {
   id: string;
   clone_of: string;
@@ -371,4 +371,6 @@ export interface Made {
   subject: string;
   room_name: string;
   refused?: string;
+  /** The task that was queued; its kind tells a sheet task from the populate task it came with. */
+  task?: { kind: string };
 }

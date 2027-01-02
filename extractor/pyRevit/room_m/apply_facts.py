@@ -18,13 +18,12 @@ cached for the life of one run, because a run is one sitting over one model and 
 import os
 
 from duHast.Revit.Common.phases import get_phase_by_name
-from duHast.Revit.Family.family_instance_facts import get_instances_by_room_id
 from duHast.Revit.Family.family_symbol_lookup import get_family_symbols_by_names
 from duHast.Revit.Rooms.rooms import get_all_placed_rooms
 
 from room_m.apply_geometry import MM_PER_FT
 from room_m.utils.generic import element_id_str, phase_by_name
-from room_m.utils.items import items_in_phase
+from room_m.utils.items import instances_by_room, items_in_phase
 
 FAMILY_LIBRARY_DIR = os.environ.get("ROOMMATE_FAMILY_LIBRARY") or None
 
@@ -89,20 +88,21 @@ class RevitFacts(object):
 
         phase = phase_by_name(self.doc, phase_name)
         allowed = set(int(i) for i in items_in_phase(self.doc, phase_name, DEFAULT_ITEM_CATEGORIES))
-        by_room = get_instances_by_room_id(self.doc, phase, DEFAULT_ITEM_CATEGORIES, allowed)
-        return dict((str(room_id), instances) for room_id, instances in by_room.items())
+        return instances_by_room(self.doc, phase, DEFAULT_ITEM_CATEGORIES, allowed)
 
     def live_items(self, room, phase_name):
         """What an update needs to know of each FF&E instance in the room: `{element id (text): {"unique_id",
         "x_mm", "y_mm", "angle", "line", "instance"}}`. A line based instance gives its two ends as `line` and their
         middle as `x_mm`, `y_mm` (what the push records as its insertion point); `angle` is the rotation in radians, or
-        None when it cannot be read or it is a line. An instance with neither a point nor a curve is left out."""
+        None when it cannot be read or it is a line. A line also gives `normal`, the plan part of the direction its face
+        looks (nothing for a floor or a ceiling). An instance with neither a point nor a curve is left out."""
         out = {}
         for instance in self.room_items(room, phase_name):
             location = getattr(instance, "Location", None)
             point = getattr(location, "Point", None)
             line = None
             angle = None
+            normal = None
             if point is None:
                 curve = getattr(location, "Curve", None)
                 if curve is None or not curve.IsBound:
@@ -110,6 +110,11 @@ class RevitFacts(object):
                 start, end = curve.GetEndPoint(0), curve.GetEndPoint(1)
                 line = ((start.X * MM_PER_FT, start.Y * MM_PER_FT), (end.X * MM_PER_FT, end.Y * MM_PER_FT))
                 point = curve.Evaluate(0.5, True)
+                try:
+                    up = instance.GetTotalTransform().BasisZ
+                    normal = (up.X, up.Y)
+                except Exception:
+                    normal = None
             else:
                 try:
                     angle = float(location.Rotation)
@@ -121,6 +126,7 @@ class RevitFacts(object):
                 "y_mm": point.Y * MM_PER_FT,
                 "angle": angle,
                 "line": line,
+                "normal": normal,
                 "instance": instance,
             }
         return out

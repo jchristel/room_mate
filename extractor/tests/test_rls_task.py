@@ -76,6 +76,9 @@ class Facts(object):
     def sheet_exists(self, number):
         return self.get("sheet", False)
 
+    def views_kept(self, names, numbers):
+        return self.get("kept", [])
+
     def views_in_use(self, names):
         return self.get("views", [])
 
@@ -220,6 +223,27 @@ class UnhappyPath(unittest.TestCase):
     def test_another_kind_of_task_is_not_this_scripts(self):
         v = verdict(t=task(kind="populate_room"))
         self.assertEqual([rt.UNKNOWN_KIND], codes(v["aborts"]))
+
+    def test_overwrite_replaces_the_sheet_and_the_views_in_its_way(self):
+        v = verdict(t=task(overwrite_rls=True), facts=Facts(sheet=True, views=["01.09 STUDY PLAN"]))
+        self.assertEqual([], v["aborts"])
+        self.assertEqual(["RLS-01.09"], v["plan"]["replace"]["sheets"])
+        self.assertIn("01.09 STUDY PLAN", v["plan"]["replace"]["views"])
+
+    def test_overwrite_keeps_a_view_on_another_sheet_and_says_so(self):
+        v = verdict(t=task(overwrite_rls=True), facts=Facts(sheet=True, kept=["01.09 STUDY PLAN"]))
+        self.assertEqual([rt.VIEW_EXISTS], codes(v["aborts"]))
+        self.assertIn("01.09 STUDY PLAN", v["aborts"][0]["message"])
+
+    def test_overwrite_of_nothing_replaces_no_sheet_and_without_it_nothing_is_replaced(self):
+        self.assertEqual([], verdict(t=task(overwrite_rls=True))["plan"]["replace"]["sheets"])
+        self.assertIsNone(verdict()["plan"]["replace"])
+
+    def test_overwrite_does_not_let_two_tasks_of_one_list_replace_each_other(self):
+        a, b = task(id="t1", overwrite_rls=True), task(id="t2", overwrite_rls=True)
+        first, second = rt.plan_tasks([a, b], SETTINGS, Facts(sheet=True))
+        self.assertEqual([], first["aborts"])
+        self.assertEqual([rt.SHEET_EXISTS, rt.VIEW_EXISTS], codes(second["aborts"]))
 
     def test_two_tasks_of_one_list_cannot_make_the_same_sheet(self):
         a, b = task(id="t1"), task(id="t2")

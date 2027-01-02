@@ -18,7 +18,7 @@ use crate::blueprints::{self, BlueprintError};
 use crate::service::blueprint_model::{BlueprintItem, Property, RevisionContent};
 use crate::state::{AppState, ModelKey};
 use crate::tasks::LedgerRow;
-use roommate_shared::settings::BlueprintAuditPolicy;
+use roommate_shared::settings::{BlueprintAuditPolicy, FamilyParameters};
 
 /// One assignment's audit, with what it was measured against.
 #[derive(Debug, Clone, Serialize)]
@@ -140,8 +140,7 @@ pub fn audit_content(
         room_id: assignment.room.room_id.clone(),
     };
     let mapping = edge_map_of(&assignment.mapping);
-    // The resolver applies the assignment's overrides, so an item the room excludes is not in the layout and a
-    // nudged one is where the room wants it.
+    // The resolver applies the overrides: an excluded item is not in the layout, a nudged one is where the room wants it.
     let Some((_, resolution)) = resolve_in_room_changes(
         state,
         project,
@@ -164,6 +163,57 @@ pub fn audit_content(
         resolution.fit.kind,
         FitKind::Plain | FitKind::Manual | FitKind::Framed | FitKind::Congruent
     );
+    let mut layout = layout_of(content, assignment, &resolution, parameter, &ticked, judge_location);
+
+    // What a task of THIS blueprint put here: another blueprint's item ids mean nothing in this layout.
+    let ledger: Vec<LedgerRow> = crate::tasks::ledger(tasks, &room.model_id, &room.room_id)
+        .into_iter()
+        .filter(|row| row.blueprint_id == blueprint.id)
+        .collect();
+    let (mut elements, elsewhere) = room_elements(
+        ffe,
+        &room,
+        parameter,
+        &ledger,
+        &layout,
+        judge_location.then_some(policy.place_tolerance_mm),
+    );
+    for e in &mut elements {
+        let row = ledger.iter().find(|row| row.is_element(&e.id, e.unique_id.as_deref()));
+        e.placed_item = row.map(|row| row.item_id.clone());
+        e.placed_code = row.and_then(|row| {
+            let items = &blueprint.revision(row.revision)?.content.items;
+            let item = items.iter().find(|i| i.id == row.item_id)?;
+            type_code_of(parameter, &item.type_properties, &item.properties)
+        });
+    }
+    mark_source_ids(blueprint, &room, &layout, &mut elements);
+    mark_gone(state, project, &room, &ledger, &elsewhere, &elements, &mut layout);
+    let audit = AssignmentAudit {
+        assignment_id: assignment.id.clone(),
+        blueprint_id: blueprint.id.clone(),
+        blueprint_name: blueprint.name.clone(),
+        revision: number,
+        room: assignment.room.clone(),
+        room_name: assignment.room_name.clone(),
+        fit: resolution.fit.kind,
+        type_code_parameter: parameter.to_string(),
+        audit: audit(&layout, &elements, judge_location, policy),
+        elements,
+    };
+    Ok(Some((audit, resolution)))
+}
+
+/// The items as the audit compares them: where the resolver put them in the room, or, for a room the blueprint does not
+/// fit, the items alone.
+fn layout_of(
+    content: &RevisionContent,
+    assignment: &assignments::Assignment,
+    resolution: &Resolution,
+    parameter: &str,
+    ticked: &[FamilyParameters],
+    judge_location: bool,
+) -> Vec<Layout> {
     // A room's addition is a copy of a blueprint item: its code, kit and hosting are that item's, under its own id.
     let layout_item = |id: String, type_name: String, source: &BlueprintItem, centre: Pt, facing: Pt| Layout {
         ends: None,
@@ -180,11 +230,11 @@ pub fn audit_content(
         parameters: super::super::blueprint_parameters::ticked_values(
             &source.properties,
             source.family_name.as_deref(),
-            &ticked,
+            ticked,
         ),
         gone: None,
     };
-    let mut layout: Vec<Layout> = if judge_location {
+    if judge_location {
         resolution
             .placements
             .iter()
@@ -213,38 +263,7 @@ pub fn audit_content(
             .filter(|i| !i.excluded && !assignment.overrides.iter().any(|o| o.exclude && o.item_id == i.id))
             .map(|i| layout_item(i.id.clone(), i.type_name.clone(), i, (0.0, 0.0), (1.0, 0.0)))
             .collect()
-    };
-
-    // What a task of THIS blueprint put here: another blueprint's item ids mean nothing in this layout.
-    let ledger: Vec<LedgerRow> = crate::tasks::ledger(tasks, &room.model_id, &room.room_id)
-        .into_iter()
-        .filter(|row| row.blueprint_id == blueprint.id)
-        .collect();
-    let (mut elements, elsewhere) = room_elements(ffe, &room, parameter, &ledger);
-    for e in &mut elements {
-        let row = ledger.iter().find(|row| row.is_element(&e.id, e.unique_id.as_deref()));
-        e.placed_item = row.map(|row| row.item_id.clone());
-        e.placed_code = row.and_then(|row| {
-            let items = &blueprint.revision(row.revision)?.content.items;
-            let item = items.iter().find(|i| i.id == row.item_id)?;
-            type_code_of(parameter, &item.type_properties, &item.properties)
-        });
     }
-    mark_source_ids(blueprint, &room, &layout, &mut elements);
-    mark_gone(state, project, &room, &ledger, &elsewhere, &elements, &mut layout);
-    let audit = AssignmentAudit {
-        assignment_id: assignment.id.clone(),
-        blueprint_id: blueprint.id.clone(),
-        blueprint_name: blueprint.name.clone(),
-        revision: number,
-        room: assignment.room.clone(),
-        room_name: assignment.room_name.clone(),
-        fit: resolution.fit.kind,
-        type_code_parameter: parameter.to_string(),
-        audit: audit(&layout, &elements, judge_location, policy),
-        elements,
-    };
-    Ok(Some((audit, resolution)))
 }
 
 /// Say, on each layout item a task placed an element for that no element of the room is, what became of it.
@@ -275,11 +294,17 @@ fn mark_gone(
 /// guard with a nested bracket is one guard).
 ///
 /// Also says, per `rows` entry, whether the model holds that element in another room: the same read, so no second one.
+///
+/// An element a task placed that Revit gives **no room** is still this room's while it stands where its item goes
+/// (`layout`, within `judged_within_mm`; none in a room not judged by place): the origin of a corner guard lies inside the wall corner, and Revit names a room
+/// for it in one orientation and none in another. Moved away from there, or into another room, it is not.
 fn room_elements(
     ffe: Option<&FfeResult>,
     room: &RoomRef,
     parameter: &str,
     rows: &[LedgerRow],
+    layout: &[Layout],
+    judged_within_mm: Option<f64>,
 ) -> (Vec<Element>, Vec<bool>) {
     let Some(ffe) = ffe else {
         return (Vec::new(), vec![false; rows.len()]);
@@ -297,7 +322,21 @@ fn room_elements(
         .collect();
     let no_tier = crate::contract::PropertyMap::new();
     let mut out = Vec::new();
-    for it in ffe.ffe.iter().filter(|it| !it.is_component && it.owner_rooms_qualified.contains(room)) {
+    let places = places_of(layout, judged_within_mm.is_some());
+    let tolerance_mm = judged_within_mm.unwrap_or_default();
+    let unroomed_in_place = |it: &crate::service::items::ItemResponse| {
+        it.model_id == room.model_id
+            && it.owner_rooms_qualified.is_empty()
+            && rows.iter().any(|row| {
+                row.is_element(&it.item.id, it.item.unique_id.as_deref())
+                    && stands_at(element_centre(&it.item), &row.item_id, &places, tolerance_mm)
+            })
+    };
+    for it in ffe
+        .ffe
+        .iter()
+        .filter(|it| !it.is_component && (it.owner_rooms_qualified.contains(room) || unroomed_in_place(it)))
+    {
         let type_props = it
             .type_properties_ref
             .and_then(|r| ffe.type_property_sets.get(r as usize))
@@ -331,6 +370,22 @@ fn room_elements(
         });
     }
     (out, elsewhere)
+}
+
+/// Where each item goes, by its id; nowhere when the room cannot be judged by place.
+fn places_of(layout: &[Layout], judge_location: bool) -> Vec<(&str, Pt)> {
+    let judged = layout.iter().filter(|_| judge_location);
+    judged.map(|l| (l.id.as_str(), l.centre)).collect()
+}
+
+/// Whether `centre` is where `places` puts the item `item_id`, within `tolerance_mm`.
+pub(super) fn stands_at(centre: Option<Pt>, item_id: &str, places: &[(&str, Pt)], tolerance_mm: f64) -> bool {
+    let Some((x, y)) = centre else {
+        return false;
+    };
+    places
+        .iter()
+        .any(|(id, (px, py))| *id == item_id && (x - px).hypot(y - py) <= tolerance_mm)
 }
 
 /// Where an element is, in millimetres: the middle of its footprint (the quantity a blueprint item's place was

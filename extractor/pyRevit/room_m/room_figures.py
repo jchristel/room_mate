@@ -121,15 +121,15 @@ def read_room(doc, entry):
     """`{"outline", "items"}` for one entry of `room_m.utils.sheets.placed_rooms`, read from
     Revit; the room's own phase decides which items are in it."""
     from duHast.Revit.Family.Export.to_data_item import DEFAULT_ITEM_CATEGORIES
-    from duHast.Revit.Family.family_instance_facts import count_instances_in_room
     from duHast.Revit.Rooms.Geometry.geometry import get_2d_points_from_revit_room
     from duHast.Revit.Rooms.rooms import get_room_phase
+    from room_m.utils.items import instances_by_room
 
     room = entry["element"]
     phase = get_room_phase(doc, room)
     items = 0
     if phase is not None:
-        items = count_instances_in_room(doc, int(entry["id"]), phase, DEFAULT_ITEM_CATEGORIES)
+        items = len(instances_by_room(doc, phase, DEFAULT_ITEM_CATEGORIES).get(str(entry["id"]), ()))
     # Read exactly as the rooms push reads it (along the wall centres, straight runs joined): the server compares
     # this outline with the room's, and one read at the finished faces can differ from it in its number of edges
     polygons = get_2d_points_from_revit_room(room)

@@ -31,7 +31,8 @@ calls, one task per `TransactionGroup`, so a task that fails leaves the model as
 **Run in Revit**: `update_room` (moves 2026-11-29; adds, with a height set, 2026-12-05) and populate tasks into
 an empty room (2026-12-06, the second with mirroring and the room check). The room check's warning, an overwrite,
 a mirrored `update_room` add ran 2027-01-02 (back where the deleted one was, same facing and hand), and a host based item (one that needs a wall or ceiling to host it) is refused, not placed. Face based items on a level plane and a ceiling ran 2026-12-06 and one on a wall face 2026-12-20
-(`_place_on_face`); a ceiling item with no ceiling at its height, and a floor face off a level, have not. The copy of instance parameters ran on House A (2026-12-06).
+(`_place_on_face`); a ceiling item with no ceiling at its height, and a floor face off a level, have not. Line based items on three wall faces were
+populated, re-added and moved along their wall 2027-01-02. The copy of instance parameters ran on House A (2026-12-06).
 """
 
 from Autodesk.Revit.DB import (
@@ -71,6 +72,7 @@ from room_m.report import messages_of
 from room_m import wall_face
 from room_m import task_log
 from room_m import task_plan
+from room_m.utils.items import room_of
 from room_m.utils.generic import element_id_str, phase_by_name
 from room_m.utils.rooms import level_z_ft
 
@@ -282,6 +284,7 @@ class TaskWriter(object):
             for instance in instances:
                 try:
                     found = get_room_or_space_id(instance, phase, "Room")
+                    found = room_of(self.doc, phase, instance, None if found is None else str(found))
                 except Exception:
                     task_log.exception("room check: lookup failed")
                     found = placed_check.UNREAD
@@ -440,8 +443,9 @@ class TaskWriter(object):
     def _place_line(self, item, symbol, room, level):
         """A new instance of a line based item along the task's line, on the face `host_face` names, by the same rule a
         point item's face is found by (`_place_on_face`): a floor or level item whose height is a level's goes on that
-        level, any other ceiling or floor on the face at exactly that height under the line's middle. A ValueError says
-        why it is not placed.
+        level, any other ceiling or floor on the face at exactly that height under the line's middle, and a **wall** item
+        on the side of a wall that looks into the room, under the line's middle, its ends brought onto that face
+        (`wall_face.line_on_face`). A ValueError says why it is not placed.
 
         **A level is NOT given as a face here, unlike a point item's.** `NewFamilyInstance(plane reference, line, symbol)`
         refuses a level's plane ("does not coincide with the input face") even with the line at the plane's own height; the
@@ -450,7 +454,7 @@ class TaskWriter(object):
         label = "'{}' / '{}'".format(item.get("family_name"), item.get("type_name"))
         plan = geo.face_plan(item)
         ends = geo.line_ends(item)
-        if plan is None or ends is None or plan[0] == "wall":
+        if plan is None or ends is None:
             raise ValueError("{} is a line based family and the task does not say where its line runs and on what, so it "
                              "is not placed".format(label))
         face, height = plan
@@ -470,6 +474,16 @@ class TaskWriter(object):
             if face == "level":
                 raise ValueError("no level at {:.0f} mm above the room's level, so {} is not placed".format(height, label))
         middle = XYZ((x1 + x2) / 2.0, (y1 + y2) / 2.0, z)
+        if face == "wall":
+            reference, point, normal = wall_face.find_wall_face_into_room(self.doc, room, middle)
+            try:
+                on_face = wall_face.line_on_face(
+                    ((x1, y1), (x2, y2)), (point.X, point.Y), (normal.X, normal.Y))
+            except ValueError as e:
+                raise ValueError("{}: {}, so it is not placed".format(label, e))
+            (ax, ay), (bx, by) = on_face
+            return self.doc.Create.NewFamilyInstance(
+                reference, Line.CreateBound(XYZ(ax, ay, z), XYZ(bx, by, z)), symbol)
         found = find_horizontal_face_at_height(self.doc, middle, z, "Ceilings" if face == "ceiling" else "Floors", tolerance)
         if found is None:
             raise ValueError("no {} at {:.0f} mm above the room's level under this line, so {} is not placed".format(

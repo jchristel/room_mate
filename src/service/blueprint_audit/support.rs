@@ -56,14 +56,14 @@ pub fn supported(hosting: Option<&Hosting>) -> Support {
     let Some(placement) = h.placement_type.as_deref() else {
         return Support::No(Unsupported::PlacementUnknown);
     };
-    // A line based family on a ceiling, a floor or a level is judged by its two ends in plan (`Layout::ends`): a populate
-    // task places it along them. On anything else it hangs where a plan cannot judge it.
+    // A line based family on a ceiling, a floor, a wall face or a level is judged by its two ends in plan
+    // (`Layout::ends`): a populate task places it along them. On anything else it hangs where a plan cannot judge it.
     if placement == "CurveBased" {
-        let horizontal = h.host_kind.as_deref().map(str::trim).is_some_and(|k| {
+        let placeable = h.host_kind.as_deref().map(str::trim).is_some_and(|k| {
             k.eq_ignore_ascii_case("levels")
-                || (h.face_hosted && (k.eq_ignore_ascii_case("ceilings") || k.eq_ignore_ascii_case("floors")))
+                || (h.face_hosted && ["ceilings", "floors", "walls"].iter().any(|f| k.eq_ignore_ascii_case(f)))
         });
-        return if horizontal { Support::Yes } else { Support::No(Unsupported::Placement) };
+        return if placeable { Support::Yes } else { Support::No(Unsupported::Placement) };
     }
     if !LEVEL_PLACEMENTS.contains(&placement) {
         return Support::No(Unsupported::Placement);

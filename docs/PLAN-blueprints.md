@@ -20,8 +20,17 @@ stage stands.
 update tasks adding and moving; copying ticked instance parameters; mirroring on populate; reporting the elements a task wrote
 (the ledger, [room state plan](PLAN-blueprint-room-state.md) section 3; 2026-12-09).
 
-**Built and never run in Revit:** an update moving or adding a line; a line placed
-on a floor or ceiling face off a level, or into another room.
+**Also run (2027-01-02, House A):** an update moving a line and adding a deleted one back, for lines on a floor's top and
+a ceiling's underside. **A line on a wall face** is placed, audited and updated like one on a floor or ceiling (2027-01-02, House A WC 01.11:
+populated where captured, a flipped one included; an update re-added a deleted one and moved one back along its wall).
+Its line must be level: an upright or sloping one records no height and is not placed. An update moves it only within
+its own face: Revit leaves a line set onto another wall hosted by the old one, and fails on one set off the face, so
+such a step is reported and not run. Not run: placing one into another room than it was captured in.
+
+**Also run (2027-01-02, House A):** sheets from a populate task (made, refused, replaced, and aborted with a refused
+populate), `overwrite_rls` for one room's sheet and a set's, and a failed rebuild rolling the old sheet back.
+
+**Built and never run in Revit:** a line placed into another room than the one it was captured in.
 (`overwrite_layout` and a set of rooms, `create_rls_set`, have since been run: the blueprint tests and the room layout sheet tests of
 2027-01-01.)
 
@@ -141,8 +150,12 @@ different risk, which drives the staging.
     - `phase`: the phase to create content in.
     - `overwrite_layout`: true deletes the room's existing content in that phase; false aborts the
       task if the room already has content in it.
-    - `create_rls` and `overwrite_rls` (default false): kept on the record, but the populate handler no
-      longer makes sheets; room layout sheets come from a `create_rls` task and the sheet handler of the Tasks button.
+    - `create_rls` and `overwrite_rls` (default false): the server queues a `create_rls` task beside the populate task,
+      built by the same builder as the RLS tool's (`task_build::rls_for_populate`), from the sheet bound to the
+      blueprint. A room gets one sheet (number and name come from the room); further bound sheets are named in a finding.
+      The plug-in places items first, and aborts the sheet task where the populate did not complete. Where it did, the
+      plug-in sends the room's items to `POST /tasks/{id}/replan` (not stored) and the server plans the sheet again,
+      tags included: the first plan was made before the room held them.
     - **items**: family name, family type name, placement type, related data.
     - **RLS data**, from the sheets bound to the blueprint (decision 27): number and size of sheets,
       each viewport's type and location. **Tags are not in it** (decision 24): they come from the
@@ -157,7 +170,6 @@ different risk, which drives the staging.
     - Room (found by its number) no longer exists: **abort**.
     - Room already has content in the phase and `overwrite_layout` is false: **abort**.
     - A specified family or type is in neither the model nor the library location: **warning**.
-    - A populate task that asks for sheets: **warning** (this button places items only).
     - The sheet checks (number taken, view name taken, no title block for the size, a missing view
       type or schedule, incomplete settings) belong to the sheet handler of the Tasks button, which **aborts** on each.
     A warning is shown to the person with two choices: abort, or ignore and proceed.
@@ -206,7 +218,11 @@ different risk, which drives the staging.
       come from the tag rules applied to the items found in the room.
     - **Populate room from blueprint, and create RLS** (decision 21). Input: an assignment
       (revision and mapping), the phase, `overwrite_layout`, `create_rls`, `overwrite_rls`; the
-      sheets are the ones bound to the blueprint now.
+      sheets are the ones bound to the blueprint now. With `create_rls` the sheet itself is a Create RLS task queued
+      with it (decision 21).
+    - **`overwrite_rls` in Revit:** off, a sheet number or view name the model holds aborts that sheet task. On, the
+      sheets of those numbers are deleted and made again, with the views of the planned names that are on them or on no
+      sheet, in the task's own transaction group. A view on another sheet, or the open view, is never deleted.
 
 27. **Three kinds of blueprint, one scope rule** (decided 2026-10-31; **built**, in four steps and the not-in-use marking; it replaces
     decisions 18, 24 and 25 where they differ). Supersedes the embedded sheets and the name-keyed tag rules.

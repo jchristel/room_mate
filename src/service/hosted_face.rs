@@ -64,8 +64,8 @@ pub fn line_host_face_of(hosting: Option<&Hosting>, height_mm: Option<f64>) -> O
     if h.placement_type.as_deref() != Some("CurveBased") {
         return None;
     }
-    // a line on a wall is not placed: only points are
-    let kind = face_kind(h).filter(|k| *k != FaceKind::Wall)?;
+    // a level line only: a sloping or upright one has no height (`contract::ItemCurve`), on a wall as anywhere
+    let kind = face_kind(h)?;
     Some(HostFace { kind, height_mm: height_mm.filter(|v| v.is_finite())? })
 }
 
@@ -142,7 +142,7 @@ impl NotPlaced {
         match self {
             NotPlaced::TwoLevelsBased => "it is placed between two levels, which a task does not place yet",
             NotPlaced::LineBased => {
-                "it is a line based family on no floor, ceiling or level, which a task does not place yet"
+                "it is a line based family on no floor, ceiling, wall or level, which a task does not place"
             }
             NotPlaced::OtherFamilyFace => {
                 "it hangs on the face of another family (a wall finish, say), which a task does not place"
@@ -170,7 +170,7 @@ pub fn unplaced(hosting: Option<&Hosting>, properties: &[Property], measured_mm:
     let kind = match placement {
         "OneLevelBased" => return None,
         "TwoLevelsBased" => NotPlaced::TwoLevelsBased,
-        // A line is placed on a floor, a ceiling or a level at its height; any other line is not placed.
+        // A level line is placed on a floor, a ceiling, a wall or a level at its height; any other line is not placed.
         "CurveBased" => {
             if line_host_face_of(hosting, measured_mm).is_some() {
                 return None;
@@ -267,7 +267,13 @@ mod tests {
             line_host_face_of(Some(&floor), None),
             "a sloping line, or one with no height, lies on no face"
         );
-        assert_eq!(None, line_host_face_of(Some(&hosting("CurveBased", "Walls", true)), Some(0.0)));
+        let wall = line_host_face_of(Some(&hosting("CurveBased", "Walls", true)), Some(900.0)).unwrap();
+        assert_eq!((wall.kind, wall.height_mm), (FaceKind::Wall, 900.0));
+        assert_eq!(
+            None,
+            line_host_face_of(Some(&hosting("CurveBased", "Walls", false)), Some(900.0)),
+            "not a face"
+        );
         assert_eq!(None, line_host_face_of(Some(&hosting("WorkPlaneBased", "Floors", true)), Some(0.0)));
     }
 

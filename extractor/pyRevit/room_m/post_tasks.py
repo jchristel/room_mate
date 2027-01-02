@@ -71,6 +71,19 @@ def claim_tasks(project_id, model_id, kinds=None, task_ids=None):
     return ok, status, text, tasks
 
 
+def replan_task(project_id, task_id, items):
+    """`(ok, status, text, task)`: the sheet task `task_id` planned again from `items`, the room's items now."""
+    url = LIST_URL.format(quote(project_id, safe="")) + "/" + quote(task_id, safe="") + "/replan"
+    ok, status, text = _post_json(url, {"items": items})
+    task = None
+    if ok:
+        try:
+            task = json.loads(text)
+        except Exception:
+            ok = False
+    return ok, status, text, task
+
+
 def report_tasks(project_id, reports):
     """`(ok, status, text, outcomes)`; an outcome that is not `recorded` names its `error`."""
     if not reports:

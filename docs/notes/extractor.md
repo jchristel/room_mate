@@ -58,6 +58,14 @@ is one line over `export_entry(..., entities)`; document selection, the
 one project and the one phase never differ. The Export window
 (`export_all_entry`) is the same driver with the entities chosen by check boxes.
 
+**Revit's room for a face or line based item is not taken as it is.** For a line on a wall face or a floor,
+`get_Room(phase)` answers the room on the other side of the host (the floor line got the room below), and for a line on a
+ceiling above the room's upper limit it answers none (House A, 2027-01-02). So such an item with no room calculation point
+is asked again 100 mm off its face (`GetRoomAtPoint` along the instance's Z; 300 mm when it had no room), and that room
+wins when there is one. A ceiling fitting whose Z points up finds none and keeps Revit's answer. The push
+(`utils.items.item_facts`) and what acts on a room's contents (`utils.items.instances_by_room`) share the reading:
+with two readings an update reported a line as "no longer in the room" that had not left it. Spaces are not corrected.
+
 **FF&E identifies an item against a Room or a Space, never both, and that is
 two entry points rather than a flag that probes the document.** A fit-out
 services model usually holds no Room elements at all, so `ffe_export_entry`'s

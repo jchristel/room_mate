@@ -118,7 +118,11 @@ export function Impact({ project, blueprint, target, onAccept, onDone, onClose }
       if (!made.ok) out.push(`The ${action} tasks were not queued: ${made.error}`);
       else
         for (const m of made.value)
-          out.push(m.refused ? `${m.room_name}: ${m.refused}` : `${m.room_name}: ${!populate && dryRun ? "dry-run " : ""}${action} task queued.`);
+          out.push(
+            m.refused
+              ? `${m.room_name}: ${m.refused}`
+              : `${m.room_name}: ${m.task?.kind === "create_rls" ? "sheet" : `${!populate && dryRun ? "dry-run " : ""}${action}`} task queued.`,
+          );
     }
     setLines(out);
     setPicked(new Set());

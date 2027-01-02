@@ -325,3 +325,17 @@ fn nothing_is_retired_in_a_room_the_blueprint_does_not_fit() {
     let a = audit(&[], &[dropped], false, &policy());
     assert!(a.verdicts.iter().all(|v| v.kind != VerdictKind::Retired));
 }
+
+#[test]
+fn a_placed_element_with_no_room_is_the_rooms_only_where_its_item_goes() {
+    let places = [("a", (1000.0, 2000.0))];
+    let at = |centre, item| super::reads::stands_at(centre, item, &places, 50.0);
+    assert!(at(Some((1030.0, 2040.0)), "a"), "50 mm off is still there");
+    assert!(!at(Some((1400.0, 2000.0)), "a"), "dragged away");
+    assert!(!at(Some((1000.0, 2000.0)), "b"), "another item's place");
+    assert!(!at(None, "a"), "no position to judge");
+    assert!(
+        !super::reads::stands_at(Some((1000.0, 2000.0)), "a", &[], 50.0),
+        "a room not judged by place"
+    );
+}
