@@ -1,0 +1,11 @@
+{
+  "sheet_sizes": {"a3": "Titleblock_C_SHEET_A3_ANN : A3 - MHD - For Information", "a1": "Titleblock_Landscape_Vertical_A1_ANN : A1"},
+  "plan_view_type": "Plan Detail Interior (H Series)", "elevation_view_type": "Elevation Detail Interior (H Series)",
+  "three_d_view_type": "50H 3D VIEW", "viewport_type": "RLS View Title",
+  "sheet_number": "T1-{Number}", "sheet_name": "T1 {Name}",
+  "view_name_plan": "T1 {Number} PLAN", "view_name_elevation": "T1 {Number} ELEV {Seq_Counter}",
+  "view_name_three_d": "T1 {Number} 3D {Seq_Counter}", "view_name_schedule": "T1 {Number} SCHEDULE",
+  "room_tag": "Tag_Room_SP_Properties_ANN : Name and Number",
+  "independent_tag": "Tag_FFE_Item_Code_055_ANN : MultiCat_FF&E",
+  "elevation_grid": "Elevation_Setout_Grid_ANN : 2700mm High Ceiling"
+}

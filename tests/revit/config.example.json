@@ -1,0 +1,9 @@
+{
+  "vm": "user@windows-host",
+  "server_host": "address-of-this-machine-as-the-vm-sees-it",
+  "port": 5161,
+  "rbp_repo": "~/Documents/repos/RevitBatchProcessor",
+  "models": {
+    "house": {"rbp_project": "house", "file": "01_Revit\\Building_BF_Framing.rvt", "server_project": "House A"}
+  }
+}

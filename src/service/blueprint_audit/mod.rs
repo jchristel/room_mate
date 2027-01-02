@@ -19,6 +19,9 @@
 //! `removed_by_hand`, `moved_out` or `not_yet_seen` (`Gone`), so an update never puts back what a person took out
 //! or places a second one before the push that would show the first.
 //!
+//! A placed element Revit gives **no room** is still judged as this room's while it stands where its item goes
+//! (`reads::stands_at`): a corner guard's origin lies inside the wall corner.
+//!
 //! **What this does NOT judge yet:** `drifted` (a placed element that moved reads `moved`),
 //! `retyped_by_hand`, `component_edited` (a nested instance's own properties differ: the blueprint stores no nested
 //! instances) and the height check (`height_differs`).
